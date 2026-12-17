@@ -21,4 +21,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "cloudmap.inventory" = ["schema.sql", "catalog.json"]
-"cloudmap.scan" = ["collectors/modeldriven/overrides/*.yaml"]
+"cloudmap.scan" = ["collectors/modeldriven/overrides/*.yaml", "collectors/curated/specs/*/*.yaml"]

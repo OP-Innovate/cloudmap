@@ -21,3 +21,6 @@ poc/tests/out_dd/
 docs/working/build/map-ui/exp/
 docs/working/build/map-ui/vendor-dl/
 docs/working/build/recon-min/sqlite3372-src/
+
+# agent worktrees
+.claude/worktrees/

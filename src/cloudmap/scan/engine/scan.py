@@ -1161,7 +1161,7 @@ class Scan:
         self.add_gap(make_gap("summarized", f"{ctx.account}|{region}|{coll.type}", account=ctx.account,
                               region=region, rtype=coll.type, severity="info", call=(att["root"] or [None])[0],
                               detail={"collector": name, "count": s.get("count"), "mode": "count only (summarize: true)",
-                                      "meaning": "resources counted, rows not stored"}))
+                                      "meaning": "resources counted, rows not stored", "note": s.get("note")}))
 
     def _collector_gap(self, coll, account, region, where, e):
         name = getattr(coll, "name", None) or getattr(coll, "service", None) or type(coll).__name__

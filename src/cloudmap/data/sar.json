@@ -2001,6 +2001,7 @@
 "DescribeSecurityGroupVpcAssociations":"L",
 "DescribeSecurityGroups":"L",
 "DescribeServiceLinkVirtualInterfaces":"L",
+"DescribeSnapshotAttribute":"L",
 "DescribeSnapshotTierStatus":"L",
 "DescribeSnapshots":"L",
 "DescribeSpotDatafeedSubscription":"L",
@@ -6779,7 +6780,7 @@
 "host":"servicereference.us-east-1.amazonaws.com",
 "index_services":477,
 "modified_max":1797483724,
-"pairs":5782,
+"pairs":5783,
 "sar_versions":[
 "v1.5"
 ],

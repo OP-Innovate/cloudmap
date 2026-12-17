@@ -1,14 +1,14 @@
 """The one call wrapper. Every AWS call of a scan goes through CallEngine.execute():
 
-  memoised lookup in the work queue -> circuit breaker -> time budget -> per-principal attempts (planner order,
-  deny cache) -> token bucket -> botocore paginator (pages merged) -> outcome classification -> outer retries on
+  memoised lookup in the work queue -> circuit breaker -> time budget -> per-principal attempts (planner order)
+  -> token bucket -> botocore paginator (pages merged) -> outcome classification -> outer retries on
   throttling -> capture-time redaction -> one idempotent commit -> operation ledger.
 
 It never raises for AWS-side problems: the collector receives a dict (ok) or a CallError.
 
 W1 batch 2: an SCP Region deny confirmed by a probe (`engine.scp`, discovery/regions.py) skips the calls it covers in
-that (account, Region) before any principal is tried (unit skipped, skip reason scp_denied_region), so a Region the
-org forbids never poisons the account-wide deny cache; probes themselves bypass the deny cache (`deny_cache=False`).
+that (account, Region) before any principal is tried (unit skipped, skip reason scp_denied_region).
+A denial is about the exact request only: every other Region, bucket, key or parameter is still asked.
 A role session that cannot be renewed (SessionRenewalFailed) is not a denial of the operation: that principal
 leaves the account's reach and the call moves on to the next principal, or ends as an error unit (a gap).
 """
@@ -280,9 +280,7 @@ class CallEngine:
                               last.get("http_status"), (last.get("request_ids") or [None])[0])
 
     # ---- the wrapper
-    def execute(self, ctx, call: Call, collector=None, *, deny_cache: bool = True):
-        """`deny_cache=False` (SCP Region probes): every reaching principal is tried whatever the account-wide deny
-        cache says, and a denial is not cached (a Region-specific deny must not hide the op in other Regions)."""
+    def execute(self, ctx, call: Call, collector=None):
         if self.stopped is not None:
             raise WriterDied(f"scan stopped: {self.stopped!r}")
         svc, op = call.service, call.op
@@ -321,9 +319,6 @@ class CallEngine:
                    cached["attempts"], cached["pages"], cached=True, sha=cached["body_sha256"])
             u.collector = cached["collector"]
             self._feed_breaker(bkey_op, bkey_svc, u.outcome, u.error_code or "")
-            for a in u.attempts:
-                if a.get("outcome") == "denied" and deny_cache:
-                    self.planner.record_deny(a.get("principal"), svc, op, ctx.account, a.get("error_code"))
             self._record(u)
             with self.stats.lock:
                 self.stats.cached += 1
@@ -343,9 +338,9 @@ class CallEngine:
                     self.stats.skipped += 1
                 return self._to_error(tripped[0], "CircuitOpen", u.error_message)
 
-        # 2b. SCP Region deny confirmed by a probe: not called (it would be denied, and would poison the deny cache)
+        # 2b. SCP Region deny confirmed by a probe: not called (it would be denied)
         scp = self.scp
-        if scp is not None and deny_cache:
+        if scp is not None:
             why = scp.denies(ctx.account, client_region, self.sar_action(svc, op))
             if why:
                 u = mk("skipped", "denied", code="SCPDeniedRegion", msg=why, skip="scp_denied_region")
@@ -377,16 +372,13 @@ class CallEngine:
         final = None
         body = None
         boot = getattr(ctx, "include_bootstrap", False)
-        cands = self.planner.candidates(ctx.account, svc, op, boot) if deny_cache else \
-            list(self.planner.reach(ctx.account, boot))
+        cands = list(self.planner.reach(ctx.account, boot))
         if not cands:
-            dcode = self.planner.deny_code(ctx.account, svc, op) if deny_cache else None
             dropped = self.planner.dropped_in(ctx.account) if hasattr(self.planner, "dropped_in") else []
-            if dcode or not dropped:
-                final = {"outcome": "denied", "code": dcode or "NoPrincipal",
-                         "message": ("denied for every principal earlier in this scan (deny cache)" if dcode
-                                     else "no principal reaches this account"), "http_status": None,
-                         "request_id": None, "error_kind": "access_denied"}
+            if not dropped:
+                final = {"outcome": "denied", "code": "NoPrincipal",
+                         "message": "no principal reaches this account", "http_status": None, "request_id": None,
+                         "error_kind": "access_denied"}
             else:
                 final = {"outcome": "error", "code": RENEWAL_FAILED, "http_status": None, "request_id": None,
                          "message": "not read: the session of every principal for this account could not be renewed ("
@@ -398,8 +390,6 @@ class CallEngine:
             attempts.append(att)
             final = att
             if att["outcome"] == "denied":
-                if deny_cache:
-                    self.planner.record_deny(principal, svc, op, ctx.account, att.get("error_code"))
                 continue
             if att.get("error_code") == RENEWAL_FAILED:      # not a denial: this principal's session is gone
                 if hasattr(self.planner, "drop"):

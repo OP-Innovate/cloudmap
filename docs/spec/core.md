@@ -9,12 +9,12 @@
 ## 1. Call engine (built; LLD §6)
 `execute(ctx, call, collector)`:
 1. Redact params against the input shape, canonicalise them and compute `ukey = sha256(account␟region␟service␟op␟params)`.
-2. Memo: a hit in the ledger or the work DB returns the cached unit, replaying its denies into the planner's deny cache and the breaker.
+2. Memo: a hit in the ledger or the work DB returns the cached unit, replaying its outcome into the breaker.
 3. If the breaker is open, return a skipped `CircuitOpen` unit. Past the deadline, return a skipped `BudgetExhausted` unit.
-4. Candidates are the principals that reach the account, in rank order, minus the deny cache. If none are left, return
-   `denied NoPrincipal` (or the cached code).
+4. Candidates are the principals that reach the account, in rank order, on every call. If there are none, return
+   `denied NoPrincipal`.
 5. For each candidate: `bucket.acquire()`, call through the paginator (`build_full_result()`) if one exists, otherwise a single call.
-   - On `denied`, record the deny and try the next candidate.
+   - On `denied`, try the next candidate.
    - On `throttled`, slow the bucket, back off (`CMAP_BACKOFF·2ⁿ`) and retry.
    - Any other outcome ends the loop.
 6. Redact the body against the output shape, then commit one unit in one transaction, with the body stored as a blob by sha256.
@@ -53,7 +53,8 @@
 
 **Planner.**
 - The reach map is built lazily per account with `sts:GetCallerIdentity`, and failures are kept with their reasons.
-- The deny cache is keyed by (principal, "svc:op", account). `tried()` feeds the text of each gap.
+- A denial is about the exact request only (Region, resource, parameters): nothing is inferred for another request, and an
+  exact repeat is answered from its stored unit. The unit's attempts feed the text of each gap.
 - `access_path` and `access_session` rows go into the inventory.
 
 ## 3. Guard and offline switch (built; LLD §10)

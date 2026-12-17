@@ -87,8 +87,6 @@ def permission_notices(scan) -> list[dict]:
             continue
         tried = {a.get("principal"): a.get("error_code") or "AccessDenied" for a in u.attempts
                  if a.get("outcome") == "denied" and a.get("principal")}
-        if not tried and scan.planner is not None:
-            tried = dict(scan.planner.tried(u.account_id, u.service, u.operation))
         if not tried:
             continue          # no principal reaches the account: the unreachable_account notice covers it
         action = iam_action(u.service, u.operation)

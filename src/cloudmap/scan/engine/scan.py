@@ -13,7 +13,7 @@ of one); session renewal failures move a principal's calls to the next one; spec
 
 Concurrency (W1): a pool of workers (default 32) runs *lane steps*. Collectors (and sweeps) that share a botocore
 service form one lane per account; a lane walks its scopes in the canonical order (org, global, then Regions sorted)
-one step at a time, so everything a service's calls share (account-wide deny cache, circuit breaker, memo) sees the
+one step at a time, so everything a service's calls share (circuit breaker, memo) sees the
 same order as a sequential scan. Lanes of different services share no state and run in parallel, at most
 `per_scope` (4) at once per (account, Region). Records get a deterministic seq (scope, Region, collector order,
 local order), never arrival order, so the sealed inventory does not depend on scheduling (R7).
@@ -1153,8 +1153,6 @@ class Scan:
                     and result.code not in ("BudgetExhausted", "SourceOverBudget"):
                 u = self.engine.ledger.get(ukey)
                 tried = [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else [])]
-                if not tried and self.planner is not None:      # answered from the deny cache: who was denied before
-                    tried = self.planner.tried(account, call.service, call.op)
                 self.add_gap(make_gap("source_unavailable", f"{account}|{call.region or region}|sweep:{name}",
                                       account=account, region=call.region or region, severity="major", call=ukey,
                                       detail={"source": name, "operation": f"{call.service}:{call.op}",
@@ -1249,10 +1247,9 @@ class Scan:
             self.in_scope = set(self.account_ids)
         return ctx
 
-    def _unit_tried(self, ukey, account, service, op) -> list:
+    def _unit_tried(self, ukey) -> list:
         u = self.engine.ledger.get(ukey) if ukey else None
-        tried = [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else []) if a.get("principal")]
-        return tried or (self.planner.tried(account, service, op) if self.planner else [])
+        return [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else []) if a.get("principal")]
 
     def _org_gap(self, d, op, tag, severity, meaning, account=None, extra=None) -> None:
         e = d.error_of(op)
@@ -1264,7 +1261,7 @@ class Scan:
         self.add_gap(make_gap("blind_access_denied" if e[2] == "denied" else "capture_gap",
                               f"{acct}|global|organizations:{op}#{tag}", account=acct, region="global",
                               severity=severity, call=e[4], detail=detail,
-                              principals_tried=self._unit_tried(e[4], acct, "organizations", op)))
+                              principals_tried=self._unit_tried(e[4])))
 
     def _guardrail_gaps(self, d) -> None:
         """SCPs (and other policy types) not readable: the guardrails are unknown, SCP effects not evaluated."""
@@ -1277,7 +1274,7 @@ class Scan:
                                           "outcome": outcome, "error_code": code, "scp_effects": "not evaluated",
                                           "meaning": f"{ptype} guardrails unknown: Region and action denies were not "
                                                      f"predicted (not assumed absent)"},
-                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListPolicies")))
+                                  principals_tried=self._unit_tried(ukey)))
         unread = sorted(pid for pid, p in d.policies.items() if p.get("read_status") not in (None, "ok"))
         if unread:
             first = d.policies[unread[0]]
@@ -1288,8 +1285,7 @@ class Scan:
                                           "error_code": first.get("error_code"), "scp_effects": "not evaluated",
                                           "meaning": "policy content unknown: SCP effects not evaluated for the "
                                                      "accounts below these policies"},
-                                  principals_tried=self._unit_tried(first.get("call"), acct, "organizations",
-                                                                    "DescribePolicy")))
+                                  principals_tried=self._unit_tried(first.get("call"))))
         if d.target_errors:
             pid0 = sorted(d.target_errors)[0]
             outcome, code, ukey = d.target_errors[pid0]
@@ -1300,7 +1296,7 @@ class Scan:
                                           "policies": sorted(d.target_errors), "error_code": code,
                                           "scp_effects": "not evaluated",
                                           "meaning": "policy attachments unknown: SCP effects not evaluated"},
-                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListTargetsForPolicy")))
+                                  principals_tried=self._unit_tried(ukey)))
 
     def account_state(self, acct):
         if not self.org or acct not in self.org.accounts:
@@ -1506,8 +1502,8 @@ class Scan:
         base = ScopeCtx(self, acct, region, SCP_PROBE, seq_base=(SCOPE_RANK["discovery"], region, -2))
         ctrl, control_region = None, (allowed[0] if allowed else None)
         if control_region:
-            ctrl = self.engine.execute(base.with_region(control_region), call, SCP_PROBE, deny_cache=False)
-        r = self.engine.execute(base, call, SCP_PROBE, deny_cache=False)
+            ctrl = self.engine.execute(base.with_region(control_region), call, SCP_PROBE)
+        r = self.engine.execute(base, call, SCP_PROBE)
         ukey = base.current_ukey
         if not isinstance(r, CallError):
             status = "ok"
@@ -1525,7 +1521,7 @@ class Scan:
         return {"status": status, "ukey": ukey, "error_code": r.code if isinstance(r, CallError) else None,
                 "control_region": control_region,
                 "control": None if ctrl is None else ("ok" if not isinstance(ctrl, CallError) else ctrl.code),
-                "tried": self._unit_tried(ukey, acct, *regions_mod.PROBE)}
+                "tried": self._unit_tried(ukey)}
 
     def _scp_counts(self, preds) -> None:
         """region_status scp_*_actions: how many allowlisted actions the prediction denies / allows / leaves

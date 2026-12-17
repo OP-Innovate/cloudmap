@@ -74,8 +74,7 @@ def _rows(m, a):
             opts=dict(roles=[f"arn:aws:iam::{m}:role/{fb}"]), denied=[], notice=False),
         "10 one bucket's detail denied": dict(
             hook=lambda acct, owner, svc, op, p: "AccessDenied" if op == "GetBucketPolicy" and "cmap-bucket-one" in json.dumps(p, default=str) else None,
-            denied=[(m, "s3:GetBucketPolicy", "AccessDenied", ro)], partial=(BUCKET, "s3:GetBucketPolicy", 1, 2),
-            xfail="the deny cache is per (principal, action, account), so one denied bucket policy marks every bucket partial"),
+            denied=[(m, "s3:GetBucketPolicy", "AccessDenied", ro)], partial=(BUCKET, "s3:GetBucketPolicy", 1, 2)),
         "11 KMS DescribeKey denied": dict(
             rules=[deny("kms", "DescribeKey")], extra=[KmsKey()],
             denied=[(m, "kms:DescribeKey", "AccessDenied", ro)], partial=(KEY, "kms:DescribeKey", 1, 1)),
@@ -106,11 +105,7 @@ class TestPermissionMatrix(unittest.TestCase):
                 finally:
                     HOOK["deny"] = None
                     os.environ.pop("CMAP_TEST_HOOKS", None)
-                if row.get("xfail"):        # a known product gap: the row must keep failing until it is fixed
-                    with self.assertRaises(AssertionError, msg=f"now passes, drop xfail: {row['xfail']}"):
-                        self._check(d / f"{i}.cmap.sqlite", code, res["scan"], row)
-                else:
-                    self._check(d / f"{i}.cmap.sqlite", code, res["scan"], row)
+                self._check(d / f"{i}.cmap.sqlite", code, res["scan"], row)
 
     def _check(self, path, code, scan, row):
         self.assertEqual(code, 0)

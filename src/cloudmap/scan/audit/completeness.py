@@ -47,7 +47,7 @@ def audit(scan) -> dict:
     for u in sorted(ledger.values(), key=lambda x: (x.account_id, x.region, x.service, x.operation, x.params)):
         k = (u.account_id, u.region, u.service, u.operation)
         o = ops.setdefault(k, {"calls": 0, "pages": 0, "errors": 0, "first_error_code": None, "outcomes": [],
-                               "nonempty": False, "skip_reason": None})
+                               "nonempty": False, "skip_reason": None, "tried": set()})
         n_att = len(u.attempts) if u.state == "done" else 0
         o["calls"] += n_att
         o["pages"] += int(u.pages or 0) if u.state == "done" else 0
@@ -56,6 +56,8 @@ def audit(scan) -> dict:
         o["errors"] += len(fails) if u.state == "done" else 0
         if fails and not o["first_error_code"]:
             o["first_error_code"] = fails[0].get("error_code")
+        if u.outcome == "denied":
+            o["tried"] |= {(a.get("principal"), a.get("error_code")) for a in fails if a.get("outcome") == "denied"}
         if u.state == "skipped":
             o["outcomes"].append("skipped")
             o["skip_reason"] = o["skip_reason"] or u.skip_reason
@@ -86,11 +88,10 @@ def audit(scan) -> dict:
                             calls=o["calls"], pages=o["pages"], errors=o["errors"],
                             first_error_code=o["first_error_code"], skip_reason=o["skip_reason"]))
         if st == "access_denied" or (st == "partial" and "denied" in outs):
-            tried = scan.planner.tried(a, svc, op) if scan.planner else []
             gaps.append({"kind": "blind_access_denied", "subject": f"{a}|{r}|{svc}:{op}", "account": a, "region": r,
                          "rtype": None, "severity": "minor" if st == "partial" else "major", "call": None,
                          "detail": {"operation": f"{svc}:{op}", "status": st, "error_code": o["first_error_code"],
-                                    "principals_tried": [{"principal": p, "error_code": c} for p, c in tried],
+                                    "principals_tried": [{"principal": p, "error_code": c} for p, c in sorted(o["tried"])],
                                     "meaning": "unknown, not assumed empty"}})
         elif st in ("throttled", "error", "skipped"):
             gaps.append({"kind": "capture_gap", "subject": f"{a}|{r}|{svc}:{op}", "account": a, "region": r,

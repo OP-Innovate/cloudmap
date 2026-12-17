@@ -1,0 +1,9 @@
+type: AWS::EC2::DHCPOptions
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeDhcpOptions
+  items: "DhcpOptions[]"
+  id: DhcpOptionsId
+arn: "arn:{partition}:ec2:{region}:{account}:dhcp-options/{id}"
+tags: configuration.Tags

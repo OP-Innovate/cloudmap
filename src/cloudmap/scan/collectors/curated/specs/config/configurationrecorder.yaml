@@ -1,0 +1,14 @@
+type: AWS::Config::ConfigurationRecorder
+service: config
+scope: regional
+enumerate:
+  op: DescribeConfigurationRecorders
+  items: "ConfigurationRecorders[]"
+  id: name
+arn: "arn:{partition}:config:{region}:{account}:config-recorder/{id}"
+name: configuration.name
+detail:
+  - op: DescribeConfigurationRecorderStatus
+    params: {ConfigurationRecorderNames: ["{id}"]}
+  - op: DescribeDeliveryChannels
+  - op: DescribeConfigurationAggregators

@@ -14,8 +14,7 @@
         "aidevops:ListPendingMessages",
         "amplify:GetArtifactUrl",
         "amplifyuibuilder:GetCodegenJob",
-        "apigateway:GetUsagePlanKey",
-        "apigateway:GetUsagePlanKeys",
+        "apigateway:GET",
         "applicationinsights:DescribeObservation",
         "applicationinsights:DescribeProblemObservations",
         "appsync:GetIntrospectionSchema",
@@ -184,7 +183,8 @@
         "osm:GetEvent",
         "profile:BatchGetCalculatedAttributeForProfile",
         "profile:BatchGetProfile",
-        "profile:GetCalculatedAttributeForProfile"
+        "profile:GetCalculatedAttributeForProfile",
+        "profile:GetProfileHistoryRecord"
       ],
       "Resource": "*"
     },

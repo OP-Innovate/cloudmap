@@ -5,7 +5,6 @@
       "Sid": "DenyDataAndCredentialReads2",
       "Effect": "Deny",
       "Action": [
-        "profile:GetProfileHistoryRecord",
         "profile:GetProfileRecommendations",
         "profile:GetSimilarProfiles",
         "profile:ListCalculatedAttributesForProfile",
@@ -62,6 +61,7 @@
         "ssm:GetAutomationExecution",
         "ssm:GetCommandInvocation",
         "ssm:GetDeployablePatchSnapshotForInstance",
+        "ssm:GetDocument",
         "ssm:GetMaintenanceWindowExecutionTask",
         "ssm:GetMaintenanceWindowExecutionTaskInvocation",
         "ssm:GetParameter",

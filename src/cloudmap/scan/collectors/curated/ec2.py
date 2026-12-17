@@ -10,6 +10,13 @@ class _Ec2(ListThenDetail):
     service = "ec2"
     scope = "regional"
     arn_kind = ""
+    default_rule = ""          # rule id of the console-default flag ("is_default" label); is_default() says when it applies
+
+    def is_default(self, item) -> bool:
+        return False
+
+    def labels_of(self, item):
+        return [("is_default", "definitive", self.default_rule)] if self.default_rule and self.is_default(item) else []
 
     def arn_of(self, ctx, item):
         return arn(ctx, "ec2", f"{self.arn_kind}/{item[self.id_field]}") if self.arn_kind else None
@@ -19,6 +26,10 @@ class Vpc(_Ec2):
     type = "AWS::EC2::VPC"
     list_op, list_key, id_field, arn_kind = "DescribeVpcs", "Vpcs", "VpcId", "vpc"
     ops = ("DescribeVpcs", "DescribeVpcAttribute")
+    default_rule = "ec2.vpc.is_default"
+
+    def is_default(self, item):
+        return bool(item.get("IsDefault"))
 
     def details(self, ctx, item, key, res):
         return [self.detail("DescribeVpcAttribute", {"Attribute": a, "VpcId": item["VpcId"]}, key)
@@ -34,6 +45,10 @@ class Subnet(_Ec2):
     type = "AWS::EC2::Subnet"
     list_op, list_key, id_field = "DescribeSubnets", "Subnets", "SubnetId"
     ops = ("DescribeSubnets",)
+    default_rule = "ec2.subnet.is_default"
+
+    def is_default(self, item):
+        return bool(item.get("DefaultForAz"))
 
     def arn_of(self, ctx, item):
         return item.get("SubnetArn") or arn(ctx, "ec2", f"subnet/{item['SubnetId']}")
@@ -43,6 +58,10 @@ class RouteTable(_Ec2):
     type = "AWS::EC2::RouteTable"
     list_op, list_key, id_field, arn_kind = "DescribeRouteTables", "RouteTables", "RouteTableId", "route-table"
     ops = ("DescribeRouteTables",)
+    default_rule = "ec2.route_table.is_main"
+
+    def is_default(self, item):
+        return any(a.get("Main") for a in item.get("Associations") or [])
 
 
 class InternetGateway(_Ec2):
@@ -83,6 +102,10 @@ class SecurityGroup(_Ec2):
     type = "AWS::EC2::SecurityGroup"
     list_op, list_key, id_field = "DescribeSecurityGroups", "SecurityGroups", "GroupId"
     ops = ("DescribeSecurityGroups", "DescribeSecurityGroupRules")
+    default_rule = "ec2.security_group.is_default"
+
+    def is_default(self, item):
+        return item.get("GroupName") == "default"
 
     def arn_of(self, ctx, item):
         return item.get("SecurityGroupArn") or arn(ctx, "ec2", f"security-group/{item['GroupId']}")
@@ -100,6 +123,10 @@ class NetworkAcl(_Ec2):
     type = "AWS::EC2::NetworkAcl"
     list_op, list_key, id_field, arn_kind = "DescribeNetworkAcls", "NetworkAcls", "NetworkAclId", "network-acl"
     ops = ("DescribeNetworkAcls",)
+    default_rule = "ec2.network_acl.is_default"
+
+    def is_default(self, item):
+        return bool(item.get("IsDefault"))
 
 
 class VpcEndpoint(_Ec2):
@@ -217,12 +244,14 @@ class RegionalSettings(Curated):
     service = "ec2"
     scope = "regional"
     ops = ("GetEbsEncryptionByDefault", "GetEbsDefaultKmsKeyId", "GetInstanceMetadataDefaults",
-           "GetSerialConsoleAccessStatus", "GetImageBlockPublicAccessState", "GetSnapshotBlockPublicAccessState")
+           "GetSerialConsoleAccessStatus", "GetImageBlockPublicAccessState", "GetSnapshotBlockPublicAccessState",
+           "DescribeVpcBlockPublicAccessOptions")
     FIELD = {"GetEbsDefaultKmsKeyId": ("EbsDefaultKmsKeyId", "KmsKeyId"),
              "GetInstanceMetadataDefaults": ("InstanceMetadataDefaults", "AccountLevel"),
              "GetSerialConsoleAccessStatus": ("SerialConsoleAccessEnabled", "SerialConsoleAccessEnabled"),
              "GetImageBlockPublicAccessState": ("ImageBlockPublicAccessState", "ImageBlockPublicAccessState"),
-             "GetSnapshotBlockPublicAccessState": ("SnapshotBlockPublicAccessState", "State")}
+             "GetSnapshotBlockPublicAccessState": ("SnapshotBlockPublicAccessState", "State"),
+             "DescribeVpcBlockPublicAccessOptions": ("VpcBlockPublicAccessOptions", "VpcBlockPublicAccessOptions")}
 
     def list_calls(self, ctx):
         return [Call("ec2", "GetEbsEncryptionByDefault", {}, paginate=False)]

@@ -101,6 +101,7 @@ TYPE_MAP = {  # resource_type: (terraform_type, config_type, owner collector, id
     "AWS::ElasticLoadBalancingV2::Listener": ("aws_lb_listener", "AWS::ElasticLoadBalancingV2::Listener", "elbv2", ["ListenerArn"], [], [], 1),
     "AWS::ElasticLoadBalancingV2::TargetGroup": ("aws_lb_target_group", "AWS::ElasticLoadBalancingV2::TargetGroup", "elbv2", ["TargetGroupArn"], [], ["/supplementary/elbv2:DescribeTargetHealth"], 1),
     "AWS::RDS::DBInstance": ("aws_db_instance", "AWS::RDS::DBInstance", "rds", ["DBInstanceIdentifier"], [], ["/configuration/DBInstanceStatus", "/configuration/LatestRestorableTime"], 1),
+    "AWS::RDS::DBCluster": ("aws_rds_cluster", "AWS::RDS::DBCluster", "rds", ["DBClusterIdentifier"], [], ["/configuration/Status", "/configuration/LatestRestorableTime"], 1),
     "AWS::S3::Bucket": ("aws_s3_bucket", "AWS::S3::Bucket", "s3", ["BucketName"], [], [], 1),
     "AWS::IAM::Role": ("aws_iam_role", "AWS::IAM::Role", "iam", ["RoleName"], ["/configuration/AttachedManagedPolicies", "/configuration/RolePolicyList"], ["/configuration/RoleLastUsed"], 1),
     "AWS::IAM::InstanceProfile": ("aws_iam_instance_profile", None, "iam", ["InstanceProfileName"], [], [], 1),

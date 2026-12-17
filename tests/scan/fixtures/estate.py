@@ -93,6 +93,8 @@ SSO_SUFFIX = "1a2b3c4d5e6f7a8b"
 USERDATA_SECRET = {k: f"cmapPLANT-ud-{k}-{hx('ud' + k)[:12]}" for k in ("app-1", "app-2", "dev-app")}
 RDS_MASTER_USERNAME = "cmapplant" + hx("rds-master")[:6]          # 15 chars, starts with a letter
 RDS_MASTER_PASSWORD = "cmapPLANT-rdspw-" + hx("rds-pw")[:12]       # write-only: never returned by moto/AWS
+W2_SECRET = {k: f"cmapPLANT-{k}-{hx('w2' + k)[:12]}" for k in
+             ("lambda-env", "lt-userdata", "secret-desc")}
 VPN_PSK_REQUESTED = ["cmapPLANT_psk_tun1_" + hx("psk1")[:12], "cmapPLANT_psk_tun2_" + hx("psk2")[:12]]
 MOTO_VPN_PSK = "Iw2IAN9XUsQeYUrkMGP3kP59ugFDkfHg"   # moto hard-codes this PSK in CustomerGatewayConfiguration
 ACCOUNT_EMAIL = {a: f"cmap-planted+{ACCOUNTS[a][0]}@example.com" for a in ACCOUNTS}
@@ -916,6 +918,59 @@ def build_tier_b(b: _B) -> None:
     b.ids["ddb:arn"] = tbl["TableArn"]
 
 
+# ================================================================== W2 collector types (appended; prod account)
+def build_w2(b: _B) -> None:
+    """Resources for the W2 curated types. Every planted value is something the matching rule must redact."""
+    iam, ec2 = b.c(PROD, "iam"), b.c(PROD, "ec2")
+    iam.create_user(UserName="ci-bot", Tags=tags({"team": "platform"}))
+    iam.create_access_key(UserName="ci-bot")
+    iam.create_group(GroupName="deployers")
+    iam.add_user_to_group(GroupName="deployers", UserName="ci-bot")
+    iam.create_policy(PolicyName="deploy-read", PolicyDocument=json.dumps(pdoc(
+        {"Effect": "Allow", "Action": ["s3:GetBucketLocation", "s3:ListBucket"], "Resource": "*"})))
+    iam.create_service_linked_role(AWSServiceName="autoscaling.amazonaws.com")
+    fn_role = iam.create_role(RoleName="orders-fn-role", AssumeRolePolicyDocument=json.dumps(pdoc(
+        {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"})))["Role"]["Arn"]
+    lam = b.c(PROD, "lambda")
+    lam.create_function(FunctionName="orders-fn", Runtime="python3.12", Role=fn_role, Handler="app.handler",
+                        Code={"ZipFile": b"PK\x05\x06" + b"\x00" * 18}, Environment={"Variables": {"API_TOKEN": W2_SECRET["lambda-env"]}},
+                        Tags={"team": "orders"})
+    ud = base64.b64encode(f"#!/bin/bash\nexport TOKEN={W2_SECRET['lt-userdata']}\n".encode()).decode()
+    ami = sorted(i["ImageId"] for i in ec2.describe_images(Owners=["amazon"])["Images"] if i.get("Platform") != "windows")[0]
+    ec2.create_launch_template(LaunchTemplateName="app-lt", LaunchTemplateData={
+        "ImageId": ami, "InstanceType": "t3.small", "UserData": ud})
+    # no AutoScalingGroup here: moto's autoscaling makes every later id differ between two builds (non-deterministic)
+    b.c(PROD, "secretsmanager").create_secret(Name="orders/db", SecretString="not-read-by-the-scanner",
+                                              Description=W2_SECRET["secret-desc"], Tags=tags({"data": "orders"}))
+    rds = b.c(PROD, "rds")
+    # no DBCluster here: moto stamps LatestRestorableTime at every read, and the type is not yet in writer.py's volatile map
+    rds.create_db_snapshot(DBInstanceIdentifier="orders-db", DBSnapshotIdentifier="orders-db-manual")
+    vol = ec2.create_volume(AvailabilityZone="us-east-1a", Size=1)["VolumeId"]
+    ec2.create_snapshot(VolumeId=vol, Description="w2 snapshot")
+    dh = ec2.create_dhcp_options(DhcpConfigurations=[{"Key": "domain-name", "Values": ["prod.internal"]}],
+                                 TagSpecifications=ec2_tags("dhcp-options", {"Name": "prod-dhcp"}))["DhcpOptions"]["DhcpOptionsId"]
+    b.ids["dhcp:prod"] = dh
+    b.c(PROD, "s3").create_bucket(Bucket="prod-flowlogs")
+    ec2.create_flow_logs(ResourceIds=[b.ids["vpc:prod"]], ResourceType="VPC", TrafficType="ALL", LogDestinationType="s3",
+                         LogDestination="arn:aws:s3:::prod-flowlogs")
+    peer = ec2.create_vpc_peering_connection(VpcId=b.ids["vpc:prod"], PeerVpcId=b.ids["vpc:dev"],
+                                          PeerOwnerId=b.ids.get("peer:owner", DEV))
+    b.ids["pcx"] = peer["VpcPeeringConnection"]["VpcPeeringConnectionId"]
+    ec2.create_network_interface(SubnetId=b.ids["subnet:prod-app-a"], Description="w2 eni")
+    topic = b.c(PROD, "sns").create_topic(Name="w2-alarms")["TopicArn"]
+    b.c(PROD, "cloudwatch").put_metric_alarm(AlarmName="orders-5xx", MetricName="5XXError", Namespace="AWS/ApplicationELB",
+                                             Statistic="Sum", Period=60, EvaluationPeriods=1, Threshold=1,
+                                             ComparisonOperator="GreaterThanThreshold", AlarmActions=[topic])
+    b.c(PROD, "sns").subscribe(TopicArn=topic, Protocol="email", Endpoint="cmapplant-oncall@example.com")
+    logs = b.c(PROD, "logs")
+    logs.create_log_group(logGroupName="/orders/app")
+    logs.put_metric_filter(logGroupName="/orders/app", filterName="errors", filterPattern="ERROR",
+                           metricTransformations=[{"metricName": "Errors", "metricNamespace": "Orders", "metricValue": "1"}])
+    cfg = b.c(PROD, "config")
+    cfg.put_configuration_recorder(ConfigurationRecorder={"name": "default", "roleARN": b.roles["app"]})
+    cfg.put_delivery_channel(DeliveryChannel={"name": "default", "s3BucketName": "org-trail-logs"})
+
+
 # ================================================================== in-process moto fix-ups
 def _moto_fixups(b: _B) -> None:
     """Things no API can do in moto but the sample has. Touches moto's in-process backends (the fixture
@@ -981,6 +1036,7 @@ def build(endpoint_url: str | None = None) -> EstateInfo:
     build_dns(b)
     build_sso(b, org["accounts"])
     build_tier_b(b)
+    build_w2(b)
     _moto_fixups(b)
 
     secrets, wire = {}, {}
@@ -988,6 +1044,11 @@ def build(endpoint_url: str | None = None) -> EstateInfo:
         secrets[f"ec2.user_data:{k}"] = USERDATA_SECRET[k]
         wire[f"ec2.user_data:{k}"] = [base64.b64encode(user_data(k).encode()).decode()]
     secrets["ec2.vpn.pre_shared_key:moto"] = MOTO_VPN_PSK
+    secrets["lambda.environment_value:orders-fn"] = W2_SECRET["lambda-env"]
+    secrets["ec2.launch_template.user_data:app-lt"] = W2_SECRET["lt-userdata"]
+    secrets["secretsmanager.description:orders/db"] = W2_SECRET["secret-desc"]
+    wire["ec2.launch_template.user_data:app-lt"] = [base64.b64encode(
+        f"#!/bin/bash\nexport TOKEN={W2_SECRET['lt-userdata']}\n".encode()).decode()]
     secrets["rds.master_username:orders-db"] = RDS_MASTER_USERNAME
     for a in ACCOUNTS:
         secrets[f"org.account_email:{ACCOUNTS[a][0]}"] = ACCOUNT_EMAIL[a]

@@ -167,6 +167,9 @@ class ListThenDetail(Curated):
     def details(self, ctx, item, key, res) -> list[Call]:
         return []
 
+    def labels_of(self, item) -> list:
+        return []
+
     def on_list(self, ctx, call, body):
         em = Emit()
         for item in self.items(body):
@@ -174,6 +177,7 @@ class ListThenDetail(Curated):
                 continue
             pid = item[self.id_field]
             k, res = self.new(ctx, pid, item, arn=self.arn_of(ctx, item))
+            res.labels += self.labels_of(item)
             em.resources.append((k, res))
             em.calls.extend(self.details(ctx, item, k, res))
         return em

@@ -139,7 +139,7 @@ HARD_DENY = frozenset({
     ("security-ir", "GetCaseAttachmentUploadUrl"), ("securityagent", "GetArtifact"),
     ("securityagent", "ListActorMessages"), ("servicecatalog", "DescribeRecord"),
     ("servicecatalog", "GetProvisionedProductOutputs"), ("snowball", "GetJobUnlockCode"),
-    ("socialmessaging", "GetWhatsAppMessageMedia"), ("ssm", "GetAutomationExecution"),
+    ("socialmessaging", "GetWhatsAppMessageMedia"), ("ssm", "GetAutomationExecution"), ("ssm", "GetDocument"),
     ("ssm", "DescribeAutomationExecutions"), ("ssm", "DescribeAutomationStepExecutions"),
     ("ssm", "DescribeMaintenanceWindowExecutionTaskInvocations"), ("ssm", "GetMaintenanceWindowExecutionTask"),
     ("ssm", "GetMaintenanceWindowExecutionTaskInvocation"), ("supplychain", "GetDataIntegrationEvent"),

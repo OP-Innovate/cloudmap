@@ -31,7 +31,7 @@ import cmap_allowlist  # noqa: E402
 # Tier B default-set ops the hardened guard now refuses (reported to the lead; Tier B should stop declaring them)
 REPORTED_DEFAULT_REFUSALS = {("lambda", "GetLayerVersionByArn"), ("stepfunctions", "GetActivityTask"),
                              ("stepfunctions", "DescribeExecution"), ("stepfunctions", "GetExecutionHistory"),
-                             ("ssm", "GetCommandInvocation"), ("ssm", "GetDeployablePatchSnapshotForInstance"),
+                             ("ssm", "GetCommandInvocation"), ("ssm", "GetDocument"), ("ssm", "GetDeployablePatchSnapshotForInstance"),
                              ("ssm", "GetAutomationExecution"), ("ssm", "DescribeAutomationExecutions"),
                              ("ssm", "DescribeAutomationStepExecutions"), ("logs", "GetLookupTable"), ("logs", "ListAnomalies")}
 

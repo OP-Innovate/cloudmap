@@ -1,0 +1,10 @@
+type: AWS::IAM::Group
+service: iam
+scope: global
+enumerate:
+  op: GetAccountAuthorizationDetails
+  params: {Filter: [User, Role, Group, LocalManagedPolicy]}   # identical for every IAM type: one memoised pass per account
+  items: "GroupDetailList[]"
+  id: GroupName
+arn: configuration.Arn
+name: configuration.GroupName

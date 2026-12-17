@@ -60,6 +60,18 @@ All in prod us-east-1, and not in the sample:
 
 Exclude them from the sample comparison. The Tier B test uses them.
 
+## C2. W2 collector types (`build_w2`, prod us-east-1) and what moto lacks
+
+Added by `build_w2`: IAM user/group/local policy/service-linked role, Lambda `orders-fn` (planted env value), launch template `app-lt`
+(planted user data), Secrets Manager `orders/db` (planted description), RDS cluster and snapshot, EBS snapshot, DHCP options,
+flow log, peering connection, network interface, CloudWatch alarm with an e-mail subscription, metric filter, Config recorder.
+Not in the estate: an Auto Scaling group (moto's autoscaling makes every later id differ between two builds); `test_col_specs` builds one.
+
+Moto lacks (listed as `expected_missing` or answered from `CANNED` in `test_col_specs.py`, never a failure):
+- `account:ListRegions` / `GetRegionOptStatus`, `ec2:DescribeIpams` / `DescribeIpamPools`, Security Hub `DescribeHub` (InvalidAccessException), Inspector2 `BatchGetAccountStatus`, Access Analyzer `ListAnalyzers`
+- `iam:ListServiceSpecificCredentials` (NotImplemented: status `unavailable`); `PolicyName` in `GetAccountAuthorizationDetails` policies
+- `NotificationMetadata` of Auto Scaling lifecycle hooks (planted value cannot be returned); the default RDS cluster parameter group (`DescribeDBClusterParameters` is `not_found`)
+
 ## D. How the fixture depends on moto internals
 
 `build()` needs moto **in the test process** (`mock_aws`, or a `ThreadedMotoServer` started by the test). It:

@@ -54,6 +54,8 @@ PATTERN_RULES: list[tuple[str, str, str, str, str]] = [
      "cfn.parameter_value"),
     ("cloudformation", "DescribeChangeSet", "/Parameters/*/ParameterValue", "secret", "cfn.parameter_value"),
     ("cloudformation", "GetTemplateSummary", "/Parameters/*/DefaultValue", "secret", "cfn.parameter_default"),
+    ("cloudformation", "DescribeStacks", "/Stacks/*/Outputs/*/OutputValue", "secret", "cfn.output_value"),
+    ("cloudformation", "ListExports", "/Exports/*/Value", "secret", "cfn.output_value"),
     ("ecs", "DescribeTasks", "/tasks/*/overrides/containerOverrides/*/environment/*/value", "secret",
      "ecs.environment_value"),
     ("sns", "ListEndpointsByPlatformApplication", "/Endpoints/*/Attributes/Token", "secret", "sns.device_token"),
@@ -106,6 +108,9 @@ CONDITIONAL_RULES: list[tuple[str, str, str, str, tuple, str, str, str]] = [
 
 # botocore marks these shapes sensitive although they are names the inventory needs (not secrets)
 NOT_SECRET_SHAPES = {("organizations", "AccountName"), ("organizations", "HandshakePartyId")}
+
+# environment and stage variables in any service: a map of strings, or a list of name/value pairs, under such a name
+ENV_NAME = re.compile(r"(environment|environmentvariables?|stagevariables|env|envvars|variables)$", re.I)
 
 AKID = re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b")
 PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
@@ -189,6 +194,24 @@ class Redactor:
                 return self._rule_marker(v, kind, rule)
         return self._rule_marker(v, "secret", "botocore.sensitive")
 
+    def _env(self, v, ptr, sh, rules):
+        """The value of an ENV_NAME member with every variable's value redacted, or None when it is not shaped like one."""
+        tn = getattr(sh, "type_name", None)
+        if tn == "map" and sh.value.type_name == "string" and isinstance(v, dict):
+            return {k: self._env_leaf(x, f"{ptr}/{_esc(k)}", rules) for k, x in v.items()}
+        if tn == "list" and sh.member.type_name == "structure" and isinstance(v, list):
+            names = {m.lower() for m in sh.member.members}
+            if "value" in names and names & {"name", "key"}:
+                return [{k: self._env_leaf(x, f"{ptr}/{i}/{_esc(k)}", rules) if k.lower() == "value" else x
+                         for k, x in item.items()} for i, item in enumerate(v)]
+        return None
+
+    def _env_leaf(self, v, ptr, rules):
+        for glob, kind, rule in rules:
+            if ptr_match(ptr, glob):
+                return self._rule_marker(v, kind, rule)
+        return self._rule_marker(v, "secret", "env.value")
+
     # ---- walking
     def redact(self, obj, service: str = "", op: str = "", shape=None):
         rules = [(g, k, r) for s, o, g, k, r in PATTERN_RULES + list(self.extra_rules) if s == service and o == op]
@@ -238,6 +261,11 @@ class Redactor:
                 if hit is not None and k == hit[0]:
                     out[k] = self._rule_marker(v, hit[1], hit[2])
                     continue
+                if ENV_NAME.search(k) and not (getattr(sub, "metadata", None) or {}).get("sensitive"):
+                    env = self._env(v, f"{ptr}/{_esc(k)}", sub, rules)
+                    if env is not None:
+                        out[k] = env
+                        continue
                 out[k] = self._walk(v, f"{ptr}/{_esc(k)}", sub, rules, svc, cond)
             return out
         if isinstance(obj, list):

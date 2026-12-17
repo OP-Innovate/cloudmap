@@ -20,7 +20,6 @@
         "ssm:GetCloudConnector",
         "ssm:GetConnectionStatus",
         "ssm:GetDefaultPatchBaseline",
-        "ssm:GetDocument",
         "ssm:GetInventory",
         "ssm:GetInventorySchema",
         "ssm:GetMaintenanceWindow",

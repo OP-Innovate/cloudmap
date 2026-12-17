@@ -89,7 +89,8 @@ def ledger_coverage(ledger):
     def ok(account, region, service, op):
         us = [u for u in ledger.values() if u.account_id == account and u.service == service and u.operation == op
               and (region is None or u.region == region)]
-        return bool(us) and all(u.state == "done" and (u.outcome == "ok" or u.absent) for u in us)
+        return bool(us) and all(u.state == "done" and (u.outcome == "ok" or u.absent)
+                                and not any(a.get("truncated") for a in u.attempts or ()) for u in us)
     return ok
 
 

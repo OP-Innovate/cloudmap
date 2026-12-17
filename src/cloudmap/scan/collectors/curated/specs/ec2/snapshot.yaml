@@ -1,0 +1,9 @@
+type: AWS::EC2::Snapshot
+service: ec2
+scope: regional
+summarize: true                          # count only (collectors.md section 4): the count + a "summarized" gap, no rows
+enumerate:
+  op: DescribeSnapshots
+  params: {OwnerIds: [self]}
+  items: "Snapshots[]"
+  id: SnapshotId

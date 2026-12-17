@@ -198,6 +198,10 @@ POC_TYPES = [
 EXTRA_TYPES = ["AWS::RAM::ResourceShare", "AWS::EC2::EgressOnlyInternetGateway"]
 
 
+# supplementary keys the W2 work added on purpose (the frozen PoC sample predates them)
+NEW_SUPP = {"cloudmap::EC2::RegionalSettings": {"ec2:DescribeVpcBlockPublicAccessOptions"}}
+
+
 class CuratedCollectors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -241,7 +245,7 @@ class CuratedCollectors(unittest.TestCase):
         match = len(cfg_paths & ours_cfg) / len(cfg_paths) if cfg_paths else 1.0
         # supplementary keys must be a subset of the sample's (never invent keys); the missing ones must be
         # explained by a failed (moto-unimplemented) call
-        extra = ours_supp - supp_keys
+        extra = ours_supp - supp_keys - NEW_SUPP.get(rtype, set())
         self.assertFalse(extra if supp_keys else set(), f"{rtype}: supplementary keys not in sample: {extra}")
         failed = {f"{s}:{o}" for s, o, x in self.driver.log if x != "ok"}
         missing_supp = {k for k in supp_keys - ours_supp if k.split("#")[0] not in failed}
@@ -288,7 +292,8 @@ class CuratedContract(unittest.TestCase):
     def test_ops_read_only_and_never_data_plane(self):
         for c in self.cols:
             for op in c.ops:
-                self.assertTrue(op.startswith(("Describe", "Get", "List", "Search")), (c.type, op))
+                op = op[1] if isinstance(op, tuple) else op      # (service, op) when it is not the collector's service
+                self.assertTrue(op.startswith(("Describe", "Get", "List", "Search", "BatchGet")), (c.type, op))
                 self.assertNotIn(op, ("GetFunction", "GetSecretValue", "GetObject", "GetParameter", "GetParameters"), c.type)
             self.assertIn(c.scope, ("org", "global", "regional"))
 
@@ -317,7 +322,10 @@ class CuratedContract(unittest.TestCase):
         (k, res), = em.resources
         self.ctx.register(k, res)          # what the engine does with Emit.resources
         self.assertEqual(res.region, "eu-west-1")
-        self.assertTrue(all(x.key == k and x.optional and x.region == "eu-west-1" for x in em.calls))
+        (loc,) = em.calls                  # GetBucketLocation first; the details follow, routed to the bucket's Region
+        self.assertEqual((loc.op, loc.key, loc.optional), ("GetBucketLocation", k, True))
+        em = c.on_result(self.ctx, loc, {"LocationConstraint": "eu-west-1"})
+        self.assertTrue(em.calls and all(x.key == k and x.optional and x.region == "eu-west-1" for x in em.calls))
         pol = next(x for x in em.calls if x.op == "GetBucketPolicy")
         c.on_result(self.ctx, pol, CallError("not_found", "NoSuchBucketPolicy", "x"))
         enc = next(x for x in em.calls if x.op == "GetBucketEncryption")

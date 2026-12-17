@@ -74,7 +74,7 @@ class PermissionSet(_Sso):
 class Assignment(_Sso):
     type = "AWS::SSO::Assignment"
     ops = ("ListInstances", "ListPermissionSets", "ListAccountsForProvisionedPermissionSet", "ListAccountAssignments",
-           "ListAccounts")
+           ("organizations", "ListAccounts"))
     # When ListAccountsForProvisionedPermissionSet returns nothing (provisioning pending/failed, or emulators),
     # fall back to every organization account so an unprovisioned assignment is still seen.
 

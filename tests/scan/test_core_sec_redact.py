@@ -100,6 +100,19 @@ class TestEnvironmentValues(unittest.TestCase):
             {"name": "API_KEY", "value": SECRET}]}]}}]}
         self.assertNotIn(SECRET, json.dumps(red(tasks, "ecs", "DescribeTasks")))
 
+    def test_environment_shaped_fields_of_any_service(self):
+        for svc, op, body in (
+                ("amplify", "GetApp", {"app": {"name": "a", "environmentVariables": {"KEY": SECRET}}}),
+                ("sagemaker", "DescribeModel", {"ModelName": "a", "PrimaryContainer": {"Environment": {"KEY": SECRET}}}),
+                ("codepipeline", "GetPipeline", {"pipeline": {"name": "a", "stages": [{"name": "s", "actions": [
+                    {"name": "x", "environmentVariables": [{"name": "KEY", "value": SECRET}]}]}]}}),
+                ("apigateway", "GetStages", {"item": [{"stageName": "a", "variables": {"KEY": SECRET}}]})):
+            got = json.dumps(red(body, svc, op))
+            self.assertNotIn(SECRET, got, svc)
+            self.assertIn('"KEY"', got, svc)
+        mwaa = {"Environment": {"Name": "prod", "Status": "AVAILABLE"}}     # a structure, not variables: kept
+        self.assertEqual(red(mwaa, "mwaa", "GetEnvironment"), mwaa)
+
     def test_elastic_beanstalk_environment_properties_only(self):
         body = {"ConfigurationSettings": [{"OptionSettings": [
             {"Namespace": "aws:elasticbeanstalk:application:environment", "OptionName": "DB_PASSWORD", "Value": SECRET},

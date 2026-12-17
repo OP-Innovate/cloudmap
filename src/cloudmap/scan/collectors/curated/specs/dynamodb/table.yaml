@@ -1,0 +1,33 @@
+type: AWS::DynamoDB::Table
+service: dynamodb
+scope: regional
+enumerate:
+  op: ListTables
+  items: "TableNames[]"
+  id: "@"
+  as: TableName
+arn: configuration.TableArn
+name: configuration.TableName
+detail:
+  - op: DescribeTable
+    params: {TableName: "{id}"}
+    into: configuration
+    select: Table
+    optional: false
+  - op: DescribeContinuousBackups
+    params: {TableName: "{id}"}
+    stage: 1
+  - op: DescribeTimeToLive
+    params: {TableName: "{id}"}
+    stage: 1
+  - op: GetResourcePolicy
+    params: {ResourceArn: "{arn}"}
+    on_error: {PolicyNotFoundException: absent}
+    stage: 1
+  - op: ListTagsOfResource
+    params: {ResourceArn: "{arn}"}
+    into: tags
+    select: Tags
+    stage: 1
+edges:
+  - from_policy: /supplementary/dynamodb:GetResourcePolicy/value/Policy

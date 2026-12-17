@@ -1,0 +1,14 @@
+type: AWS::EC2::IPAMPool
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeIpamPools
+  items: "IpamPools[]"
+  id: IpamPoolId
+arn: configuration.IpamPoolArn
+tags: configuration.Tags
+detail:
+  - op: GetIpamPoolCidrs
+    params: {IpamPoolId: "{id}"}
+  - op: GetIpamPoolAllocations
+    params: {IpamPoolId: "{id}"}

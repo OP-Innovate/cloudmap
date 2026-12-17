@@ -5,7 +5,9 @@ Also: the Python-vs-YAML parity proof (RAM share, RDS instance), the guard allow
 (optional/on_error, absent_codes, summarize, per-call region)."""
 from __future__ import annotations
 
+import base64
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +26,10 @@ from cloudmap.scan.edges.base import ResourceIndex  # noqa: E402
 from cloudmap.scan.edges.declared import DeclaredEdgeExtractor, EXTRACTORS  # noqa: E402
 from cloudmap.scan.edges._common import mkuid  # noqa: E402
 from cloudmap.scan.engine.guard import Guard  # noqa: E402
+from cloudmap.scan.engine.redact import Redactor  # noqa: E402
+from cloudmap.scan.engine.scan import ScanOptions, run_scan, spec_redact_rules  # noqa: E402
+from fixtures import estate as E  # noqa: E402
+import test_core__env as env  # noqa: E402
 
 ACCT, R = "123456789012", "us-east-1"
 TEST_SPECS = Path(__file__).resolve().parent / "test_col_data" / "specs"
@@ -199,6 +205,350 @@ class Specs(unittest.TestCase):
                 self.assertTrue(g.is_allowed(svc, o), f"{c.type}: {svc}:{o}")
         self.assertFalse(g.is_allowed("sqs", "DeleteQueue"))
         self.assertFalse(g.is_allowed("sqs", "ReceiveMessage"))
+
+
+# ================================================================== W2: the production specs (collectors.md section 5)
+PLANT = "cmapPLANT-w2-0123456789ab"       # must never survive redaction
+PLANT_MASTER = "cmapplantcl"
+
+
+class _Stub:
+    """Lets estate.build_w2 run against the single-account moto estate above."""
+    roles = {"app": "arn:aws:iam::123456789012:role/app-role"}
+
+    def __init__(self, ids):
+        self.ids = ids
+
+    def c(self, acct, svc, region=R):
+        return boto3.client(svc, region_name=region)
+
+
+def build_w2_estate():
+    ec2 = boto3.client("ec2", region_name=R)
+    sub = next(x for x in ec2.describe_subnets()["Subnets"] if x["CidrBlock"] == "10.1.0.0/24")
+    vpc2 = ec2.create_vpc(CidrBlock="10.9.0.0/16")["Vpc"]["VpcId"]
+    ids = {"subnet:prod-app-a": sub["SubnetId"], "vpc:prod": sub["VpcId"], "vpc:dev": vpc2, "peer:owner": ACCT}
+    E.build_w2(_Stub(ids))
+    lt = ec2.describe_launch_templates()["LaunchTemplates"][0]["LaunchTemplateId"]
+    boto3.client("autoscaling", region_name=R).create_auto_scaling_group(     # not in estate.py: moto makes ids non-deterministic
+        AutoScalingGroupName="app-asg", MinSize=0, MaxSize=1, DesiredCapacity=0, VPCZoneIdentifier=sub["SubnetId"],
+        LaunchTemplate={"LaunchTemplateId": lt, "Version": "$Latest"}, Tags=[{"Key": "tier", "Value": "app"}])
+    boto3.client("autoscaling", region_name=R).put_lifecycle_hook(
+        AutoScalingGroupName="app-asg", LifecycleHookName="drain", LifecycleTransition="autoscaling:EC2_INSTANCE_TERMINATING")
+    boto3.client("rds", region_name=R).create_db_cluster(      # not in estate.py: moto stamps restorable times at each read
+        DBClusterIdentifier="orders-aurora", Engine="aurora-postgresql", MasterUsername=PLANT_MASTER,
+        MasterUserPassword="cmapPLANT-clpw-1234567", DBSubnetGroupName="orders-db-subnets")
+    boto3.client("dynamodb", region_name=R).create_table(
+        TableName="sessions", BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+        KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}], Tags=[{"Key": "team", "Value": "orders"}])
+
+
+# config: paths that must exist; supplementary: statuses; expected_missing: moto lacks them (MOTO_GAPS.md style, never a
+# failure); arn: False for types AWS gives no ARN; tags: exact tags of the first row.
+PROD_EXPECT = {
+    "AWS::AutoScaling::AutoScalingGroup": {
+        "config": {"/AutoScalingGroupARN", "/AutoScalingGroupName", "/Tags"},
+        "supplementary": {"autoscaling:DescribeLifecycleHooks": "ok", "autoscaling:DescribePolicies": "ok",
+                          "autoscaling:DescribeScheduledActions": "ok"}, "tags": {"tier": "app"}},
+    "AWS::CloudWatch::Alarm": {"config": {"/AlarmArn", "/AlarmName", "/AlarmActions"},
+                               "supplementary": {"sns:ListSubscriptionsByTopic": "ok"}},
+    "AWS::Config::ConfigurationRecorder": {
+        "config": {"/name"}, "supplementary": {"config:DescribeConfigurationRecorderStatus": "ok",
+                                               "config:DescribeDeliveryChannels": "ok",
+                                               "config:DescribeConfigurationAggregators": "ok"}},
+    "AWS::DynamoDB::Table": {"config": {"/TableArn", "/TableName", "/KeySchema"},
+                             "supplementary": {"dynamodb:DescribeContinuousBackups": "ok", "dynamodb:DescribeTimeToLive": "ok"},
+                             "tags": {"team": "orders"}},
+    "AWS::EC2::DHCPOptions": {"config": {"/DhcpOptionsId", "/DhcpConfigurations"}, "supplementary": {}},
+    "AWS::EC2::FlowLog": {"config": {"/FlowLogId", "/ResourceId"}, "supplementary": {}},
+    "AWS::EC2::LaunchTemplate": {"config": {"/LaunchTemplateId", "/LaunchTemplateName"},
+                                 "supplementary": {"ec2:DescribeLaunchTemplateVersions": "ok"}},
+    "AWS::EC2::NetworkInterface": {"config": {"/NetworkInterfaceId", "/SubnetId"},
+                                   "supplementary": {"ec2:DescribeNetworkInterfaceAttribute": "ok"}},
+    "AWS::EC2::VPCPeeringConnection": {"config": {"/VpcPeeringConnectionId", "/RequesterVpcInfo"}, "supplementary": {}},
+    "AWS::IAM::AccountSettings": {"config": {"/SummaryMap", "/AccountAliases"}, "arn": False,
+                                  # no password policy is "absent", not empty and not a failure
+                                  "supplementary": {"iam:GetAccountPasswordPolicy": "absent", "iam:ListAccountAliases": "ok"}},
+    "AWS::IAM::Group": {"config": {"/GroupName", "/Arn"}, "supplementary": {}},
+    "AWS::IAM::ManagedPolicy": {"config": {"/Arn", "/PolicyName", "/PolicyVersionList"}, "supplementary": {},
+                                "expected_missing": {"/PolicyName"}},          # moto omits PolicyName
+    "AWS::IAM::ServiceLinkedRole": {"config": {"/RoleName", "/Path"}, "supplementary": {}},
+    "AWS::IAM::User": {"config": {"/UserName", "/Arn"}, "tags": {"team": "platform"},
+                       "supplementary": {"iam:ListAccessKeys": "ok", "iam:ListMFADevices": "ok", "iam:GetLoginProfile": "absent",
+                                         "iam:ListSSHPublicKeys": "ok", "iam:ListSigningCertificates": "ok",
+                                         "iam:GetAccessKeyLastUsed": "ok",
+                                         "iam:ListServiceSpecificCredentials": "unavailable"}},   # moto: NotImplemented
+    "AWS::Lambda::Function": {"config": {"/FunctionName", "/FunctionArn", "/Environment/Variables"},
+                              "tags": {"team": "orders"},
+                              "supplementary": {"lambda:GetFunctionConfiguration": "ok", "lambda:GetPolicy": "absent",
+                                                "lambda:GetFunctionUrlConfig": "absent", "lambda:ListEventSourceMappings": "ok",
+                                                "lambda:GetFunctionConcurrency": "ok", "lambda:ListTags": "ok"}},
+    "AWS::Logs::MetricFilter": {"config": {"/filterName", "/logGroupName"}, "arn": False, "supplementary": {}},
+    "AWS::RDS::DBCluster": {"config": {"/DBClusterIdentifier", "/DBClusterArn"},
+                            "supplementary": {"rds:DescribeDBClusterParameters": "not_found"}},   # moto has no default cluster group
+    "AWS::SecretsManager::Secret": {"config": {"/ARN", "/Name"},
+                                    "supplementary": {"secretsmanager:DescribeSecret": "ok", "secretsmanager:GetResourcePolicy": "ok"}},
+    # moto has no such API: the answers are canned (CANNED below)
+    "AWS::Account::Region": {"config": {"/RegionName", "/RegionOptStatus"}, "arn": False,
+                             "supplementary": {"account:GetRegionOptStatus": "ok"}},
+    "AWS::EC2::IPAM": {"config": {"/IpamId", "/IpamArn"}, "supplementary": {}},
+    "AWS::EC2::IPAMPool": {"config": {"/IpamPoolId", "/IpamPoolArn"},
+                           "supplementary": {"ec2:GetIpamPoolCidrs": "ok", "ec2:GetIpamPoolAllocations": "ok"}},
+    "AWS::SecurityHub::Hub": {"config": {"/HubArn"}, "supplementary": {"securityhub:GetEnabledStandards": "ok"}},
+    "cloudmap::Inspector2::AccountStatus": {"config": {"/accountId", "/state"}, "arn": False, "supplementary": {}},
+    "AWS::AccessAnalyzer::Analyzer": {"config": {"/arn", "/name", "/status"}, "supplementary": {}},
+}
+COUNT_ONLY = {"AWS::EC2::Snapshot", "AWS::RDS::DBSnapshot", "AWS::RDS::DBClusterSnapshot"}
+CANNED = {
+    ("account", "ListRegions"): {"Regions": [{"RegionName": "eu-west-1", "RegionOptStatus": "ENABLED_BY_DEFAULT"}]},
+    ("account", "GetRegionOptStatus"): {"RegionName": "eu-west-1", "RegionOptStatus": "ENABLED_BY_DEFAULT"},
+    ("ec2", "DescribeIpams"): {"Ipams": [{"IpamId": "ipam-1", "IpamArn": "arn:aws:ec2::123456789012:ipam/ipam-1"}]},
+    ("ec2", "DescribeIpamPools"): {"IpamPools": [{"IpamPoolId": "ipam-pool-1",
+                                                  "IpamPoolArn": "arn:aws:ec2::123456789012:ipam-pool/ipam-pool-1"}]},
+    ("ec2", "GetIpamPoolCidrs"): {"IpamPoolCidrs": [{"Cidr": "10.0.0.0/8", "State": "provisioned"}]},
+    ("ec2", "GetIpamPoolAllocations"): {"IpamPoolAllocations": []},
+    ("securityhub", "DescribeHub"): {"HubArn": "arn:aws:securityhub:us-east-1:123456789012:hub/default", "AutoEnableControls": True},
+    ("securityhub", "GetEnabledStandards"): {"StandardsSubscriptions": []},
+    ("inspector2", "BatchGetAccountStatus"): {"accounts": [{"accountId": ACCT, "state": {"status": "ENABLED"}}],
+                                              "failedAccounts": []},
+    ("accessanalyzer", "ListAnalyzers"): {"analyzers": [{"arn": "arn:aws:access-analyzer:us-east-1:123456789012:analyzer/a1",
+                                                         "name": "a1", "status": "ACTIVE", "type": "ACCOUNT"}]},
+}
+
+
+class Canned(Driver):
+    """Answers from CANNED for the APIs moto does not have."""
+    def call(self, collector, c):
+        assert c.op in collector.ops or (c.service, c.op) in collector.ops, f"{c.op} not declared"
+        body = CANNED.get((c.service, c.op))
+        return body if body is not None else super().call(collector, c)
+
+
+# (type, row document holding PLANT, [(service, op, captured response holding PLANT)]): every field a spec redacts
+REDACTION = {
+    "AWS::Lambda::Function": (
+        {"configuration": {"Environment": {"Variables": {"API_TOKEN": PLANT}}},
+         "supplementary": {"lambda:GetFunctionConfiguration": {"status": "ok", "value": {"Environment": {"Variables": {"K": PLANT}}}}}},
+        [("lambda", "ListFunctions", {"Functions": [{"FunctionName": "f", "Environment": {"Variables": {"K": PLANT}}}]}),
+         ("lambda", "GetFunctionConfiguration", {"Environment": {"Variables": {"K": PLANT}}})]),
+    "AWS::EC2::LaunchTemplate": (
+        {"supplementary": {"ec2:DescribeLaunchTemplateVersions": {"status": "ok", "value": {"LaunchTemplateVersions": [
+            {"LaunchTemplateData": {"UserData": PLANT}}]}}}},
+        [("ec2", "DescribeLaunchTemplateVersions", {"LaunchTemplateVersions": [{"LaunchTemplateData": {"UserData": PLANT}}]})]),
+    "AWS::AutoScaling::AutoScalingGroup": (
+        {"supplementary": {"autoscaling:DescribeLifecycleHooks": {"status": "ok", "value": {"LifecycleHooks": [
+            {"LifecycleHookName": "h", "NotificationMetadata": PLANT}]}}}},
+        [("autoscaling", "DescribeLifecycleHooks", {"LifecycleHooks": [{"NotificationMetadata": PLANT}]})]),
+    "AWS::RDS::DBCluster": (
+        {"configuration": {"MasterUsername": PLANT}},
+        [("rds", "DescribeDBClusters", {"DBClusters": [{"DBClusterIdentifier": "c", "MasterUsername": PLANT}]})]),
+    "AWS::RDS::DBSnapshot": (
+        {"configuration": {"MasterUsername": PLANT}},
+        [("rds", "DescribeDBSnapshots", {"DBSnapshots": [{"DBSnapshotIdentifier": "s", "MasterUsername": PLANT}]})]),
+    "AWS::RDS::DBClusterSnapshot": (
+        {"configuration": {"MasterUsername": PLANT}},
+        [("rds", "DescribeDBClusterSnapshots", {"DBClusterSnapshots": [{"DBClusterSnapshotIdentifier": "s", "MasterUsername": PLANT}]})]),
+    "AWS::SecretsManager::Secret": (
+        {"configuration": {"Description": PLANT},
+         "supplementary": {"secretsmanager:DescribeSecret": {"status": "ok", "value": {"Description": PLANT}}}},
+        [("secretsmanager", "ListSecrets", {"SecretList": [{"Name": "s", "Description": PLANT}]}),
+         ("secretsmanager", "DescribeSecret", {"Name": "s", "Description": PLANT})]),
+    "AWS::CloudWatch::Alarm": (          # built-in conditional rule: e-mail/SMS subscription endpoints
+        {}, [("sns", "ListSubscriptionsByTopic", {"Subscriptions": [{"Protocol": "email", "Endpoint": PLANT}]})]),
+}
+
+
+def _all_prod():
+    cols, _specs, errors = SL.build_collectors()
+    assert errors == [], errors
+    return {c.type: c for c in cols}
+
+
+class ProdSpecs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mock = mock_aws()
+        cls.mock.start()
+        build_estate()
+        build_w2_estate()
+        cls.cols = _all_prod()
+        cls.out = {}
+        for t, c in cls.cols.items():
+            d = Canned()
+            cls.out[t] = (d, d.run([c]), c)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.mock.stop()
+
+    def test_every_w2_type_is_covered(self):
+        self.assertEqual(set(PROD_EXPECT) | COUNT_ONLY, set(self.cols))
+
+    def test_data_driven(self):
+        for t, exp in PROD_EXPECT.items():
+            with self.subTest(type=t):
+                d, rows, _c = self.out[t]
+                self.assertTrue(rows, f"{t}: nothing collected ({d.log})")
+                for r in rows.values():
+                    got = paths(r.configuration)
+                    missing = {p for p in exp["config"] if p not in got} - exp.get("expected_missing", set())
+                    self.assertFalse(missing, f"{t} {r.provider_id}: configuration lacks {missing}")
+                    for sk, st in exp["supplementary"].items():
+                        self.assertEqual((r.supplementary.get(sk) or {}).get("status"), st, f"{t} {sk}: {r.supplementary.get(sk)}")
+                    if exp.get("arn", True):
+                        self.assertTrue(r.arn and r.arn.startswith("arn:"), f"{t} {r.provider_id}: no ARN")
+                    self.assertEqual(r.type, t)
+                if "tags" in exp:
+                    self.assertIn(exp["tags"], [r.tags for r in rows.values()], t)
+
+    def test_count_only_types_keep_no_rows_but_a_count(self):
+        for t in sorted(COUNT_ONLY):
+            with self.subTest(type=t):
+                d, rows, c = self.out[t]
+                self.assertEqual(rows, {})
+                self.assertTrue(c.summarize)
+                self.assertGreaterEqual(c.summary(Ctx(ACCT, R))["count"], 1, d.log)
+                self.assertEqual(c.summary(Ctx(ACCT, R))["gap"], "summarized")
+                self.assertEqual([x for x in d.log if x[1].startswith("DescribeSnapshotAttribute")], [])
+
+    def test_iam_types_share_one_pass(self):
+        iam = [c for t, c in self.cols.items() if t.startswith("AWS::IAM::") and c.spec.op == "GetAccountAuthorizationDetails"]
+        self.assertEqual(len(iam), 4)
+        from cloudmap.scan.collectors.curated.iam import Role
+        params = {json.dumps(c.enumerate(Ctx(ACCT, "global"))[0].params, sort_keys=True) for c in iam + [Role()]}
+        self.assertEqual(len(params), 1, "identical params, or the engine's memo would run the pass more than once")
+
+    def test_iam_user_access_key_last_used_is_per_key(self):
+        _d, rows, _c = self.out["AWS::IAM::User"]
+        u = next(iter(rows.values()))
+        keys = [k["AccessKeyId"] for k in u.supplementary["iam:ListAccessKeys"]["value"]["AccessKeyMetadata"]]
+        self.assertEqual(sorted(u.supplementary["iam:GetAccessKeyLastUsed"]["value"]), sorted(keys))
+        self.assertNotIn("SecretAccessKey", json.dumps(u.supplementary))
+
+    def test_service_linked_roles_only_by_path(self):
+        _d, rows, _c = self.out["AWS::IAM::ServiceLinkedRole"]
+        self.assertTrue(rows and all(r.configuration["Path"].startswith("/aws-service-role/") for r in rows.values()))
+
+    def test_lambda_never_calls_get_function(self):
+        d, rows, c = self.out["AWS::Lambda::Function"]
+        self.assertNotIn("GetFunction", c.ops)
+        self.assertNotIn("GetFunction", [o for _s, o, _x in d.log])
+        self.assertFalse(Guard(allow=[(c.service, o) for o in c.ops]).is_allowed("lambda", "GetFunction"))
+        self.assertEqual(c.spec.op, "ListFunctions")
+
+    def test_declared_edges_for_resource_policies(self):
+        for t in ("AWS::Lambda::Function", "AWS::DynamoDB::Table", "AWS::SecretsManager::Secret"):
+            self.assertTrue(any("from_policy" in e for e in self.cols[t].edges), t)
+
+    def test_redaction_rules(self):
+        """Every field that can hold a secret or PII: the spec's `redact` rules (plus the built-ins) keep it out of the
+        captured response and out of the resource row."""
+        self.assertEqual(set(REDACTION) - set(self.cols), set())
+        for t, (doc, captured) in REDACTION.items():
+            with self.subTest(type=t):
+                cap, res, _kept = spec_redact_rules(self.cols[t])
+                red = Redactor(b"k" * 32)
+                red.add_rules(cap)
+                if doc:
+                    out = red.redact_pointers(doc, res)
+                    self.assertNotIn(PLANT, json.dumps(out), "row")
+                    self.assertIn("cmap:redacted:v1:", json.dumps(out))
+                for svc, op, body in captured:
+                    out = red.redact(json.loads(json.dumps(body)), svc, op)
+                    self.assertNotIn(PLANT, json.dumps(out), f"{svc}:{op} capture")
+                    self.assertIn("cmap:redacted:v1:", json.dumps(out), f"{svc}:{op}")
+
+
+class W2Engine(unittest.TestCase):
+    """Behaviours that need the real engine: the memoised IAM pass, console-default labels, sealed-file redaction."""
+
+    def _scan(self, name, cols, setup):
+        d = env.scratch(name)
+        with mock_aws():
+            setup()
+            code, res = run_scan(ScanOptions(out=str(d / "s.cmap.sqlite"), work=str(d / "s.work"), regions=["us-east-1"],
+                                             collectors=[], extra_collectors=cols))
+        self.assertEqual(code, 0)
+        return d, res["scan"], sqlite3.connect(d / "s.cmap.sqlite")
+
+    def test_iam_one_get_account_authorization_details_per_account(self):
+        from cloudmap.scan.collectors.curated.iam import Role
+        prod = _all_prod()
+        cols = [Role()] + [prod[t] for t in ("AWS::IAM::User", "AWS::IAM::Group", "AWS::IAM::ManagedPolicy",
+                                             "AWS::IAM::ServiceLinkedRole")]
+
+        def setup():
+            iam = boto3.client("iam", region_name=R)
+            iam.create_user(UserName="u1")
+            iam.create_group(GroupName="g1")
+            iam.create_policy(PolicyName="p1", PolicyDocument=pdoc({"Effect": "Allow", "Action": "s3:List*", "Resource": "*"}))
+            iam.create_service_linked_role(AWSServiceName="autoscaling.amazonaws.com")
+        _d, scan, con = self._scan("w2-iam", cols, setup)
+        units = [u for u in scan.engine.ledger.values() if u.operation == "GetAccountAuthorizationDetails"]
+        self.assertEqual(len(units), 1, [(u.account_id, u.region) for u in units])
+        got = dict(con.execute("SELECT resource_type, count(*) FROM resource GROUP BY 1"))
+        for t in ("AWS::IAM::User", "AWS::IAM::Group", "AWS::IAM::ManagedPolicy", "AWS::IAM::ServiceLinkedRole"):
+            self.assertGreaterEqual(got.get(t, 0), 1, (t, got))
+
+    def test_console_defaults_are_flagged(self):
+        from cloudmap.scan.collectors.curated import ec2
+        cols = [ec2.Vpc(), ec2.Subnet(), ec2.SecurityGroup(), ec2.NetworkAcl(), ec2.RouteTable()]
+        _d, _s, con = self._scan("w2-defaults", cols, lambda: None)
+        flagged = dict(con.execute("SELECT r.resource_type, count(*) FROM label l JOIN resource r USING (uid) "
+                                   "WHERE l.label='is_default' AND l.strength='definitive' GROUP BY 1"))
+        for t in ("AWS::EC2::VPC", "AWS::EC2::Subnet", "AWS::EC2::SecurityGroup", "AWS::EC2::NetworkAcl", "AWS::EC2::RouteTable"):
+            self.assertGreaterEqual(flagged.get(t, 0), 1, (t, flagged))
+        total = con.execute("SELECT count(*) FROM resource WHERE resource_type='AWS::EC2::VPC'").fetchone()[0]
+        self.assertEqual(total, flagged["AWS::EC2::VPC"], "only the default VPC exists")
+
+    def test_secrets_never_reach_the_sealed_file(self):
+        prod = _all_prod()
+        cols = [prod[t] for t in ("AWS::Lambda::Function", "AWS::EC2::LaunchTemplate", "AWS::SecretsManager::Secret",
+                                  "AWS::RDS::DBCluster", "AWS::RDS::DBSnapshot")]
+
+        def setup():
+            build_estate()
+            build_w2_estate()
+        d, _scan, con = self._scan("w2-redact", cols, setup)
+        text = env.all_inventory_text(d / "s.cmap.sqlite") + env.work_db_text(d / "s.work")
+        for label, plain in (("lambda env", E.W2_SECRET["lambda-env"]), ("launch template user data", E.W2_SECRET["lt-userdata"]),
+                             ("secret description", E.W2_SECRET["secret-desc"]), ("cluster master user", PLANT_MASTER)):
+            self.assertNotIn(plain, text, label)
+        self.assertNotIn(base64.b64encode(f"#!/bin/bash\nexport TOKEN={E.W2_SECRET['lt-userdata']}\n".encode()).decode(), text)
+        rules = {r for (r,) in con.execute("SELECT DISTINCT rule_id FROM redaction")}
+        for r in ("lambda.environment_value", "ec2.launch_template.user_data", "secretsmanager.description", "rds.master_username"):
+            self.assertTrue(any(x.endswith(r) or r in x for x in rules), (r, rules))
+        self.assertEqual(con.execute("SELECT count(*) FROM resource WHERE resource_type='AWS::Lambda::Function'").fetchone()[0], 1)
+
+    def test_s3_details_go_to_the_buckets_own_region(self):
+        from cloudmap.scan.collectors.curated.s3 import BUCKET_DETAILS, Bucket
+        col, ctx = Bucket(), Ctx(ACCT, "global")
+        em = col.on_result(ctx, col.enumerate(ctx)[0], {"Buckets": [{"Name": "b-eu"}, {"Name": "b-us"}]})
+        self.assertEqual([(c.op, c.region) for c in em.calls], [("GetBucketLocation", None)] * 2)
+        for (k, r), c, loc, want in zip(em.resources, em.calls, ("eu-west-1", None), ("eu-west-1", "us-east-1")):
+            ctx.register(k, r)
+            routed = col.on_result(ctx, c, {"LocationConstraint": loc}).calls
+            self.assertEqual({(x.op, x.region) for x in routed}, {(o, want) for o in BUCKET_DETAILS})
+            self.assertEqual(r.region, want)
+        # GetBucketLocation denied: keep the Region ListBuckets gave and still read the details there
+        em = col.on_result(ctx, col.enumerate(ctx)[0], {"Buckets": [{"Name": "b-ap", "BucketRegion": "ap-south-1"}]})
+        (k, r), c = em.resources[0], em.calls[0]
+        ctx.register(k, r)
+        routed = col.on_result(ctx, c, CallError("denied", "AccessDenied", "x")).calls
+        self.assertEqual({x.region for x in routed}, {"ap-south-1"})
+        self.assertEqual(r.field_status, {"s3:GetBucketLocation": "denied"})
+
+
+    def test_sso_assignment_fallback_op_is_organizations_list_accounts(self):
+        """sso.py once declared ListAccounts under sso-admin, which has no such operation (the call is organizations')."""
+        from cloudmap.scan.collectors.curated.sso import Assignment
+        col = Assignment()
+        self.assertNotIn("ListAccounts", SL._model("sso-admin").operation_names)
+        self.assertIn(("organizations", "ListAccounts"), col.ops)
+        self.assertNotIn("ListAccounts", col.ops)
+        for op in col.ops:
+            svc, o = (col.service, op) if isinstance(op, str) else op
+            self.assertIn(o, SL._model(svc).operation_names, (svc, o))
 
 
 class LoaderBehaviour(unittest.TestCase):

@@ -1,0 +1,12 @@
+type: AWS::IAM::ServiceLinkedRole
+service: iam
+scope: global
+enumerate:
+  op: GetAccountAuthorizationDetails
+  params: {Filter: [User, Role, Group, LocalManagedPolicy]}   # identical for every IAM type: one memoised pass per account
+  items: "RoleDetailList[]"
+  filter: "starts_with(Path, '/aws-service-role/')"
+  id: RoleName
+arn: configuration.Arn
+name: configuration.RoleName
+tags: configuration.Tags

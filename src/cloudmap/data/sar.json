@@ -16,6 +16,7 @@
 "GetContactInformation":"R",
 "GetGovCloudAccountInformation":"R",
 "GetPrimaryEmailUpdateStatus":"R",
+"GetRegionOptStatus":"R",
 "ListRegions":"L"
 },
 "account-access":{
@@ -75,6 +76,7 @@
 },
 "amplify":{
 "GetApp":"R",
+"GetArtifactUrl":"R",
 "GetBackendEnvironment":"R",
 "GetBranch":"R",
 "GetDomainAssociation":"R",
@@ -91,6 +93,9 @@
 "amplifybackend":{
 "ListS3Buckets":"L"
 },
+"amplifyuibuilder":{
+"GetCodegenJob":"R"
+},
 "apigateway":{
 "GetAccount":"apigateway:GET R",
 "GetApiKeys":"apigateway:GET R",
@@ -103,6 +108,8 @@
 "GetRestApis":"apigateway:GET R",
 "GetSdkType":"apigateway:GET R",
 "GetSdkTypes":"apigateway:GET R",
+"GetUsagePlanKey":"apigateway:GET R",
+"GetUsagePlanKeys":"apigateway:GET R",
 "GetUsagePlans":"apigateway:GET R",
 "GetVpcLinks":"apigateway:GET R"
 },
@@ -178,6 +185,7 @@
 "DescribeComponent":"R",
 "DescribeComponentConfiguration":"R",
 "DescribeLogPattern":"R",
+"DescribeObservation":"R",
 "DescribeProblem":"R",
 "DescribeProblemObservations":"R",
 "ListApplications":"L",
@@ -293,6 +301,8 @@
 },
 "artifact":{
 "GetAccountSettings":"R",
+"GetReport":"R",
+"GetTermForReport":"R",
 "ListComplianceInquiries":"L",
 "ListCustomerAgreements":"L",
 "ListReports":"L"
@@ -303,8 +313,10 @@
 "auditmanager":{
 "GetAccountStatus":"R",
 "GetAssessment":"R",
+"GetAssessmentReportUrl":"R",
 "GetChangeLogs":"R",
 "GetDelegations":"L",
+"GetEvidenceFileUploadUrl":"R",
 "GetEvidenceFoldersByAssessment":"R",
 "GetInsights":"R",
 "GetInsightsByAssessment":"R",
@@ -526,6 +538,9 @@
 "GetABTest":"Rd",
 "GetAgentInsight":"Rd",
 "GetBatchEvaluation":"Rd",
+"GetEvent":"Rd",
+"GetMemoryRecord":"Rd",
+"GetResourceApiKey":"R",
 "ListABTests":"Ld",
 "ListAgentInsights":"Ld",
 "ListBatchEvaluations":"Ld"
@@ -764,6 +779,7 @@
 "ListDirectories":"L",
 "ListFacetNames":"R",
 "ListManagedSchemaArns":"L",
+"ListObjectAttributes":"R",
 "ListPublishedSchemaArns":"L",
 "ListTagsForResource":"R",
 "ListTypedLinkFacetNames":"R"
@@ -877,6 +893,10 @@
 "ListTrustStores":"L",
 "ListVpcOrigins":"L"
 },
+"cloudfront-keyvaluestore":{
+"GetKey":"Rd",
+"ListKeys":"Ld"
+},
 "cloudhsm":{
 "DescribeHsm":"?",
 "DescribeLunaClient":"?",
@@ -973,10 +993,12 @@
 "codebuild":{
 "BatchGetBuildBatches":"R",
 "BatchGetBuilds":"R",
+"BatchGetCommandExecutions":"R",
 "BatchGetSandboxes":"R",
 "ListBuildBatches":"L",
 "ListBuildBatchesForProject":"L",
 "ListBuilds":"L",
+"ListCommandExecutionsForSandbox":"L",
 "ListCuratedEnvironmentImages":"L",
 "ListFleets":"L",
 "ListProjects":"L",
@@ -989,6 +1011,7 @@
 "codecatalyst":{
 "GetSpace":"?",
 "GetUserDetails":"?",
+"ListEventLogs":"?",
 "ListSpaces":"?"
 },
 "codecommit":{
@@ -1018,7 +1041,11 @@
 "ListTagsForResource":"L"
 },
 "codedeploy":{
+"BatchGetDeploymentInstances":"R",
+"BatchGetDeploymentTargets":"R",
 "BatchGetOnPremisesInstances":"R",
+"GetDeploymentInstance":"L",
+"GetDeploymentTarget":"R",
 "GetOnPremisesInstance":"L",
 "ListApplications":"L",
 "ListDeploymentConfigs":"L",
@@ -1044,8 +1071,10 @@
 },
 "codepipeline":{
 "GetActionType":"R",
+"GetJobDetails":"R",
 "GetPipeline":"R",
 "GetPipelineState":"R",
+"GetThirdPartyJobDetails":"R",
 "ListActionExecutions":"R",
 "ListActionTypes":"R",
 "ListPipelineExecutions":"L",
@@ -1074,6 +1103,11 @@
 "GetCredentialsForIdentity":"Rd",
 "GetOpenIdToken":"Rd",
 "GetOpenIdTokenForDeveloperIdentity":"Rd"
+},
+"cognito-idp":{
+"DescribeUserImportJob":"R",
+"GetUserAttributeVerificationCode":"R",
+"ListUserImportJobs":"L"
 },
 "comprehend":{
 "DescribeDataset":"R",
@@ -1223,6 +1257,7 @@
 "DescribeView":"R",
 "DescribeVocabulary":"R",
 "DescribeWorkspace":"R",
+"GetAttachedFile":"R",
 "GetCrossRegionRouting":"R",
 "GetEvaluationFormValidation":"R",
 "GetFlowAssociation":"R",
@@ -1270,6 +1305,7 @@
 "ListQueueQuickConnects":"L",
 "ListQueues":"L",
 "ListQuickConnects":"L",
+"ListRealtimeContactAnalysisSegmentsV2":"L",
 "ListReplicationFindings":"?",
 "ListRoutingProfileManualAssignmentQueues":"L",
 "ListRoutingProfileQueues":"L",
@@ -1324,6 +1360,9 @@
 "SearchWorkspaceAssociations":"R",
 "SearchWorkspaces":"R"
 },
+"connect-contact-lens":{
+"ListRealtimeContactAnalysisSegments":"R"
+},
 "connectcampaigns":{
 "DescribeCampaign":"R",
 "GetCampaignState":"R",
@@ -1361,6 +1400,9 @@
 "connecthealth":{
 "GetDataset":"R",
 "GetDomain":"R",
+"GetMedicalCodingJob":"Rd",
+"GetMedicalScribeListeningSession":"Rd",
+"GetPatientInsightsJob":"Rd",
 "GetSubscription":"R",
 "ListDatasets":"L",
 "ListDomains":"L",
@@ -1369,6 +1411,7 @@
 "continuum":{
 "GetCodeFinding":"R",
 "GetCodeIssue":"R",
+"GetCodeIssueArtifact":"R",
 "GetCollector":"R",
 "GetEnvironment":"R",
 "GetIntegration":"R",
@@ -1408,7 +1451,10 @@
 "ListEnrollmentStatuses":"L"
 },
 "customer-profiles":{
+"BatchGetCalculatedAttributeForProfile":"R",
+"BatchGetProfile":"R",
 "GetCalculatedAttributeDefinition":"R",
+"GetCalculatedAttributeForProfile":"R",
 "GetDomain":"R",
 "GetDomainLayout":"R",
 "GetDomainObjectType":"R",
@@ -1417,13 +1463,16 @@
 "GetIdentityResolutionJob":"R",
 "GetIntegration":"R",
 "GetMatches":"L",
+"GetProfileHistoryRecord":"R",
 "GetProfileObjectType":"R",
 "GetProfileObjectTypeTemplate":"R",
+"GetProfileRecommendations":"R",
 "GetRecommender":"R",
 "GetRecommenderFilter":"R",
 "GetRecommenderSchema":"R",
 "GetSegmentDefinition":"R",
 "GetSegmentSubscription":"R",
+"GetSimilarProfiles":"L",
 "GetStreamForSegments":"R",
 "GetUploadJob":"R",
 "GetUploadJobPath":"R",
@@ -1431,6 +1480,7 @@
 "GetWorkflowSteps":"R",
 "ListAccountIntegrations":"L",
 "ListCalculatedAttributeDefinitions":"L",
+"ListCalculatedAttributesForProfile":"L",
 "ListDomainLayouts":"L",
 "ListDomainObjectTypes":"L",
 "ListDomains":"L",
@@ -1441,6 +1491,7 @@
 "ListObjectTypeAttributes":"L",
 "ListProfileObjectTypeTemplates":"L",
 "ListProfileObjectTypes":"L",
+"ListProfileObjects":"L",
 "ListRecommenderFilters":"L",
 "ListRecommenderRecipes":"L",
 "ListRecommenderSchemas":"L",
@@ -1448,7 +1499,8 @@
 "ListRuleBasedMatches":"L",
 "ListSegmentDefinitions":"L",
 "ListUploadJobs":"L",
-"ListWorkflows":"L"
+"ListWorkflows":"L",
+"SearchProfiles":"R"
 },
 "databrew":{
 "DescribeDataset":"R",
@@ -1469,6 +1521,7 @@
 "ListTagsForResource":"R"
 },
 "dataexchange":{
+"GetAsset":"R",
 "GetDataGrant":"R",
 "GetDataSet":"R",
 "GetEventAction":"R",
@@ -1509,6 +1562,7 @@
 "ListTasks":"L"
 },
 "datazone":{
+"GetIamPortalLoginUrl":"P",
 "ListDomains":"L"
 },
 "dax":{
@@ -1608,6 +1662,7 @@
 "DescribePrivateConnection":"R",
 "GetAgentSpace":"Rd",
 "GetAsset":"R",
+"GetAssetFile":"R",
 "GetAssociation":"Rd",
 "GetBacklogTask":"R",
 "GetChat":"R",
@@ -2060,6 +2115,7 @@
 "GetVerifiedAccessEndpointTargets":"L",
 "GetVerifiedAccessGroupPolicy":"L",
 "GetVpcResourcesBlockingEncryptionEnforcement":"L",
+"GetVpnConnectionDeviceSampleConfiguration":"L",
 "GetVpnConnectionDeviceTypes":"L",
 "ListImagesInRecycleBin":"L",
 "ListSnapshotsInRecycleBin":"L",
@@ -2255,6 +2311,7 @@
 "ListVirtualClusters":"L"
 },
 "emr-serverless":{
+"GetSessionEndpoint":"R",
 "ListApplications":"L"
 },
 "endusermessaging":{
@@ -2509,6 +2566,7 @@
 "SearchGameSessions":"R"
 },
 "gameliftstreams":{
+"GetStreamUrl":"Rd",
 "ListApplications":"L",
 "ListStreamGroups":"L",
 "ListStreamSessionsByAccount":"Rd",
@@ -2575,6 +2633,7 @@
 "GetCrawlerMetrics":"R",
 "GetCrawlers":"R",
 "GetCustomEntityType":"R",
+"GetDashboardUrl":"R",
 "GetDataCatalogEncryptionSettings":"R",
 "GetDataCatalogExportConfiguration":"R",
 "GetDataQualityEvaluationConfig":"R",
@@ -2611,6 +2670,7 @@
 "GetSecurityConfigurations":"R",
 "GetSession":"R",
 "GetSessionEndpoint":"R",
+"GetStatement":"R",
 "GetSystemLogsForJobRun":"R",
 "GetSystemLogsForSession":"R",
 "GetTable":"R",
@@ -2687,6 +2747,7 @@
 "greengrassv2":{
 "DescribeComponent":"R",
 "GetComponent":"R",
+"GetComponentVersionArtifact":"R",
 "GetConnectivityInfo":"R",
 "GetCoreDevice":"R",
 "GetDeployment":"R",
@@ -2701,6 +2762,7 @@
 },
 "groundstation":{
 "DescribeEphemeris":"R",
+"GetAgentTaskResponseUrl":"R",
 "GetConfig":"R",
 "GetDataflowEndpointGroup":"R",
 "GetMissionProfile":"R",
@@ -2836,6 +2898,7 @@
 "ListSSHPublicKeys":"L",
 "ListServerCertificateTags":"L",
 "ListServerCertificates":"L",
+"ListServiceSpecificCredentials":"L",
 "ListSigningCertificates":"L",
 "ListUserPolicies":"L",
 "ListUserTags":"L",
@@ -3140,6 +3203,7 @@
 "ListTunnels":"L"
 },
 "iotsitewise":{
+"DescribeAction":"R",
 "DescribeApplication":"R",
 "DescribeAsset":"R",
 "DescribeAssetCompositeModel":"R",
@@ -3195,6 +3259,7 @@
 "GetSystemInstance":"?",
 "GetSystemTemplate":"?",
 "GetSystemTemplateRevisions":"?",
+"ListFlowExecutionMessages":"?",
 "SearchFlowTemplates":"?",
 "SearchSystemInstances":"?",
 "SearchSystemTemplates":"?"
@@ -3465,6 +3530,9 @@
 "GetAccountSettings":"R",
 "GetAlias":"R",
 "GetCodeSigningConfig":"R",
+"GetDurableExecution":"R",
+"GetDurableExecutionHistory":"R",
+"GetDurableExecutionState":"Rd",
 "GetEventSourceMapping":"R",
 "GetFunction":"R",
 "GetFunctionCodeSigningConfig":"R",
@@ -3537,7 +3605,8 @@
 "GetMigrations":"L",
 "GetSlotType":"R",
 "GetSlotTypeVersions":"L",
-"GetSlotTypes":"L"
+"GetSlotTypes":"L",
+"GetUtterancesView":"L"
 },
 "lexv2-models":{
 "DescribeBot":"R",
@@ -3551,6 +3620,7 @@
 "DescribeTestExecution":"R",
 "DescribeTestSet":"R",
 "GetTestExecutionArtifactsUrl":"R",
+"ListAggregatedUtterances":"L",
 "ListBotAliasReplicas":"L",
 "ListBotAliases":"L",
 "ListBotAnalyzerHistory":"?",
@@ -3567,8 +3637,10 @@
 "ListImports":"L",
 "ListIntents":"L",
 "ListSlotTypes":"L",
+"ListTestExecutionResultItems":"R",
 "ListTestExecutions":"L",
-"ListTestSets":"L"
+"ListTestSets":"L",
+"SearchAssociatedTranscripts":"L"
 },
 "license-manager":{
 "GetGrant":"R",
@@ -3617,12 +3689,14 @@
 "GetAlarms":"R",
 "GetAutoSnapshots":"R",
 "GetBlueprints":"R",
+"GetBucketAccessKeys":"R",
 "GetBucketBundles":"R",
 "GetBuckets":"R",
 "GetBundles":"R",
 "GetCertificates":"R",
 "GetContactMethods":"R",
 "GetContainerAPIMetadata":"R",
+"GetContainerLog":"R",
 "GetContainerServicePowers":"R",
 "GetContainerServices":"R",
 "GetDiskSnapshots":"R",
@@ -3809,6 +3883,7 @@
 "GetAddressListImportJob":"R",
 "GetArchive":"R",
 "GetArchiveExport":"R",
+"GetArchiveMessage":"R",
 "GetArchiveSearch":"R",
 "GetIngressPoint":"R",
 "GetMemberOfAddressList":"R",
@@ -3863,6 +3938,9 @@
 "ListPurchaseOptions":"L",
 "SearchFacets":"L",
 "SearchListings":"L"
+},
+"marketplace-reporting":{
+"GetBuyerDashboard":"R"
 },
 "mediaconnect":{
 "BatchGetDestinationEndpoint":"mediaconnect:GetDestinationEndpoint R",
@@ -3926,6 +4004,7 @@
 "DescribeReservation":"R",
 "DescribeSchedule":"R",
 "DescribeSdiSource":"R",
+"DescribeThumbnails":"R",
 "ListAlerts":"L",
 "ListChannelPlacementGroups":"L",
 "ListChannels":"L",
@@ -4144,6 +4223,7 @@
 "mturk":{
 "GetAccountBalance":"R",
 "GetAssignment":"R",
+"GetFileUploadURL":"R",
 "GetHIT":"R",
 "GetQualificationScore":"R",
 "GetQualificationType":"R",
@@ -4479,6 +4559,8 @@
 "ListVpcEndpointsForDomain":"es:ListVpcEndpointsForDomain L"
 },
 "opensearchmemory":{
+"BatchGetEvent":"R",
+"GetEvent":"R",
 "GetMemory":"R",
 "GetSpace":"R",
 "ListMemories":"L",
@@ -4503,6 +4585,7 @@
 },
 "organizations":{
 "DescribeAccount":"R",
+"DescribeEffectivePolicy":"R",
 "DescribeHandshake":"R",
 "DescribeOrganization":"R",
 "DescribePolicy":"R",
@@ -4717,6 +4800,9 @@
 "ListServiceTemplates":"L",
 "ListServices":"L"
 },
+"qapps":{
+"GetQAppSession":"Rd"
+},
 "qbusiness":{
 "GetApplication":"R",
 "GetChatControlsConfiguration":"L",
@@ -4753,6 +4839,7 @@
 "GetImportJob":"R",
 "GetKnowledgeBase":"R",
 "GetMessageTemplate":"R",
+"GetNextMessage":"R",
 "GetQuickResponse":"R",
 "ListAIAgentVersions":"L",
 "ListAIAgents":"L",
@@ -4768,11 +4855,15 @@
 "ListKnowledgeBases":"L",
 "ListMessageTemplateVersions":"L",
 "ListMessageTemplates":"L",
+"ListMessages":"L",
 "ListModels":"L",
 "ListQuickResponses":"L"
 },
 "quicksight":{
 "DescribeApprovalPolicy":"R",
+"DescribeDashboardSnapshotJobResult":"R",
+"GetDashboardEmbedUrl":"R",
+"GetSessionEmbedUrl":"R",
 "ListApprovalPolicies":"L",
 "ListTagsForResource":"R"
 },
@@ -5237,6 +5328,7 @@
 "ListBuckets":"s3:ListAllMyBuckets L",
 "ListDirectoryBuckets":"?",
 "ListMultipartUploads":"s3:ListBucketMultipartUploads L",
+"ListObjectAnnotations":"L",
 "ListObjectVersions":"s3:ListBucketVersions Ld",
 "ListObjects":"s3:ListBucket Ld",
 "ListObjectsV2":"s3:ListBucket Ld",
@@ -5467,6 +5559,10 @@
 "ListTagsForResource":"L",
 "ListVectorEnrichmentJobs":"L"
 },
+"sagemakertrainingsessionruntime":{
+"GetSamplingOperationResult":"Rd",
+"GetTrainingOperationResult":"Rd"
+},
 "savingsplans":{
 "DescribeSavingsPlanRates":"R",
 "DescribeSavingsPlans":"R",
@@ -5495,13 +5591,16 @@
 },
 "secretsmanager":{
 "BatchGetSecretValue":"Rd",
+"DescribeSecret":"R",
 "GetRandomPassword":"R",
+"GetResourcePolicy":"R",
 "GetSecretValue":"Rd",
 "ListSecrets":"L"
 },
 "security-ir":{
 "BatchGetMemberAccountDetails":"R",
 "GetCase":"R",
+"GetCaseAttachmentUploadUrl":"W",
 "GetMembership":"R",
 "ListCaseEdits":"R",
 "ListCases":"L",
@@ -5525,6 +5624,7 @@
 "GetArtifact":"R",
 "GetIntegration":"R",
 "GetSecurityRequirementPack":"R",
+"ListActorMessages":"L",
 "ListAgentSpaces":"L",
 "ListApplications":"L",
 "ListArtifacts":"L",
@@ -5815,6 +5915,7 @@
 "GetLinkedWhatsAppBusinessAccountPhoneNumber":"R",
 "GetWhatsAppFlow":"R",
 "GetWhatsAppFlowPreview":"R",
+"GetWhatsAppMessageMedia":"Wd",
 "GetWhatsAppMessageTemplate":"R",
 "ListLinkedWhatsAppBusinessAccounts":"L",
 "ListWhatsAppFlowAssets":"L",
@@ -5847,6 +5948,7 @@
 "DescribeInstancePatches":"R",
 "DescribeInstanceProperties":"R",
 "DescribeInventoryDeletions":"R",
+"DescribeMaintenanceWindowExecutionTaskInvocations":"L",
 "DescribeMaintenanceWindowExecutionTasks":"L",
 "DescribeMaintenanceWindowExecutions":"L",
 "DescribeMaintenanceWindowSchedule":"L",
@@ -5870,6 +5972,8 @@
 "GetInventorySchema":"R",
 "GetMaintenanceWindow":"R",
 "GetMaintenanceWindowExecution":"R",
+"GetMaintenanceWindowExecutionTask":"R",
+"GetMaintenanceWindowExecutionTaskInvocation":"R",
 "GetMaintenanceWindowTask":"R",
 "GetOpsItem":"R",
 "GetOpsMetadata":"R",
@@ -5953,7 +6057,6 @@
 "ListAccountAssignmentCreationStatus":"L",
 "ListAccountAssignmentDeletionStatus":"L",
 "ListAccountAssignments":"L",
-"ListAccounts":"?",
 "ListAccountsForProvisionedPermissionSet":"L",
 "ListApplicationAccessScopes":"L",
 "ListApplicationAssignments":"L",
@@ -6025,6 +6128,7 @@
 "GetWebIdentityToken":"W"
 },
 "supplychain":{
+"GetDataIntegrationEvent":"Rd",
 "GetDataIntegrationFlow":"R",
 "GetDataLakeNamespace":"R",
 "GetInstance":"R",
@@ -6047,6 +6151,9 @@
 "supportauthz":{
 "ListSupportPermitRequests":"L",
 "ListSupportPermits":"L"
+},
+"swf":{
+"GetWorkflowExecutionHistory":"Rd"
 },
 "synthetics":{
 "DescribeCanaries":"R",
@@ -6201,6 +6308,7 @@
 "GetRegexPatternSet":"R",
 "GetRule":"R",
 "GetRuleGroup":"R",
+"GetSampledRequests":"R",
 "GetSizeConstraintSet":"R",
 "GetSqlInjectionMatchSet":"R",
 "GetWebACL":"R",
@@ -6234,6 +6342,7 @@
 "GetRegexPatternSet":"R",
 "GetRule":"R",
 "GetRuleGroup":"R",
+"GetSampledRequests":"R",
 "GetSizeConstraintSet":"R",
 "GetSqlInjectionMatchSet":"R",
 "GetWebACL":"R",
@@ -6258,8 +6367,11 @@
 "ListXssMatchSets":"L"
 },
 "wafv2":{
+"GetDecryptedAPIKey":"R",
 "GetRuleGroup":"R",
-"GetWebACL":"R"
+"GetSampledRequests":"R",
+"GetWebACL":"R",
+"ListAPIKeys":"L"
 },
 "wellarchitected":{
 "GetAgentOrganizationalReport":"R",
@@ -6338,6 +6450,7 @@
 "DescribeUsers":"L",
 "GetDocument":"R",
 "GetDocumentPath":"R",
+"GetDocumentVersion":"R",
 "GetFolder":"R",
 "GetFolderPath":"R",
 "GetResources":"R",
@@ -6599,6 +6712,7 @@
 "codeartifact:ListDomains",
 "codeartifact:ListRepositories",
 "devops-agent:GetAsset",
+"devops-agent:GetAssetFile",
 "devops-agent:GetBacklogTask",
 "devops-agent:GetChat",
 "devops-agent:GetTrigger",
@@ -6663,11 +6777,14 @@
 "neptunedata:ListMLEndpoints",
 "neptunedata:ListMLModelTrainingJobs",
 "neptunedata:ListMLModelTransformJobs",
+"opensearchmemory:BatchGetEvent",
+"opensearchmemory:GetEvent",
 "opensearchmemory:GetMemory",
 "opensearchmemory:GetSpace",
 "opensearchmemory:ListMemories",
 "opensearchmemory:ListSpaces",
 "s3:GetBucketAbac",
+"s3:ListObjectAnnotations",
 "s3vectors:GetIndex",
 "s3vectors:GetVectorBucket",
 "s3vectors:GetVectorBucketPolicy",
@@ -6703,7 +6820,7 @@
 "host":"servicereference.us-east-1.amazonaws.com",
 "index_services":477,
 "modified_max":1797483724,
-"pairs":5715,
+"pairs":5812,
 "sar_versions":[
 "v1.5"
 ],
@@ -6721,6 +6838,7 @@
 "cloudwatch:DescribeAlarmContributors",
 "codecatalyst:GetSpace",
 "codecatalyst:GetUserDetails",
+"codecatalyst:ListEventLogs",
 "codecatalyst:ListSpaces",
 "connect:DescribeTestCase",
 "connect:GetTestCaseExecutionSummary",
@@ -6742,6 +6860,7 @@
 "iotthingsgraph:GetSystemInstance",
 "iotthingsgraph:GetSystemTemplate",
 "iotthingsgraph:GetSystemTemplateRevisions",
+"iotthingsgraph:ListFlowExecutionMessages",
 "iotthingsgraph:SearchFlowTemplates",
 "iotthingsgraph:SearchSystemInstances",
 "iotthingsgraph:SearchSystemTemplates",
@@ -6772,7 +6891,6 @@
 "s3:ListDirectoryBuckets",
 "sagemaker:DescribeClusterOperation",
 "sagemaker:ListClusterOperations",
-"sso-admin:ListAccounts",
 "sso:GetRoleCredentials",
 "sso:ListAccountRoles",
 "sso:ListAccounts"
@@ -6830,6 +6948,10 @@
 "List"
 ],
 "amplifybackend":[
+"Get",
+"List"
+],
+"amplifyuibuilder":[
 "Get",
 "List"
 ],
@@ -7099,6 +7221,10 @@
 "Describe",
 "List",
 "Lookup"
+],
+"cognito-idp":[
+"Describe",
+"List"
 ],
 "comprehend":[
 "Describe",
@@ -7767,6 +7893,9 @@
 "proton":[
 "Get",
 "List"
+],
+"qapps":[
+"Describe"
 ],
 "quicksight":[
 "BatchGet",

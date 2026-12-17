@@ -1,0 +1,11 @@
+type: AWS::Account::Region
+service: account
+scope: global
+enumerate:
+  op: ListRegions
+  params: {RegionOptStatusContains: [ENABLED, ENABLING, DISABLING, DISABLED, ENABLED_BY_DEFAULT]}
+  items: "Regions[]"
+  id: RegionName
+detail:
+  - op: GetRegionOptStatus
+    params: {RegionName: "{id}"}

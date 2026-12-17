@@ -1,0 +1,9 @@
+type: AWS::EC2::VPCPeeringConnection
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeVpcPeeringConnections
+  items: "VpcPeeringConnections[]"
+  id: VpcPeeringConnectionId
+arn: "arn:{partition}:ec2:{region}:{account}:vpc-peering-connection/{id}"
+tags: configuration.Tags

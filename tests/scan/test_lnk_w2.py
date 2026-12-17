@@ -136,11 +136,12 @@ class PlaceholderClasses(unittest.TestCase):
     def test_ledger_coverage(self):
         from cloudmap.scan.edges.base import ledger_coverage
         U = lambda **k: type("U", (), {**dict(account_id=A, region="us-east-1", service="ec2", operation="DescribeSecurityGroups",
-                                              state="done", outcome="ok", absent=False), **k})()
+                                              state="done", outcome="ok", absent=False, attempts=[]), **k})()
         cov = ledger_coverage({"1": U(), "2": U(outcome="denied")})
         self.assertFalse(cov(A, "us-east-1", "ec2", "DescribeSecurityGroups"))
         self.assertTrue(ledger_coverage({"1": U()})(A, "us-east-1", "ec2", "DescribeSecurityGroups"))
         self.assertFalse(ledger_coverage({"1": U()})(A, "eu-west-1", "ec2", "DescribeSecurityGroups"))   # never asked
+        self.assertFalse(ledger_coverage({"1": U(attempts=[{"truncated": "page_cap"}])})(A, None, "ec2", "DescribeSecurityGroups"))
         self.assertFalse(ledger_coverage({"1": U(state="skipped")})(A, None, "ec2", "DescribeSecurityGroups"))
 
     def test_other_account(self):

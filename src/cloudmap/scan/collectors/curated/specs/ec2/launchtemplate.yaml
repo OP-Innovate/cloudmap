@@ -1,0 +1,16 @@
+type: AWS::EC2::LaunchTemplate
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeLaunchTemplates
+  items: "LaunchTemplates[]"
+  id: LaunchTemplateId
+arn: "arn:{partition}:ec2:{region}:{account}:launch-template/{id}"
+name: configuration.LaunchTemplateName
+tags: configuration.Tags
+detail:
+  - op: DescribeLaunchTemplateVersions
+    params: {LaunchTemplateId: "{id}", Versions: ["$Latest", "$Default"]}
+redact:                                  # user data (also redacted at capture by ec2.launch_template.user_data)
+  - pointer: /supplementary/ec2:DescribeLaunchTemplateVersions/value/LaunchTemplateVersions/*/LaunchTemplateData/UserData
+    rule: ec2.launch_template.user_data

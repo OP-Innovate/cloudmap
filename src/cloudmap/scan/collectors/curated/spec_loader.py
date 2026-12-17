@@ -13,6 +13,8 @@ Extensions beyond the brief's example (all optional):
   detail[].select       jmespath applied to the response before it is stored
   detail[].region       template for Call(region=...) (per-call region routing, e.g. "{vars.region}")
   detail[].service      botocore service when it differs from the spec's
+  detail[].each         jmespath over {item, vars, id} -> list; one call per value ("{each}" in params, stage >= 1 when it
+                        reads vars); the answers are stored together as supplementary[role] = {"status":"ok","value":{value: answer}}
   detail[].role         supplementary key override (default "<svc>:<Op>")
   detail[].into         supplementary (default) | supplementary.<key> | configuration.<a.b> | tags
   detail[].on_error     {ErrorCode: partial|ignore|absent}   partial = field_status[role] = outcome (default)
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import copy
 import importlib
+import json
 import importlib.util
 import pkgutil
 import re
@@ -68,6 +71,7 @@ class Detail:
     capture: dict = field(default_factory=dict)
     select: str | None = None
     role: str | None = None
+    each: str | None = None
 
 
 @dataclass
@@ -154,7 +158,7 @@ def parse_spec(data: dict, path: str = "") -> Spec:
                               into=d.get("into", "supplementary"), optional=bool(d.get("optional", True)),
                               on_error=dict(oe), paginate=bool(d.get("paginate", True)), region=d.get("region"),
                               stage=int(d.get("stage", 0)), capture=dict(d.get("capture") or {}),
-                              select=d.get("select"), role=d.get("role")))
+                              select=d.get("select"), role=d.get("role"), each=d.get("each")))
     return Spec(type=data["type"], service=svc, scope=data["scope"], op=en["op"], items=en.get("items", ""),
                 id=en.get("id", "@"), params=en.get("params") or {}, paginate=bool(en.get("paginate", True)),
                 as_key=en.get("as"), filter=en.get("filter"), details=details,
@@ -212,7 +216,9 @@ def validate_spec(spec: Spec) -> list[str]:
     for i, d in enumerate(spec.details):
         w = f"detail[{i}]"
         _check_op(d.service, d.op, d.params, errs, w)
-        exprs += [(f"{w}.select", d.select)] + [(f"{w}.capture.{k}", v) for k, v in d.capture.items()]
+        if d.each and d.into != "supplementary":
+            errs.append(f"{w}: each stores into supplementary only")
+        exprs += [(f"{w}.select", d.select), (f"{w}.each", d.each)] + [(f"{w}.capture.{k}", v) for k, v in d.capture.items()]
     for where, e in exprs:
         if e:
             try:
@@ -285,7 +291,7 @@ class SpecCollector(Curated):
             k, res = self.new(ctx, pid, cfg, tags=_tags(_jp(s.tags, {"configuration": cfg, "item": item}))
                               if s.tags else None, uid_parts=uid_parts)
             self._refresh(res, ctx, pid)
-            st = {"item": item, "id": pid, "vars": {}, "stage": None, "left": 0}
+            st = {"item": item, "id": pid, "vars": {}, "stage": None, "left": 0, "each": {}}
             with self._lock:
                 self._state[k] = st
             em.resources.append((k, res))
@@ -300,22 +306,28 @@ class SpecCollector(Curated):
                 "region": ctx.region, "partition": getattr(ctx, "partition", "aws") or "aws"}
 
     def _issue(self, ctx, key, res, st) -> list:
-        """Calls of the next non-empty stage; [] (and finalise) when none are left."""
-        done = st["stage"]
-        stages = sorted({d.stage for d in self.spec.details if done is None or d.stage > done})
-        if not stages:
-            self._finish(res)
-            return []
-        st["stage"] = stages[0]
-        env = self._env(ctx, st["id"], st["item"], res, st["vars"])
-        calls = []
-        for d in self.spec.details:
-            if d.stage != st["stage"]:
-                continue
-            calls.append(Call(d.service, d.op, _render(copy.deepcopy(d.params), env), paginate=d.paginate, key=key,
-                              optional=d.optional, region=_render(d.region, env) if d.region else None))
-        st["left"] = len(calls)
-        return calls
+        """Calls of the next stage that has any; [] (and finalise) when none are left."""
+        while True:
+            done = st["stage"]
+            stages = sorted({d.stage for d in self.spec.details if done is None or d.stage > done})
+            if not stages:
+                self._finish(res)
+                return []
+            st["stage"] = stages[0]
+            env = self._env(ctx, st["id"], st["item"], res, st["vars"])
+            calls = []
+            for d in self.spec.details:
+                if d.stage != st["stage"]:
+                    continue
+                for each in ([None] if not d.each else (_jp(d.each, env) or [])):
+                    params = _render(copy.deepcopy(d.params), {**env, "each": each})
+                    if d.each:
+                        st["each"][(d.service, d.op, json.dumps(params, sort_keys=True))] = each
+                    calls.append(Call(d.service, d.op, params, paginate=d.paginate, key=key, optional=d.optional,
+                                      region=_render(d.region, env) if d.region else None))
+            if calls:
+                st["left"] = len(calls)
+                return calls
 
     def _detail_of(self, call):
         for d in self.spec.details:
@@ -366,7 +378,11 @@ class SpecCollector(Curated):
             st["vars"][var] = _jp(expr, body)
         value = _jp(d.select, body) if d.select else body
         into = d.into
-        if into == "tags":
+        if d.each:
+            cur = res.supplementary.setdefault(role, {"status": "ok", "value": {}})
+            if cur["status"] == "ok":       # a failed sibling call keeps its failure status
+                cur["value"][str(st["each"].get((d.service, d.op, json.dumps(call.params, sort_keys=True))))] = copy.deepcopy(value)
+        elif into == "tags":
             res.tags = {**res.tags, **_tags(value if not isinstance(value, dict) or "Tags" not in value else value["Tags"])}
             res.supplementary[role] = {"status": "ok"}
         elif into.startswith("configuration"):

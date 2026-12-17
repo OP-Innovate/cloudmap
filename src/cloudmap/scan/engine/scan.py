@@ -5,6 +5,12 @@
 
 The scan always completes; every failure becomes a row. Only a dead work-DB writer stops it (resumable).
 
+W1 batch 2: `--plan` (org discovery, then the planned (account, Region, op) list, no other call); SourceIdentity on
+every AssumeRole (sessions.py); the SCP Region probe at the end of discovery (one probe per (policy chain, Region),
+confirmed denies skip their calls, gap scp_denied_region); partial Organizations access (guardrail gaps, organization
+of one); session renewal failures move a principal's calls to the next one; spec load errors, `summary(ctx)`
+(summarized gaps) and spec `redact` pointers.
+
 Concurrency (W1): a pool of workers (default 32) runs *lane steps*. Collectors (and sweeps) that share a botocore
 service form one lane per account; a lane walks its scopes in the canonical order (org, global, then Regions sorted)
 one step at a time, so everything a service's calls share (account-wide deny cache, circuit breaker, memo) sees the
@@ -38,6 +44,7 @@ from ..collectors.base import (Call, CallError, Emit, Res, SweepRows, load_colle
                                services_of)
 from ..discovery import regions as regions_mod
 from ..discovery.org import OrgDiscovery, OrgEdges
+from ..discovery.regions import SCP_PROBE, ScpGate
 from ..edges.base import EdgeOut, ResourceIndex, load_extractors
 from . import offline
 from .budget import COST_MAX_REQUESTS, TRAIL_MAX_BYTES, TRAIL_MAX_PAGES, BudgetSet, TimeBudget
@@ -46,7 +53,7 @@ from .guard import Guard
 from .queue import WorkQueue, WriterDied
 from .ratelimit import CircuitBreaker, RateLimiter
 from .redact import Redactor
-from .sessions import SessionFactory
+from .sessions import SessionFactory, new_session, source_identity
 
 TIER_RANK = {"curated": 0, "discovery": 1, "modeldriven": 2}
 TIER_B = ("modeldriven",)
@@ -128,6 +135,10 @@ class ScanOptions:
     progress_stream: object = None
     progress_interval: float | None = None
     clock: object = None                   # tests: injected monotonic clock (time budget, progress)
+    # ADDED (W1 batch 2)
+    plan: bool = False                     # --plan: org discovery, then print the planned calls; nothing else is called
+    operator: str | None = None            # SourceIdentity cloudmap-<operator>-<run> (default: the OS user name)
+    wall_clock: object = None              # tests: injected wall clock (aware datetime) for session renewal
 
     @property
     def gates(self) -> frozenset:
@@ -199,8 +210,6 @@ class ScopeCtx:
         note = getattr(self.run.guard, "note_active_index", None)
         if note is not None:
             note(self.account, region or self.region)
-        # TODO(core-safety merge): Guard.note_active_index lands with the guard-side gates; until then ListResources
-        # stays outside the allowlist unless a sweep declares it.
 
 
 def _ptr_index(obj, base="", out=None):
@@ -460,10 +469,15 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
         raise UnusableInput(f"Python {'.'.join(map(str, py))} is too old: cloudmap needs >= {'.'.join(map(str, MIN_PYTHON))}")
     if sq < MIN_SQLITE:
         raise UnusableInput(f"SQLite {'.'.join(map(str, sq))} is too old: cloudmap needs >= {'.'.join(map(str, MIN_SQLITE))}")
-    work = Path(opts.work).expanduser() if opts.work else default_work_path(opts.out)
+    if opts.work:
+        work = Path(opts.work).expanduser()
+    elif opts.out:
+        work = default_work_path(opts.out)
+    else:                                  # --plan without --out: a throw-away work DB, removed afterwards
+        work = default_work_dir() / f"plan-{uuid.uuid4().hex[:12]}.work.sqlite"
     warnings = []
-    for what, p in (("work DB", work), ("output", Path(opts.out))):
-        if on_drvfs(p):
+    for what, p in (("work DB", work), ("output", Path(opts.out) if opts.out else None)):
+        if p is not None and on_drvfs(p):
             warnings.append(f"WARNING: {what} is on a Windows drive (drvfs): 0600 cannot be enforced here")
     d = work.parent
     if not d.exists():
@@ -477,8 +491,8 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
             os.chmod(d, 0o700)
         except OSError:
             pass
-    od = Path(opts.out).expanduser().parent
-    if not od.exists():
+    od = Path(opts.out).expanduser().parent if opts.out else None
+    if od is not None and not od.exists():
         try:
             od.mkdir(parents=True, mode=0o700, exist_ok=True)
         except OSError as e:
@@ -493,6 +507,153 @@ def gate_of(service: str, op: str) -> str | None:
     if (service, op) == ("cloudcontrol", "GetResource"):
         return "deep_cloudcontrol"
     return None
+
+
+def operator_name(explicit: str | None = None) -> str:
+    if explicit:
+        return explicit
+    try:
+        import getpass
+        return getpass.getuser() or "unknown"
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+# ---------------------------------------------------------------- spec `redact` pointers (batch-2 interface request c)
+_JP_SEG = re.compile(r'^(?:([A-Za-z_][A-Za-z0-9_]*)|"([^"]+)")((?:\[(?:\*|\d+)?\])*)$')
+
+
+def _ptr_esc(tok: str) -> str:
+    return str(tok).replace("~", "~0").replace("/", "~1")
+
+
+def jmespath_glob(expr: str | None) -> tuple[str, bool] | None:
+    """A simple JMESPath (fields joined by '.', each optionally followed by [], [*] or [n]) as an RFC 6901 pointer
+    glob, and whether it projects. None when the expression is not that simple (filters, functions, pipes...)."""
+    if expr is None or not str(expr).strip() or str(expr).strip() == "@":
+        return "", False
+    out, proj = [], False
+    for seg in str(expr).strip().split("."):
+        m = _JP_SEG.match(seg.strip())
+        if not m:
+            return None
+        out.append(_ptr_esc(m.group(1) or m.group(2)))
+        for br in re.findall(r"\[(\*|\d+)?\]", m.group(3)):
+            if br and br.isdigit():
+                out.append(br)
+            else:
+                out.append("*")
+                proj = True
+    return "/" + "/".join(out), proj
+
+
+def _spec_targets(spec, head: str, rest: list[str]) -> list[tuple[str, str, str]] | None:
+    """Response pointer globs [(service, op, glob)] that feed a resource pointer /<head>/<rest...> of a spec
+    collector, or None when the mapping is not exact (the caller falls back to a tail rule)."""
+    out = []
+    if head == "configuration":
+        g = jmespath_glob(spec.items)
+        if g is None:
+            return None
+        item = g[0] if g[1] else g[0] + "/*"
+        if spec.as_key:
+            if rest == [spec.as_key]:
+                out.append((spec.service, spec.op, item))
+        elif rest:
+            out.append((spec.service, spec.op, item + "/" + "/".join(rest)))
+        for d in spec.details:
+            if not d.into.startswith("configuration"):
+                continue
+            path = [_ptr_esc(x) for x in d.into.split(".", 1)[1].split(".")] if "." in d.into else []
+            if len(rest) < len(path) or any(not fnmatch.fnmatchcase(a, b) and not fnmatch.fnmatchcase(b, a)
+                                            for a, b in zip(rest, path)):
+                continue
+            sg = jmespath_glob(d.select)
+            if sg is None or sg[1]:
+                return None
+            sub = rest[len(path):]
+            out.append((d.service, d.op, sg[0] + ("/" + "/".join(sub) if sub else "")))
+    elif head == "supplementary" and rest:
+        role = rest[0].replace("~1", "/").replace("~0", "~")
+        sub = rest[1:]
+        if sub[:1] == ["value"]:
+            sub = sub[1:]
+        for d in spec.details:
+            if d.into == "tags" or d.into.startswith("configuration"):
+                continue
+            drole = d.into.split(".", 1)[1] if d.into.startswith("supplementary.") else (d.role or f"{d.service}:{d.op}")
+            if drole != role:
+                continue
+            sg = jmespath_glob(d.select)
+            if sg is None or sg[1]:
+                return None
+            out.append((d.service, d.op, sg[0] + ("/" + "/".join(sub) if sub else "")))
+    else:
+        return None
+    return out or None
+
+
+def spec_redact_rules(coll) -> tuple[list, list, list]:
+    """A collector's `redact` entries ({pointer, kind?, rule?, keep?} or a bare pointer string) as
+    (capture rules [(service, op, glob, kind, rule_id)], resource rules [(glob, kind, rule_id)], kept pointers).
+    Exact response pointers where the spec says how the resource is built; otherwise the pointer's tail at any depth
+    in every op the collector declares (over-redaction is the safe side, R4). `keep: true` documents a pointer that is
+    deliberately kept verbatim (e.g. a policy the edges need); it never turns built-in redaction off.
+    Raises ValueError for an entry that cannot be honoured (the scan then does not run that collector)."""
+    entries = getattr(coll, "redact", None) or []
+    if not entries:
+        return [], [], []
+    spec = getattr(coll, "spec", None)
+    svc0 = getattr(coll, "service", "") or ""
+    ops = [(svc0, o) if isinstance(o, str) else tuple(o)[:2] for o in getattr(coll, "ops", ()) or ()]
+    rtype = str(getattr(coll, "type", "") or "collector")
+    cap, res, kept = [], [], []
+    for e in entries:
+        if isinstance(e, str):
+            e = {"pointer": e}
+        ptr = e.get("pointer") if isinstance(e, dict) else None
+        if not isinstance(ptr, str) or not ptr.startswith("/") or len(ptr) < 2:
+            raise ValueError(f"redact entry {e!r}: needs a pointer like /configuration/Field")
+        if e.get("keep"):
+            kept.append(ptr)
+            continue
+        kind = str(e.get("kind") or "secret")
+        if kind not in ("secret", "pii", "network_secret"):
+            raise ValueError(f"redact {ptr}: kind {kind!r} not in secret, pii, network_secret")
+        toks = ptr.split("/")[1:]
+        rule = e.get("rule") or re.sub(r"\.+", ".", re.sub(r"[^A-Za-z0-9_.-]+", ".",
+                                                           f"spec.{rtype}.{'.'.join(toks)}")).strip(".").lower()
+        if not re.fullmatch(r"[A-Za-z0-9_.\-]+", str(rule)):
+            raise ValueError(f"redact {ptr}: rule id {rule!r} (allowed: letters, digits, _ . -)")
+        head, rest = toks[0], toks[1:]
+        res.append((ptr, kind, rule))
+        if head == "supplementary" and len(rest) >= 1 and rest[1:2] != ["value"]:
+            res.append(("/" + "/".join(["supplementary", rest[0], "value"] + rest[1:]), kind, rule))
+        exact = _spec_targets(spec, head, rest) if spec is not None else None
+        if exact:
+            cap += [(sv, op, g, kind, rule) for sv, op, g in exact]
+        elif head == "tags":
+            pass        # tags are [{Key, Value}] on the wire: the resource row is redacted (resource rules) only
+        else:
+            if head == "configuration":
+                tail = rest
+            elif head == "supplementary" and rest:
+                tail = rest[2:] if rest[1:2] == ["value"] else rest[1:]
+            else:
+                tail = []
+            if not tail:
+                raise ValueError(f"redact {ptr}: cannot be applied at capture (expected /configuration/<field>... or "
+                                 f"/supplementary/<role>/<field>...)")
+            cap += [(sv, op, "**/" + "/".join(tail), kind, rule) for sv, op in ops]
+    return cap, res, kept
+
+
+def _rel_spec(path, spec_dir: Path) -> str:
+    try:
+        return str(Path(path).resolve().relative_to(Path(spec_dir).resolve()))
+    except (ValueError, OSError):
+        parts = Path(str(path)).parts
+        return "/".join(parts[-2:]) if len(parts) >= 2 else str(path)
 
 
 def _accepted(g: dict, patterns) -> bool:
@@ -538,6 +699,13 @@ class Scan:
         self.phases: list[str] = []
         self.progress: Progress | None = None
         self.clock = opts.clock or time.monotonic
+        # ADDED (W1 batch 2)
+        self.extra_notices: list[dict] = []       # notices raised during the run (spec load errors, ...)
+        self.scp_status: dict[tuple, dict] = {}   # (account, Region) -> region_status SCP columns
+        self.scp_probes: list[dict] = []          # one per (policy chain, Region) probed
+        self.res_redact: dict[tuple, tuple] = {}  # (collector name, types) -> resource pointer rules (spec redact)
+        self.org_account: str | None = None       # the account Organizations was read from
+        self.ephemeral_work = False
 
     # ------------------------------------------------------------ setup
     def setup(self):
@@ -546,6 +714,7 @@ class Scan:
             raise RefusedCredentials("--endpoint-url is for tests only and requires CMAP_OFFLINE=1")
         work, warnings = startup_checks(o)
         self.work_path = work
+        self.ephemeral_work = bool(o.plan and not o.work)
         self.banners.extend(warnings)
         self.queue = WorkQueue(work, resume=o.resume)
         self.queue.start_writer()
@@ -567,6 +736,7 @@ class Scan:
         self.redactor = Redactor(fp_key)
         self.collectors = self._load_collectors()
         self.sweeps = self._load_sweeps()
+        self._spec_redaction()
         allow = set(OrgDiscovery.ops and [("organizations", op) for op in OrgDiscovery.ops]) | set(regions_mod.OPS)
         for w in self.collectors + self.sweeps:
             svc = getattr(w, "service", None) or (services_of(w) or ("",))[0]
@@ -576,8 +746,11 @@ class Scan:
         allow -= set(refused)             # gated ops never join the allowlist while their gate is off (R1)
         self.gated_out = refused
         self.guard = self._make_guard(allow)
+        self.source_identity = source_identity(operator_name(o.operator), self.scan_id[:8])
         self.factory = SessionFactory(self.guard, endpoint_url=o.endpoint_url, partition=self.partition,
-                                      scan_tag=f"cloudmap-{self.scan_id[:8]}")
+                                      scan_tag=f"cloudmap-{self.scan_id[:8]}", source_identity=self.source_identity,
+                                      time_fetcher=o.wall_clock)
+        self.factory.renewal_listeners.append(self._on_renewal_failed)
         self._test_hooks()
         self._chaos_hook()
         self.limiter = RateLimiter()
@@ -614,9 +787,9 @@ class Scan:
         for item in spec.split(","):
             mod, _, fn = item.strip().partition(":")
             if mod.endswith(".py") or os.sep in mod:
-                import importlib.util
-                sp = importlib.util.spec_from_file_location("cmap_test_hook_" + str(abs(hash(mod))), mod)
-                m = importlib.util.module_from_spec(sp)
+                import importlib.util as _ilu   # a bare `import importlib.util` here made `importlib` local (unbound below)
+                sp = _ilu.spec_from_file_location("cmap_test_hook_" + str(abs(hash(mod))), mod)
+                m = _ilu.module_from_spec(sp)
                 sp.loader.exec_module(m)
             else:
                 m = importlib.import_module(mod)
@@ -643,6 +816,9 @@ class Scan:
                 p = params.get("body") if isinstance(params, dict) and isinstance(params.get("body"), dict) else params
                 return inj._before_call(account, model=model, params=p, **k)
             client.meta.events.register("before-call.*.*", handler, unique_id=f"cmap-chaos-{id(inj)}")
+            capture = getattr(chaos, "register_param_capture", None)
+            if capture is not None:
+                capture(client.meta.events)        # RoleArn and parameter names for chaos rules (tests only)
         self.factory.client_hooks.append(attach)
 
     def _load_collectors(self):
@@ -650,7 +826,17 @@ class Scan:
         cs = load_collectors(groups) if groups else []
         self.collector_load_errors = list(getattr(load_collectors, "errors", []))
         for name, err in self.collector_load_errors:
-            self.banners.append(f"collector module failed to load: {name}: {err[:200]}")
+            self._not_loaded(f"module:{name}", f"collector module failed to load: {name}: {err[:200]}", err)
+        if "curated" in groups:
+            try:
+                from ..collectors.curated import spec_loader
+                spec_errors = list(getattr(spec_loader, "LOAD_ERRORS", None) or [])
+                spec_dir = Path(getattr(spec_loader, "SPEC_DIR", "."))
+            except Exception:  # noqa: BLE001  (an import failure is already in collector_load_errors)
+                spec_errors, spec_dir = [], Path(".")
+            for path, err in sorted(spec_errors):
+                rel = _rel_spec(path, spec_dir)
+                self._not_loaded(f"spec:{rel}", f"collector spec failed to load: {rel}: {str(err)[:200]}", err)
         cs = cs + list(self.opts.extra_collectors)
         seen, out = set(), []
         for c in cs:
@@ -660,6 +846,39 @@ class Scan:
             seen.add(k)
             out.append(c)
         return out
+
+    def _not_loaded(self, what: str, line: str, err) -> None:
+        """A collector module or spec that did not load: banner, capture_gap and a notice (its types were not
+        collected: unknown, not empty). Never fatal."""
+        self.banners.append(line)
+        self.add_gap(make_gap("capture_gap", f"collectors|{what}", severity="major",
+                              detail={"what": what, "error": str(err)[:500],
+                                      "meaning": "the resource types it collects were not read: unknown, not empty"}))
+        self.extra_notices.append({"kind": "collector_not_loaded", "account": None, "what": what,
+                                   "text": f"COLLECTOR NOT LOADED: {what}: {str(err)[:200]}; its resource types "
+                                           f"were not collected (unknown, not empty)"})
+
+    def _spec_redaction(self) -> None:
+        """Spec `redact` pointers (interface request c): capture rules into the redactor (every call of those ops,
+        whoever makes it), resource rules for the seal-time pass. A collector whose rules cannot be honoured does not
+        run (R4: never store what a spec declared secret)."""
+        keep, rules = [], []
+        for c in self.collectors:
+            name = getattr(c, "name", None) or getattr(c, "service", "") or type(c).__name__
+            try:
+                cap, res, _kept = spec_redact_rules(c)
+            except ValueError as e:
+                self._not_loaded(f"redact:{name}:{getattr(c, 'type', '?')}",
+                                 f"collector {name} ({getattr(c, 'type', '?')}) not run: {e}", e)
+                continue
+            keep.append(c)
+            rules += cap
+            if res:
+                types = tuple(sorted(set(getattr(c, "types", None) or ()) | {getattr(c, "type", "")}))
+                self.res_redact[(name, types)] = tuple(res)
+        if rules:
+            self.redactor.add_rules(rules)
+        self.collectors = keep
 
     def _load_sweeps(self):
         o = self.opts
@@ -725,6 +944,38 @@ class Scan:
         if collect_caller:
             self.banners.append(f"collecting with the caller's own credentials ({kind}); read-only is enforced client-side")
 
+    def _on_renewal_failed(self, rec: dict) -> None:
+        """SessionFactory listener: a role session could not be renewed. Every principal that reaches the account
+        through that role leaves its reach, so its remaining calls go to the next principal (or become gaps)."""
+        acct, arn = rec["account_id"], rec["role_arn"]
+        for p in list(self.planner.principals if self.planner else []):
+            try:
+                parn = p.role_arn(acct)
+            except Exception:  # noqa: BLE001
+                continue
+            if parn == arn:
+                self.planner.drop(acct, p.id, rec.get("error_code") or "", rec.get("error_message") or "")
+
+    def renewal_gaps(self) -> None:
+        """One capture_gap per session that could not be renewed: who, the error, and where its calls went."""
+        seen = set()
+        for rec in sorted(self.factory.renewal_failures, key=lambda r: (r["account_id"], r["role_arn"])):
+            acct, arn = rec["account_id"], rec["role_arn"]
+            if (acct, arn) in seen:
+                continue
+            seen.add((acct, arn))
+            dropped = [pid for pid, _ in self.planner.dropped_in(acct)]
+            left = [p.id for p, _ in self.planner.reach(acct)]
+            lost = sum(1 for u in self.engine.ledger.values()
+                       if u.account_id == acct and u.state == "done" and u.error_code == "SessionRenewalFailed")
+            self.add_gap(make_gap("capture_gap", f"{acct}|*|session:{arn}", account=acct, severity="major",
+                                  detail={"role_arn": arn, "kind": rec.get("kind"), "error_code": rec.get("error_code"),
+                                          "error_message": rec.get("error_message"), "principals_dropped": dropped,
+                                          "fallback": left, "calls_not_read": lost,
+                                          "meaning": "the session could not be renewed: later calls went to the next "
+                                                     "principal" + ("" if left else " (none left: not read, unknown)")},
+                                  principals_tried=[(pid, rec.get("error_code")) for pid in dropped]))
+
     # ------------------------------------------------------------ records
     def add_record(self, ctx, coll, key, res: Res, ukey, result):
         """Register a resource. Its uid is derived at seal time (finalize_records): collectors may still change
@@ -764,12 +1015,24 @@ class Scan:
             parts = tuple(res.uid_parts) if res.uid_parts else (res.provider_id,)
             rec.id_parts = [str(p) for p in parts]
             rec.uid = mkuid(res.type, self.partition, rec.account, rec.region, *parts)
+            self._redact_record(rec)
             old = self.records.get(rec.uid)
             if old is None:
                 self.records[rec.uid] = rec
             elif old.tier == rec.tier and old.collector == rec.collector:
                 for k, v in rec.supp_src.items():      # same resource emitted again (e.g. after resume): merge evidence
                     old.supp_src.setdefault(k, v)
+
+    def _redact_record(self, rec) -> None:
+        """Spec `redact` pointers over the resource row (configuration / supplementary / tags): capture already
+        redacted the response; this covers values a collector or hook derived from it."""
+        for (name, types), rules in self.res_redact.items():
+            if rec.collector != name or rec.type not in types:
+                continue
+            doc = self.redactor.redact_pointers({"configuration": rec.res.configuration,
+                                                 "supplementary": rec.res.supplementary, "tags": rec.res.tags}, rules)
+            rec.res.configuration, rec.res.supplementary, rec.res.tags = \
+                doc["configuration"], doc["supplementary"], doc["tags"]
 
     def _attempt(self, account, region, coll, rtype):
         k = (account, region, getattr(coll, "name", None) or coll.service, rtype)
@@ -835,7 +1098,28 @@ class Scan:
                 self.add_record(ctx, coll, key, res, ukey, result if not isinstance(result, CallError) else None)
             q.extend((c, False) for c in emit.calls)
         att["duration_ms"] = int((time.monotonic() - att["t0"]) * 1000)
+        self._summary(coll, ctx, att)
         return ctx
+
+    def _summary(self, coll, ctx, att) -> None:
+        """Count-only collectors (spec `summarize: true`): `summary(ctx)` -> {"count": n, "gap": "summarized"} becomes a
+        summarized gap per (account, Region, type), so the type stays visible though no rows were stored."""
+        fn = getattr(coll, "summary", None)
+        if not callable(fn):
+            return
+        try:
+            s = fn(ctx)
+        except Exception as e:  # noqa: BLE001
+            self._collector_gap(coll, ctx.account, ctx.region, "summary", e)
+            return
+        if not s:
+            return
+        name = getattr(coll, "name", None) or coll.service
+        region = s.get("region") or ctx.region
+        self.add_gap(make_gap("summarized", f"{ctx.account}|{region}|{coll.type}", account=ctx.account,
+                              region=region, rtype=coll.type, severity="info", call=(att["root"] or [None])[0],
+                              detail={"collector": name, "count": s.get("count"), "mode": "count only (summarize: true)",
+                                      "meaning": "resources counted, rows not stored"}))
 
     def _collector_gap(self, coll, account, region, where, e):
         name = getattr(coll, "name", None) or getattr(coll, "service", None) or type(coll).__name__
@@ -895,7 +1179,12 @@ class Scan:
         """Organizations is read from the management account (or a delegated admin). Order of accounts tried:
         --management-account, the caller's own account, accounts of explicit roles. The first that answers
         DescribeOrganization wins; if its MasterAccountId differs and it cannot list accounts, the listing is
-        retried from the management account through the planner."""
+        retried from the management account through the planner.
+
+        Partial access (W1 item 9) never stops discovery: DescribeOrganization denied -> the caller's account (and
+        the accounts of explicit roles) as an organization of one, with a gap; the account list not readable -> the
+        accounts the OU walk found, else the known ones, with a gap; ListPolicies / DescribePolicy /
+        ListTargetsForPolicy denied -> guardrail gaps, SCP effects not evaluated (prediction UNKNOWN)."""
         caller_acct = self.caller["Account"]
         tries = []
         for a in [self.opts.management_account, caller_acct] + [getattr(p, "account", None) for p in self.planner.ranked(False)
@@ -904,16 +1193,20 @@ class Scan:
                 tries.append(a)
         ctx, d = None, None
         n = 0
+        failed = []                         # OrgDiscovery runs whose DescribeOrganization failed
         for acct in tries:
             if not self.planner.reach(acct, include_bootstrap=True):
                 continue
             d = OrgDiscovery()
             ctx = self.run_collector(d, acct, "global", include_bootstrap=True, seq_base=(SCOPE_RANK["discovery"], "global", n))
             n += 1
+            self.org_account = acct
             if d.org:
                 break
+            failed.append((acct, d))
         self.org = d or OrgDiscovery()
         d = self.org
+        role_accts = {p.account for p in self.planner.principals if getattr(p, "account", None) and p.kind in ("role",)}
         if d.org:
             self.org_id = d.org_id
             self.management_account = d.management_account
@@ -922,18 +1215,30 @@ class Scan:
                 self.org = OrgDiscovery()
                 self.run_collector(self.org, self.management_account, "global", include_bootstrap=True,
                                    seq_base=(SCOPE_RANK["discovery"], "global", n))
+                self.org_account = self.management_account
                 d = self.org
-            self.account_ids = set(d.accounts) or {self.management_account or caller_acct}
+            if d.accounts:
+                self.account_ids = set(d.accounts)
+            else:
+                tree = {a for a in d.parent_of if len(a) == 12 and a.isdigit()}
+                self.account_ids = tree or ({caller_acct, self.management_account or caller_acct} | role_accts)
+                self._org_gap(d, "ListAccounts", "org_tree", "minor" if tree else "major",
+                              "member accounts not listed: accounts from the OU walk (ListAccountsForParent) were scanned"
+                              if tree else "member accounts unknown: only the caller's, the management and the "
+                                           "configured accounts were scanned")
+            self._guardrail_gaps(d)
             self.mode = "organization"
         else:
             self.org_id = "standalone"
             self.mode = "standalone"
             self.management_account = None
-            self.account_ids = {self.opts.management_account or caller_acct}
-            for p in self.planner.principals:
-                if getattr(p, "account", None) and p.kind in ("role",):
-                    self.account_ids.add(p.account)
+            self.account_ids = {self.opts.management_account or caller_acct} | role_accts
             self.banners.append(f"standalone: organizations not readable ({d.standalone_reason})")
+            for acct, fd in failed:
+                if fd.mode_error is not None and fd.mode_error.outcome != "not_enabled":
+                    self._org_gap(fd, "DescribeOrganization", "org_of_one", "major",
+                                  "organization not readable: scanned as an organization of one (the caller's and the "
+                                  "configured accounts); other member accounts, if any, are unknown", account=acct)
         if self.opts.accounts:
             self.in_scope = set(self.opts.accounts) & self.account_ids
             missing = set(self.opts.accounts) - self.account_ids
@@ -943,6 +1248,59 @@ class Scan:
         else:
             self.in_scope = set(self.account_ids)
         return ctx
+
+    def _unit_tried(self, ukey, account, service, op) -> list:
+        u = self.engine.ledger.get(ukey) if ukey else None
+        tried = [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else []) if a.get("principal")]
+        return tried or (self.planner.tried(account, service, op) if self.planner else [])
+
+    def _org_gap(self, d, op, tag, severity, meaning, account=None, extra=None) -> None:
+        e = d.error_of(op)
+        if e is None:
+            return
+        acct = account or self.org_account or self.caller.get("Account")
+        detail = {"operation": f"organizations:{op}", "outcome": e[2], "error_code": e[3], "meaning": meaning}
+        detail.update(extra or {})
+        self.add_gap(make_gap("blind_access_denied" if e[2] == "denied" else "capture_gap",
+                              f"{acct}|global|organizations:{op}#{tag}", account=acct, region="global",
+                              severity=severity, call=e[4], detail=detail,
+                              principals_tried=self._unit_tried(e[4], acct, "organizations", op)))
+
+    def _guardrail_gaps(self, d) -> None:
+        """SCPs (and other policy types) not readable: the guardrails are unknown, SCP effects not evaluated."""
+        acct = self.org_account or self.caller.get("Account")
+        for ptype, (outcome, code, ukey) in sorted(d.policy_list_errors.items()):
+            self.add_gap(make_gap("blind_access_denied" if outcome == "denied" else "capture_gap",
+                                  f"{acct}|global|organizations:ListPolicies#{ptype}", account=acct, region="global",
+                                  severity="major", call=ukey,
+                                  detail={"operation": "organizations:ListPolicies", "guardrail": ptype,
+                                          "outcome": outcome, "error_code": code, "scp_effects": "not evaluated",
+                                          "meaning": f"{ptype} guardrails unknown: Region and action denies were not "
+                                                     f"predicted (not assumed absent)"},
+                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListPolicies")))
+        unread = sorted(pid for pid, p in d.policies.items() if p.get("read_status") not in (None, "ok"))
+        if unread:
+            first = d.policies[unread[0]]
+            self.add_gap(make_gap("blind_access_denied" if first["read_status"] == "denied" else "capture_gap",
+                                  f"{acct}|global|organizations:DescribePolicy#guardrails", account=acct,
+                                  region="global", severity="major", call=first.get("call"),
+                                  detail={"operation": "organizations:DescribePolicy", "policies": unread,
+                                          "error_code": first.get("error_code"), "scp_effects": "not evaluated",
+                                          "meaning": "policy content unknown: SCP effects not evaluated for the "
+                                                     "accounts below these policies"},
+                                  principals_tried=self._unit_tried(first.get("call"), acct, "organizations",
+                                                                    "DescribePolicy")))
+        if d.target_errors:
+            pid0 = sorted(d.target_errors)[0]
+            outcome, code, ukey = d.target_errors[pid0]
+            self.add_gap(make_gap("blind_access_denied" if outcome == "denied" else "capture_gap",
+                                  f"{acct}|global|organizations:ListTargetsForPolicy#guardrails", account=acct,
+                                  region="global", severity="major", call=ukey,
+                                  detail={"operation": "organizations:ListTargetsForPolicy",
+                                          "policies": sorted(d.target_errors), "error_code": code,
+                                          "scp_effects": "not evaluated",
+                                          "meaning": "policy attachments unknown: SCP effects not evaluated"},
+                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListTargetsForPolicy")))
 
     def account_state(self, acct):
         if not self.org or acct not in self.org.accounts:
@@ -1061,7 +1419,138 @@ class Scan:
         for acct in sorted(self.account_ids):
             sched.submit((acct, "*"), lambda a=acct: self.prepare_account(a))
         sched.run()
+        try:
+            self.scp_regions()
+        except WriterDied:
+            raise
+        except Exception as e:  # noqa: BLE001  (never stop: without the probe every Region is simply scanned)
+            self.add_gap(make_gap("capture_gap", "scp|*|probe#engine", severity="minor",
+                                  detail={"error": repr(e)[:500], "trace": traceback.format_exc(limit=5)[-1500:],
+                                          "meaning": "SCP Region prediction not applied: every Region was scanned"}))
+            self.extra_notices.append({"kind": "scp_probe_failed", "account": None,
+                                       "text": f"SCP REGION PROBE FAILED: {type(e).__name__}; every Region was scanned "
+                                               f"(denied Regions show as denied calls, not as scp_denied_region)"})
         self.queue.stage("discovery", "done")
+
+    # ------------------------------------------------------------ SCP Region probe (W1 item 8)
+    def scp_predictions(self, regions_of) -> dict:
+        """account -> regions_mod.predict(...) for every in-scope account (pure: stored SCPs only)."""
+        d = self.org
+        out = {}
+        if d is None or not d.org:
+            return out
+        home = self.factory.global_region()
+        for acct in sorted(self.in_scope):
+            regs = sorted(set(regions_of(acct)) | {home})
+            out[acct] = regions_mod.predict(d, acct, regs, self.management_account)
+        return out
+
+    def scp_regions(self) -> None:
+        """Predict Region denies from the stored SCPs (aws:RequestedRegion), probe once per (policy chain, Region) with
+        ec2:DescribeRegions in that Region (the lowest account id of the chain; a control call in a Region the chain
+        allows tells an SCP deny from a missing IAM permission), and hand confirmed denies to the engine, which skips
+        the calls they cover (scp_denied_region gap naming the policy ARN). Inconclusive probes change nothing."""
+        preds = self.scp_predictions(lambda a: self.regions_for.get(a, []))
+        groups: dict[tuple, list] = {}
+        for acct in sorted(self.prepared):
+            p = preds.get(acct)
+            for r in self.regions_for.get(acct, []):
+                rp = (p or {}).get("regions", {}).get(r) if p else None
+                pred = rp["prediction"] if rp else ("UNKNOWN" if self.org and self.org.org else "ALLOW")
+                st = {"prediction": pred, "chain_key": (p or {}).get("chain_key"), "probe_action": None,
+                      "probe_status": "not_probed", "probe_ukey": None, "deny_policy_arn": None, "scan_mode": "full",
+                      "scp_denied": None if pred == "UNKNOWN" else 0, "counts": (0, 0, 0)}
+                self.scp_status[(acct, r)] = st
+                if rp and pred in ("DENY", "PARTIAL", "CONDITIONAL") and \
+                        any(regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"] + rp["conditional"]):
+                    groups.setdefault((p["chain_key"], r), []).append(acct)
+        gate = ScpGate()
+        for (ck, r), accts in sorted(groups.items()):
+            rep_acct = accts[0]
+            res = self._scp_probe(rep_acct, r, preds[rep_acct])
+            self.scp_probes.append({"chain_key": ck, "region": r, "account": rep_acct, "accounts": list(accts), **res})
+            for a in accts:
+                st = self.scp_status[(a, r)]
+                st.update(probe_action=regions_mod.PROBE_ACTION, probe_ukey=res["ukey"],
+                          probe_status=res["status"] if a == rep_acct else "inherited_from_chain")
+                if res["status"] != "scp_denied":
+                    st["scp_denied"] = 0 if res["status"] == "ok" else None
+                    continue
+                rp = preds[a]["regions"][r]
+                ents = [{"policy_id": pid, "arn": (self.org.policies.get(pid) or {}).get("arn"), "statement": x}
+                        for pid, x in rp["statements"] + rp["conditional"]
+                        if regions_mod.covers(x, regions_mod.PROBE_ACTION)]
+                gate.add(a, r, ents)
+                arns = sorted({e["arn"] or e["policy_id"] for e in ents})
+                blind = any(regions_mod.denies_everything(e["statement"]) for e in ents)
+                st.update(scp_denied=1, deny_policy_arn=", ".join(arns), scan_mode="blind_scp" if blind else "partial_scp")
+                self.add_gap(make_gap("scp_denied_region", f"{a}|{r}|*", account=a, region=r, severity="major",
+                                      call=res["ukey"],
+                                      detail={"policy_arns": arns, "policy_ids": sorted({e["policy_id"] for e in ents}),
+                                              "statements": sorted({e["statement"]["sid"] for e in ents}),
+                                              "scan_mode": st["scan_mode"], "prediction": rp["prediction"],
+                                              "probe": {"action": regions_mod.PROBE_ACTION, "account": rep_acct,
+                                                        "status": res["status"], "error_code": res["error_code"],
+                                                        "control_region": res["control_region"]},
+                                              "meaning": "calls the SCP denies in this Region were not made: unknown, "
+                                                         "not empty"},
+                                      principals_tried=res["tried"]))
+        self._scp_counts(preds)
+        self.engine.scp = gate if gate else None
+
+    def _scp_probe(self, acct: str, region: str, pred: dict) -> dict:
+        home = self.factory.global_region()
+        allowed = [r for r, x in sorted(pred["regions"].items(), key=lambda kv: (kv[0] != home, kv[0]))
+                   if x["prediction"] in ("ALLOW", "EXEMPT") and r != region]
+        call = Call(regions_mod.PROBE[0], regions_mod.PROBE[1], {}, paginate=False)
+        base = ScopeCtx(self, acct, region, SCP_PROBE, seq_base=(SCOPE_RANK["discovery"], region, -2))
+        ctrl, control_region = None, (allowed[0] if allowed else None)
+        if control_region:
+            ctrl = self.engine.execute(base.with_region(control_region), call, SCP_PROBE, deny_cache=False)
+        r = self.engine.execute(base, call, SCP_PROBE, deny_cache=False)
+        ukey = base.current_ukey
+        if not isinstance(r, CallError):
+            status = "ok"
+        elif r.outcome == "denied":
+            if ctrl is not None and not isinstance(ctrl, CallError):
+                status = "scp_denied"           # allowed in a Region the chain allows, denied here: the SCP
+            elif ctrl is None and "service control polic" in (r.message or "").lower():
+                status = "scp_denied"
+            else:
+                status = "denied_other"         # denied everywhere: a missing IAM permission, not the Region deny
+        elif r.outcome == "opted_out":
+            status = "region_disabled"
+        else:
+            status = "error"
+        return {"status": status, "ukey": ukey, "error_code": r.code if isinstance(r, CallError) else None,
+                "control_region": control_region,
+                "control": None if ctrl is None else ("ok" if not isinstance(ctrl, CallError) else ctrl.code),
+                "tried": self._unit_tried(ukey, acct, *regions_mod.PROBE)}
+
+    def _scp_counts(self, preds) -> None:
+        """region_status scp_*_actions: how many allowlisted actions the prediction denies / allows / leaves
+        conditional in each (account, Region); computed once per (chain, Region)."""
+        allow = sorted(getattr(self.guard, "allow", ()) or ())
+        cache: dict[tuple, tuple] = {}
+        for (acct, r), st in sorted(self.scp_status.items()):
+            p = preds.get(acct)
+            rp = p["regions"].get(r) if p else None
+            if rp is None or rp["prediction"] == "UNKNOWN":
+                continue
+            if not rp["statements"] and not rp["conditional"]:
+                st["counts"] = (0, len(allow), 0)
+                continue
+            k = (p["chain_key"], r)
+            if k not in cache:
+                den = cond = 0
+                for svc, op in allow:
+                    a = self.engine.sar_action(svc, op)
+                    if any(regions_mod.covers(x, a) for _, x in rp["statements"]):
+                        den += 1
+                    elif any(regions_mod.covers(x, a) for _, x in rp["conditional"]):
+                        cond += 1
+                cache[k] = (den, len(allow) - den - cond, cond)
+            st["counts"] = cache[k]
 
     def run_cloudtrail_phase(self):
         """R8: CloudTrail reads run last, after configuration collection; the time budget drops this phase first.
@@ -1121,6 +1610,12 @@ class Scan:
     # ------------------------------------------------------------ banner, notices, exit code (W1 items 5, 18)
     def finish_report(self):
         from .notices import banner_lines, build_notices
+        self.renewal_gaps()
+        have = {(x["kind"], x["subject"]) for x in self.coverage["gaps"]}
+        for g in self.gaps:      # gaps raised after the audit (session renewal) join the coverage list
+            if (g["kind"], g["subject"]) not in have:
+                have.add((g["kind"], g["subject"]))
+                self.coverage["gaps"].append(g)
         for g in self.budgets.gaps():
             if (g["kind"], g["subject"]) not in {(x["kind"], x["subject"]) for x in self.coverage["gaps"]}:
                 self.coverage["gaps"].append(g)
@@ -1130,6 +1625,114 @@ class Scan:
         if self.opts.strict and unaccepted:
             self.exit_code = 3
         self.banners.extend(banner_lines(self, unaccepted))
+
+    # ------------------------------------------------------------ --plan (W1 item 6)
+    def plan(self) -> dict:
+        """Org discovery (through the engine, as in a scan), then every remaining (account, Region, operation) with its
+        IAM action and gate. Nothing else is called: no Region discovery, no reach check of member accounts, no
+        collection. Regions come from --regions, else botocore's endpoint data for the partition (assumed)."""
+        self.setup()
+        try:
+            try:
+                self.build_principals()
+            except (RefusedCredentials, WriterDied):
+                raise
+            except Exception as e:  # noqa: BLE001
+                raise RefusedCredentials(f"cannot resolve the caller identity: {e}") from e
+            self._enter("discovery")
+            self.discover_org()
+            return self.plan_rows()
+        finally:
+            q = getattr(self, "queue", None)
+            if q is not None:
+                q.close()
+            if self.ephemeral_work:
+                for suffix in ("", "-wal", "-shm", "-journal"):
+                    try:
+                        Path(str(self.work_path) + suffix).unlink()
+                    except OSError:
+                        pass
+
+    def plan_rows(self) -> dict:
+        from . import guard as guard_mod
+        o = self.opts
+        if o.regions:
+            regions, source = sorted(o.regions), "--regions"
+        else:
+            try:
+                regions = sorted(new_session().get_available_regions("ec2", partition_name=self.partition))
+            except Exception:  # noqa: BLE001
+                regions = ["us-east-1"]
+            source = "assumed: botocore endpoint data (enabled Regions are not read in --plan)"
+        home = self.factory.global_region()
+        preds = self.scp_predictions(lambda a: regions)
+        rows: dict[tuple, dict] = {}
+
+        def add(acct, region, svc, op, phase, note=""):
+            k = (acct, region, f"{svc}:{op}")
+            if k in rows:
+                return
+            gate = guard_mod.gate_of(svc, op)
+            why = guard_mod.hard_denied(svc, op)
+            if why:
+                note = f"refused: {why}"
+            elif gate in guard_mod.GATES and not self.guard.gates.get(gate):
+                note = f"refused: needs {guard_mod.GATE_FLAGS[gate]}"
+            elif gate == "active_index":
+                note = note or "only after ListIndexes shows an active, user-owned index in this Region"
+            elif gate == "cloudtrail_logs":
+                note = "refused in this build (CloudTrail log objects, W3)"
+            elif (svc, op) not in self.guard.allow:
+                note = "refused: not in the compiled read-only allowlist"
+            pr = (preds.get(acct) or {}).get("regions", {}).get(region if region != "global" else home)
+            if pr and not note and pr["prediction"] in ("DENY", "PARTIAL", "CONDITIONAL"):
+                act = self.engine.sar_action(svc, op)
+                hit = sorted({pid for pid, x in pr["statements"] + pr["conditional"] if regions_mod.covers(x, act)})
+                if hit:
+                    note = f"SCP predicts {pr['prediction'].lower()} ({', '.join(hit)})"
+            rows[k] = {"account": acct, "region": region, "operation": f"{svc}:{op}",
+                       "iam_action": self.engine.sar_action(svc, op), "gate": gate or "", "phase": phase, "note": note}
+
+        phases = [("collection:tier-a", [c for c in self.collectors if (getattr(c, "tier", None) or "curated") not in TIER_B]),
+                  ("collection:tier-b", [c for c in self.collectors if (getattr(c, "tier", None) or "curated") in TIER_B]),
+                  ("sweeps", [w for w in self.sweeps if getattr(w, "phase", "sweeps") != "cloudtrail"]),
+                  ("cloudtrail", [w for w in self.sweeps if getattr(w, "phase", "sweeps") == "cloudtrail"])]
+        for acct in sorted(self.in_scope):
+            for pr in self.planner.ranked():
+                if pr.hint(acct) is False:
+                    continue
+                arn = pr.role_arn(acct)
+                if arn.startswith("arn:"):
+                    add(acct, "global", "sts", "AssumeRole", "access", note=f"into {arn}")
+            add(acct, "global", "sts", "GetCallerIdentity", "access")
+            add(acct, "global", "account", "ListRegions", "discovery")
+            add(acct, home, "ec2", "DescribeRegions", "discovery", note="fallback when account:ListRegions fails")
+            for region, rp in sorted(((preds.get(acct) or {}).get("regions") or {}).items()):
+                if region in regions and rp["prediction"] in ("DENY", "PARTIAL", "CONDITIONAL") and any(
+                        regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"] + rp["conditional"]):
+                    pols = sorted({pid for pid, _ in rp["statements"] + rp["conditional"]})
+                    add(acct, region, *regions_mod.PROBE, "scp-probe",
+                        note=f"SCP predicts {rp['prediction'].lower()} ({', '.join(pols)}): one probe per policy chain")
+            for phase, workers in phases:
+                for w in workers:
+                    scope = getattr(w, "scope", "regional")
+                    if scope == "org" and acct != self.management_account:
+                        continue
+                    svc0 = getattr(w, "service", None) or (services_of(w) or ("",))[0]
+                    ops = [(svc0, op) if isinstance(op, str) else tuple(op)[:2] for op in getattr(w, "ops", ()) or ()]
+                    for region in (["global"] if scope in ("org", "global") else regions):
+                        for svc, op in ops:
+                            add(acct, region, svc, op, phase)
+        made = sorted({f"{u.service}:{u.operation}" for u in self.engine.ledger.values() if u.state == "done"}
+                      | ({"sts:AssumeRole"} if self.factory.issued else set()) | {"sts:GetCallerIdentity"})
+        out = [rows[k] for k in sorted(rows)]
+        return {"org_id": self.org_id, "mode": self.mode, "management_account": self.management_account,
+                "accounts": sorted(self.in_scope), "regions": regions, "regions_source": source,
+                "gates": self.guard.enabled_gates(), "calls_made": made, "rows": out,
+                "counts": {"rows": len(out), "accounts": len(self.in_scope), "regions": len(regions)},
+                "banners": list(dict.fromkeys(self.banners)),
+                "scp": {a: {r: x["prediction"] for r, x in sorted(p["regions"].items()) if r in regions}
+                        for a, p in sorted(preds.items())}}
 
     def run(self) -> dict:
         self.setup()
@@ -1179,6 +1782,8 @@ def run_scan(opts: ScanOptions) -> tuple[int, dict]:
     s = Scan(opts)
     old = os.umask(0o077)                 # files 0600, directories 0700 wherever the filesystem allows it
     try:
+        if opts.plan:
+            return 0, {"plan": s.plan(), "scan": s}
         res = s.run()
     except RefusedCredentials as e:
         print(f"cloudmap: {e}", file=sys.stderr)

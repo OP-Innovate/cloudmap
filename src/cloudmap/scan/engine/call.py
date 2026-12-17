@@ -5,6 +5,12 @@
   throttling -> capture-time redaction -> one idempotent commit -> operation ledger.
 
 It never raises for AWS-side problems: the collector receives a dict (ok) or a CallError.
+
+W1 batch 2: an SCP Region deny confirmed by a probe (`engine.scp`, discovery/regions.py) skips the calls it covers in
+that (account, Region) before any principal is tried (unit skipped, skip reason scp_denied_region), so a Region the
+org forbids never poisons the account-wide deny cache; probes themselves bypass the deny cache (`deny_cache=False`).
+A role session that cannot be renewed (SessionRenewalFailed) is not a denial of the operation: that principal
+leaves the account's reach and the call moves on to the next principal, or ends as an error unit (a gap).
 """
 from __future__ import annotations
 
@@ -22,6 +28,9 @@ from ..collectors.base import Call, CallError
 from .guard import ReadOnlyViolation
 from .offline import OfflineViolation
 from .queue import WriterDied, canon_dumps, unit_key
+from .sessions import SessionRenewalFailed
+
+RENEWAL_FAILED = "SessionRenewalFailed"
 
 DENIED = {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "AuthorizationError",
           "UnauthorizedException", "Forbidden", "AuthorizationErrorException", "NotAuthorized",
@@ -103,6 +112,9 @@ def classify_exception(e: BaseException) -> dict:
     if isinstance(e, ParamValidationError):
         return {"outcome": "invalid", "code": "ParamValidationError", "message": str(e), "http_status": None,
                 "request_id": None, "error_kind": "validation"}
+    if isinstance(e, SessionRenewalFailed):
+        return {"outcome": "error", "code": RENEWAL_FAILED, "message": str(e)[:500], "http_status": None,
+                "request_id": None, "error_kind": "expired_token"}
     if isinstance(e, (ReadOnlyViolation, OfflineViolation)):
         return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
                 "request_id": None, "error_kind": "other"}
@@ -205,6 +217,8 @@ class CallEngine:
         self.deadline = deadline
         self.clock = clock
         self.budgets = budgets               # engine.budget.BudgetSet (source budgets); None = no source budgets
+        self.scp = None                      # discovery.regions ScpGate once probes confirmed Region denies (W1 item 8)
+        self._actions: dict = {}
         self.stopped: BaseException | None = None   # set when the work-DB writer died: no further AWS calls
         self.outer_retries = outer_retries
         self.backoff = backoff if backoff is not None else float(os.environ.get("CMAP_BACKOFF", "0.25"))
@@ -240,6 +254,15 @@ class CallEngine:
     def iam_action(self, service: str, op: str) -> str:
         return model_iam_action(service, op)
 
+    def sar_action(self, service: str, op: str) -> str:
+        """IAM action from the Service Authorization Reference (notices.iam_action), cached."""
+        k = (service, op)
+        a = self._actions.get(k)
+        if a is None:
+            from .notices import iam_action
+            a = self._actions[k] = iam_action(service, op)
+        return a
+
     def _record(self, u: Unit) -> None:
         with self.ledger_lock:
             if u.ukey not in self.ledger:
@@ -257,7 +280,9 @@ class CallEngine:
                               last.get("http_status"), (last.get("request_ids") or [None])[0])
 
     # ---- the wrapper
-    def execute(self, ctx, call: Call, collector=None):
+    def execute(self, ctx, call: Call, collector=None, *, deny_cache: bool = True):
+        """`deny_cache=False` (SCP Region probes): every reaching principal is tried whatever the account-wide deny
+        cache says, and a denial is not cached (a Region-specific deny must not hide the op in other Regions)."""
         if self.stopped is not None:
             raise WriterDied(f"scan stopped: {self.stopped!r}")
         svc, op = call.service, call.op
@@ -297,7 +322,7 @@ class CallEngine:
             u.collector = cached["collector"]
             self._feed_breaker(bkey_op, bkey_svc, u.outcome, u.error_code or "")
             for a in u.attempts:
-                if a.get("outcome") == "denied":
+                if a.get("outcome") == "denied" and deny_cache:
                     self.planner.record_deny(a.get("principal"), svc, op, ctx.account, a.get("error_code"))
             self._record(u)
             with self.stats.lock:
@@ -317,6 +342,17 @@ class CallEngine:
                 with self.stats.lock:
                     self.stats.skipped += 1
                 return self._to_error(tripped[0], "CircuitOpen", u.error_message)
+
+        # 2b. SCP Region deny confirmed by a probe: not called (it would be denied, and would poison the deny cache)
+        scp = self.scp
+        if scp is not None and deny_cache:
+            why = scp.denies(ctx.account, client_region, self.sar_action(svc, op))
+            if why:
+                u = mk("skipped", "denied", code="SCPDeniedRegion", msg=why, skip="scp_denied_region")
+                self._record(u)
+                with self.stats.lock:
+                    self.stats.skipped += 1
+                return self._to_error("denied", "SCPDeniedRegion", why)
 
         # 3. time budget
         if self.deadline is not None and self.clock() > self.deadline:
@@ -340,20 +376,34 @@ class CallEngine:
         attempts = []
         final = None
         body = None
-        cands = self.planner.candidates(ctx.account, svc, op, getattr(ctx, "include_bootstrap", False))
+        boot = getattr(ctx, "include_bootstrap", False)
+        cands = self.planner.candidates(ctx.account, svc, op, boot) if deny_cache else \
+            list(self.planner.reach(ctx.account, boot))
         if not cands:
-            dcode = self.planner.deny_code(ctx.account, svc, op)
-            final = {"outcome": "denied", "code": dcode or "NoPrincipal",
-                     "message": ("denied for every principal earlier in this scan (deny cache)" if dcode
-                                 else "no principal reaches this account"), "http_status": None,
-                     "request_id": None, "error_kind": "access_denied"}
+            dcode = self.planner.deny_code(ctx.account, svc, op) if deny_cache else None
+            dropped = self.planner.dropped_in(ctx.account) if hasattr(self.planner, "dropped_in") else []
+            if dcode or not dropped:
+                final = {"outcome": "denied", "code": dcode or "NoPrincipal",
+                         "message": ("denied for every principal earlier in this scan (deny cache)" if dcode
+                                     else "no principal reaches this account"), "http_status": None,
+                         "request_id": None, "error_kind": "access_denied"}
+            else:
+                final = {"outcome": "error", "code": RENEWAL_FAILED, "http_status": None, "request_id": None,
+                         "message": "not read: the session of every principal for this account could not be renewed ("
+                                    + ", ".join(f"{pid}: {d['code']}" for pid, d in dropped) + ")",
+                         "error_kind": "expired_token"}
         for principal, session in cands:
             att, body = self._attempt(principal, session, svc, op, dict(call.params or {}), call.paginate, client_region,
                                       ctx.account, api_region, om)
             attempts.append(att)
             final = att
             if att["outcome"] == "denied":
-                self.planner.record_deny(principal, svc, op, ctx.account, att.get("error_code"))
+                if deny_cache:
+                    self.planner.record_deny(principal, svc, op, ctx.account, att.get("error_code"))
+                continue
+            if att.get("error_code") == RENEWAL_FAILED:      # not a denial: this principal's session is gone
+                if hasattr(self.planner, "drop"):
+                    self.planner.drop(ctx.account, principal.id, RENEWAL_FAILED, att.get("error_message") or "")
                 continue
             break
         outcome = final["outcome"] if attempts else final["outcome"]
@@ -450,7 +500,7 @@ class CallEngine:
                         self.stats.throttled_retries += 1
                     time.sleep(self.backoff * (2 ** n))
                     continue
-                if c["error_kind"] == "expired_token" and n == 0:
+                if c["error_kind"] == "expired_token" and n == 0 and c["code"] != RENEWAL_FAILED:
                     att["retries"] += 1
                     continue
                 break

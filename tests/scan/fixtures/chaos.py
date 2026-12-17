@@ -34,6 +34,9 @@ rules.json
     "message", "status" override the wire values (e.g. code "UnauthorizedOperation" for ec2).
   * times: how many matching calls fail; null / omitted / -1 = every matching call. First matching rule with
     times left wins. Injected faults are returned before signing / sending, so botocore never retries them.
+  * param (optional): the rule matches only when the request carries this API parameter, e.g. "SourceIdentity"
+    on sts:AssumeRole (a trust policy without sts:SetSourceIdentity). Parameter names are captured at
+    before-parameter-build (any service); the serialized body is the fallback.
 
 Python API: Chaos(rules, kill_after=None, kill_mode="raise"); chaos.attach(session_or_client, account);
 chaos.fired (list of dicts); install(chaos) makes it the process-wide injector used by maybe_attach.
@@ -73,12 +76,13 @@ class Rule:
     code: str | None = None
     message: str | None = None
     status: int | None = None
+    param: str | None = None
     fired: int = 0
 
     @classmethod
     def from_dict(cls, d: dict) -> "Rule":
         unknown = set(d) - {"account", "region", "service", "op", "error", "times", "caller_account", "code",
-                            "message", "status"}
+                            "message", "status", "param"}
         if unknown:
             raise ValueError(f"chaos rule: unknown keys {sorted(unknown)}")
         if d.get("error", "AccessDenied") not in ERRORS and not d.get("code"):
@@ -95,6 +99,7 @@ class Rule:
 
 
 CTX_KEY = "cmap_chaos_role_arn"
+CTX_PARAMS = "cmap_chaos_param_names"
 
 
 def _capture_role_arn(params=None, context=None, **_):
@@ -104,10 +109,31 @@ def _capture_role_arn(params=None, context=None, **_):
         context[CTX_KEY] = str(params["RoleArn"])
 
 
+def _capture_param_names(params=None, context=None, **_):
+    """before-parameter-build.*.*: the API parameter names of the request (for rules with `param`)."""
+    if isinstance(params, dict) and isinstance(context, dict):
+        context[CTX_PARAMS] = sorted(params)
+
+
 def register_param_capture(events) -> None:
-    """Register the RoleArn capture on an event emitter (idempotent). attach() does this; an engine that
-    registers its own before-call handler can call it on client.meta.events too."""
+    """Register the RoleArn and parameter-name captures on an event emitter (idempotent). attach() does this; an
+    engine that registers its own before-call handler can call it on client.meta.events too."""
     events.register("before-parameter-build.sts.*", _capture_role_arn, unique_id="cmap-chaos-capture-rolearn")
+    events.register("before-parameter-build.*.*", _capture_param_names, unique_id="cmap-chaos-capture-params")
+
+
+def _has_param(name: str, context, request_dict) -> bool:
+    if isinstance(context, dict) and CTX_PARAMS in context:
+        return name in context[CTX_PARAMS]
+    body = request_dict.get("body") if isinstance(request_dict, dict) else None
+    if isinstance(body, (bytes, bytearray)):
+        body = body.decode("utf-8", "replace")
+    if isinstance(body, str):
+        from urllib.parse import parse_qs
+        body = {k: v[0] for k, v in parse_qs(body).items()}
+    if isinstance(body, dict):
+        return name in body
+    return isinstance(request_dict, dict) and name in request_dict
 
 
 def _role_arn(request_dict) -> str:
@@ -190,7 +216,8 @@ class Chaos:
                 if not r.left():
                     continue
                 if (_m(r.account, target) and _m(r.caller_account, account) and _m(r.region, region)
-                        and (r.service == "*" or r.service in services) and _m(r.op, op)):
+                        and (r.service == "*" or r.service in services) and _m(r.op, op)
+                        and (r.param is None or _has_param(r.param, context, params))):
                     r.fired += 1
                     code, status, msg = r.wire()
                     ev = {"event": "fault", "rule": i, "account": target, "caller_account": account, "region": region,

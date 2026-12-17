@@ -6,6 +6,9 @@ Regions, the principals tried with their error codes, and what it cost (resource
 types not collected). Unreachable accounts give an sts:AssumeRole line on the role ARN.
 TOO LARGE: a source stopped at its page / byte / request budget (`source_over_budget`), with how much was covered.
 NOT REACHED: a source dropped by the time budget (the CloudTrail phase goes first).
+W1 batch 2 adds: SCP-denied Regions (the policy ARN and statement to exempt the scanner from), AssumeRole retried
+without SourceIdentity (sts:SetSourceIdentity missing from a trust policy; nothing lost), role sessions that could not
+be renewed (where their calls went), and collector modules / specs that did not load.
 
 Notices are deduplicated and sorted; they go to the banner (stdout), the `scan` table and `--json`. Nothing here
 depends on timing or arrival order, so two scans of the same responses print the same notices (R7).
@@ -32,6 +35,19 @@ def iam_action(service: str, op: str) -> str:
         return model_iam_action(service, op)
     except Exception:  # noqa: BLE001
         return f"{service}:{op}"
+
+
+# what a denied Organizations read costs (the generic "data not collected" says too little)
+COST_HINTS = {
+    "organizations:DescribeOrganization": "organization not read: scanned as an organization of one",
+    "organizations:ListAccounts": "member accounts not listed: only the accounts otherwise known were scanned",
+    "organizations:ListRoots": "organization tree not read",
+    "organizations:ListPolicies": "SCP guardrails not read: Region and action denies not predicted (SCP effects not "
+                                  "evaluated)",
+    "organizations:DescribePolicy": "SCP content not read: SCP effects not evaluated below these policies",
+    "organizations:ListTargetsForPolicy": "SCP attachments not read: SCP effects not evaluated",
+}
+PROBE_COLLECTORS = ("scp-probe",)       # covered by the SCP notice, not an IAM grant
 
 
 def _pattern(arns: list[str]) -> str:
@@ -67,7 +83,7 @@ def permission_notices(scan) -> list[dict]:
     sweep_names = {getattr(sw, "name", None) for sw in getattr(scan, "sweeps", [])}
     groups: dict[tuple, dict] = {}
     for u in sorted(ledger.values(), key=lambda u: (u.account_id, u.region, u.service, u.operation, u.params)):
-        if u.state != "done" or u.outcome != "denied":
+        if u.state != "done" or u.outcome != "denied" or u.collector in PROBE_COLLECTORS:
             continue
         tried = {a.get("principal"): a.get("error_code") or "AccessDenied" for a in u.attempts
                  if a.get("outcome") == "denied" and a.get("principal")}
@@ -102,7 +118,9 @@ def permission_notices(scan) -> list[dict]:
             resource = "*"
         regions = sorted(g["regions"])
         types = sorted(g["types"])
-        if g["list_level"]:
+        if g["list_level"] and action in COST_HINTS:
+            cost, items = COST_HINTS[action], None
+        elif g["list_level"]:
             what = [f"{', '.join(types)} not collected"] if types else []
             what += [f"source {', '.join(sorted(g['sources']))} unavailable (reconciliation unknown)"] if g["sources"] else []
             cost = ("; ".join(what) or "data not collected") + f" in {len(regions)} Region(s)"
@@ -145,6 +163,79 @@ def unreachable_notices(scan) -> list[dict]:
     return out
 
 
+def scp_notices(scan) -> list[dict]:
+    """One line per (policies, statements) and Region set: the accounts it closes, the probe that confirmed it, and
+    how many calls were skipped."""
+    groups: dict[tuple, dict] = {}
+    skipped: dict[tuple, int] = {}
+    for u in scan.engine.ledger.values():
+        if u.state == "skipped" and u.skip_reason == "scp_denied_region":
+            k = (u.account_id, u.call_region)
+            skipped[k] = skipped.get(k, 0) + 1
+    gaps = (getattr(scan, "coverage", None) or {}).get("gaps", []) or scan.gaps
+    for g in gaps:
+        if g["kind"] != "scp_denied_region":
+            continue
+        d = g.get("detail") or {}
+        k = (tuple(d.get("policy_arns") or ()), tuple(d.get("statements") or ()), d.get("scan_mode"))
+        e = groups.setdefault(k, {"accounts": set(), "regions": set(), "tried": {}, "skipped": 0, "code": None})
+        e["accounts"].add(g["account"])
+        e["regions"].add(g["region"])
+        e["skipped"] += skipped.get((g["account"], g["region"]), 0)
+        e["code"] = e["code"] or (d.get("probe") or {}).get("error_code")
+        for t in d.get("principals_tried") or []:
+            e["tried"].setdefault(t["principal"], t["error_code"])
+    out = []
+    for (arns, sids, mode), e in sorted(groups.items()):
+        accts, regs = sorted(e["accounts"]), sorted(e["regions"])
+        what = "every call" if mode == "blind_scp" else "the calls it denies"
+        text = (f"PERMISSION REQUIRED: SCP {', '.join(arns)} (statement {', '.join(sids)}) denies Region(s) "
+                f"{', '.join(regs)} in account(s) {', '.join(accts)} (aws:RequestedRegion; confirmed by one probe per "
+                f"policy chain, {e['code'] or 'denied'}); exempt the scanner role from that statement to read them; "
+                f"tried: {_principals(e['tried'])}; cost: {what} there not made ({e['skipped']} skipped); "
+                f"unknown, not empty")
+        out.append({"kind": "scp_denied_region", "account": accts[0] if accts else None, "accounts": accts,
+                    "regions": regs, "action": "SCP exemption (aws:PrincipalArn)", "resource": ", ".join(arns),
+                    "statements": list(sids), "skipped": e["skipped"], "text": text})
+    return out
+
+
+def source_identity_notices(scan) -> list[dict]:
+    out, seen = [], set()
+    factory = getattr(scan, "factory", None)
+    for ev in sorted(getattr(factory, "source_identity_events", []) or [], key=lambda e: (e["account_id"], e["role_arn"])):
+        k = (ev["account_id"], ev["role_arn"])
+        if k in seen:
+            continue
+        seen.add(k)
+        via = f" through a {ev['via']}" if ev.get("via") else ""
+        text = (f"PERMISSION REQUIRED: allow sts:SetSourceIdentity in the trust policy of {ev['role_arn']} in account "
+                f"{ev['account_id']}; AssumeRole with SourceIdentity was refused ({ev['error_code']}) and retried "
+                f"without it{via}; cost: nothing collected was lost, but this scan's CloudTrail events there carry no "
+                f"cloudmap SourceIdentity")
+        out.append({"kind": "source_identity_dropped", "account": ev["account_id"], "action": "sts:SetSourceIdentity",
+                    "resource": ev["role_arn"], "error_code": ev["error_code"], "text": text})
+    return out
+
+
+def renewal_notices(scan) -> list[dict]:
+    out = []
+    for g in sorted((getattr(scan, "coverage", None) or {}).get("gaps", []), key=lambda g: g["subject"]):
+        if g["kind"] != "capture_gap" or "|session:" not in g["subject"]:
+            continue
+        d = g.get("detail") or {}
+        left = d.get("fallback") or []
+        cost = (f"later calls went to {', '.join(left)}" if left else
+                f"{d.get('calls_not_read', 0)} call(s) after the failure not read (unknown, not empty)")
+        code = d.get("error_code")
+        tried = ", ".join(f"{p} ({code})" for p in d.get("principals_dropped") or []) or "none"
+        text = (f"PERMISSION REQUIRED: grant sts:AssumeRole on {d.get('role_arn')} in account {g['account']} "
+                f"(the session could not be renewed: {code}); tried: {tried}; cost: {cost}")
+        out.append({"kind": "session_renewal_failed", "account": g["account"], "action": "sts:AssumeRole",
+                    "resource": d.get("role_arn"), "fallback": left, "text": text})
+    return out
+
+
 def budget_notices(gaps) -> list[dict]:
     out = []
     for g in gaps:
@@ -171,8 +262,10 @@ def budget_notices(gaps) -> list[dict]:
 def build_notices(scan) -> list[dict]:
     gaps = (getattr(scan, "coverage", None) or {}).get("gaps", [])
     seen, out = set(), []
+    extra = scp_notices(scan) + source_identity_notices(scan) + renewal_notices(scan) + \
+        list(getattr(scan, "extra_notices", None) or [])
     for n in sorted(permission_notices(scan) + unreachable_notices(scan), key=lambda n: (n["account"], n["action"], n["text"])) \
-            + sorted(budget_notices(gaps), key=lambda n: n["text"]):
+            + sorted(extra, key=lambda n: n["text"]) + sorted(budget_notices(gaps), key=lambda n: n["text"]):
         if n["text"] in seen:
             continue
         seen.add(n["text"])
@@ -200,8 +293,8 @@ def banner_lines(scan, unaccepted=None) -> list[str]:
     cso = sorted(p.id for p in (scan.planner.principals if scan.planner else []) if p.client_side_only and p.id in used)
     if cso:
         lines.append("client-side read-only only (no session policy): " + ", ".join(cso))
-    gates = sorted(scan.opts.gates)
-    if gates:
-        lines.append("gates enabled: " + ", ".join(gates))
+    guard = getattr(scan, "guard", None)
+    gates = guard.enabled_gates() if guard is not None and hasattr(guard, "enabled_gates") else sorted(scan.opts.gates)
+    lines.append("gates enabled: " + (", ".join(gates) if gates else "none"))
     lines.extend(n["text"] for n in scan.notices)
     return lines

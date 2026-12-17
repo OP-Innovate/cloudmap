@@ -1,16 +1,29 @@
 """Sessions: botocore sessions per principal, AssumeRole with read-only session policies, renewal before expiry,
-and hardened client creation (guard + offline switch on every client)."""
+and hardened client creation (guard + offline switch on every client, bound to the account it acts in).
+
+W1 batch 2:
+  * SourceIdentity `cloudmap-<operator>-<run>` on every AssumeRole. A trust policy that does not allow
+    sts:SetSourceIdentity answers AccessDenied: the call is retried once without it (sticky for that session's
+    renewals) and recorded (`source_identity_events`, the issued row's `source_identity`). A missing tag never
+    costs an account.
+  * Renewal: botocore renews a role session when less than 15 minutes are left (about 45 minutes into a one-hour
+    chained session); `time_fetcher` injects the clock (tests). A failed renewal raises SessionRenewalFailed (never a
+    denial of the operation being signed), is recorded in `renewal_failures`, and every listener in
+    `renewal_listeners` is told, so the planner moves that principal's remaining calls to the next principal. Later
+    refreshes of a failed session fail at once, without calling AWS again."""
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
 import json
+import re
 import threading
 import time
 
 import botocore.session
 from botocore.config import Config
 from botocore.credentials import RefreshableCredentials
+from botocore.exceptions import ClientError
 
 from .guard import Guard, harden_client
 
@@ -37,6 +50,32 @@ def _iso(ts) -> str:
     return str(ts)
 
 
+class SessionRenewalFailed(Exception):
+    """A role session could not be renewed. Raised from the credential refresh (botocore keeps the old credentials in
+    the advisory window, and propagates this in the mandatory one); the engine never records it as a denial."""
+
+    def __init__(self, account: str, role_arn: str, code: str, message: str = ""):
+        super().__init__(f"session renewal failed for {role_arn} in {account}: {code} {message}".strip())
+        self.account, self.role_arn, self.code, self.message = account, role_arn, code, message
+
+
+SOURCE_IDENTITY_DENIED = ("AccessDenied", "AccessDeniedException")
+
+
+_SI_BAD = re.compile(r"[^\w+=,.@-]")
+
+
+def source_identity(operator: str | None, run: str) -> str:
+    """`cloudmap-<operator>-<run>`, within STS limits (2-64 characters of [\\w+=,.@-])."""
+    op = _SI_BAD.sub("-", (operator or "unknown").strip())[:40] or "unknown"
+    rid = _SI_BAD.sub("", run)[:12]
+    return f"cloudmap-{op}-{rid}"[:64]
+
+
+def _now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
 def session_policy_arns(partition: str = "aws") -> list[dict]:
     return [{"arn": a.format(partition=partition)} for a in READONLY_POLICY_ARNS]
 
@@ -49,8 +88,15 @@ class SessionFactory:
     """Creates hardened botocore sessions and clients. One instance per scan."""
 
     def __init__(self, guard: Guard, endpoint_url: str | None = None, partition: str = "aws",
-                 max_attempts: int = 3, retry_mode: str = "standard", scan_tag: str = "cloudmap"):
+                 max_attempts: int = 3, retry_mode: str = "standard", scan_tag: str = "cloudmap",
+                 source_identity: str | None = None, time_fetcher=None):
         self.guard = guard
+        self.source_identity = source_identity    # sts SourceIdentity on every AssumeRole (None: not sent)
+        self.time_fetcher = time_fetcher or _now   # aware datetime; tests inject a clock (renewal at ~45 minutes)
+        self.source_identity_events: list[dict] = []   # AssumeRole retried without SourceIdentity
+        self.si_status: dict[tuple, dict] = {}    # (account, role_arn) -> {"SourceIdentity": "set" | "dropped", ...}
+        self.renewal_failures: list[dict] = []
+        self.renewal_listeners: list = []         # callables(failure dict)
         self.endpoint_url = endpoint_url
         self.partition = partition
         self.retry_mode = retry_mode
@@ -84,7 +130,7 @@ class SessionFactory:
             c = self.clients.get(key)
             if c is None:
                 c = session.create_client(service, region_name=region, endpoint_url=self.endpoint_url, config=self.config())
-                harden_client(c, self.guard)
+                harden_client(c, self.guard, account=account or self.caller_account)   # per-account gates (RE index)
                 for h in self.client_hooks:
                     h(c, account=account or self.caller_account or "", owner=owner_id)
                 self.clients[key] = c
@@ -93,9 +139,18 @@ class SessionFactory:
     def global_region(self) -> str:
         return GLOBAL_REGION.get(self.partition, "us-east-1")
 
+    def note_source_identity_dropped(self, account: str, role_arn: str, kind: str, code: str, via: str = "") -> None:
+        ev = {"account_id": account, "role_arn": role_arn, "kind": kind, "error_code": code}
+        if via:
+            ev["via"] = via
+        with self.lock:
+            self.source_identity_events.append(ev)
+            self.si_status[(account, role_arn)] = {"SourceIdentity": "dropped", "error_code": code}
+
     # ---- AssumeRole
     def assume(self, source_session, owner_id: str, role_arn: str, account: str, kind: str = "acct",
-               external_id: str | None = None, session_policy: bool = True, duration: int = 3600):
+               external_id: str | None = None, session_policy: bool = True, duration: int = 3600,
+               with_source_identity: bool = True):
         """Returns a botocore session whose credentials renew themselves by re-assuming (chained roles last 1h).
         Raises botocore ClientError on failure (the caller classifies it)."""
         self.guard.plan_assume([role_arn])
@@ -104,17 +159,33 @@ class SessionFactory:
         name = f"{self.scan_tag}"[:64]
         if len(name) < 2:
             name = "cloudmap"
+        state = {"si": bool(self.source_identity and with_source_identity), "renewals": 0, "failed": None}
 
-        def fetch():
+        def call(si: bool):
             self.assume_limit.acquire()          # 50/s across the scan (W1)
             kw = {"RoleArn": role_arn, "RoleSessionName": name, "DurationSeconds": duration}
             if session_policy:
                 kw["PolicyArns"] = session_policy_arns(self.partition)
             if external_id:
                 kw["ExternalId"] = external_id
-            r = sts.assume_role(**kw)
+            if si:
+                kw["SourceIdentity"] = self.source_identity
+            return sts.assume_role(**kw)
+
+        def fetch():
+            try:
+                r = call(state["si"])
+            except ClientError as e:
+                code = (e.response.get("Error") or {}).get("Code", "")
+                if not (state["si"] and code in SOURCE_IDENTITY_DENIED):
+                    raise
+                r = call(False)                  # trust without sts:SetSourceIdentity: retry once without it
+                state["si"] = False
+                self.note_source_identity_dropped(account, role_arn, kind, code)
             c = r["Credentials"]
             with self.lock:
+                if state["si"]:
+                    self.si_status.setdefault((account, role_arn), {"SourceIdentity": "set"})
                 seq = self._seq.get(account, -1) + 1
                 self._seq[account] = seq
                 self.issued.append({"account_id": account, "seq": seq, "kind": kind, "role_arn": role_arn,
@@ -122,12 +193,45 @@ class SessionFactory:
                                     "expires_at": _iso(c["Expiration"]),
                                     "sts_endpoint": self.endpoint_url or f"sts.{self.global_region()}.amazonaws.com",
                                     "request_id": r.get("ResponseMetadata", {}).get("RequestId"),
-                                    "session_policy_sha256": session_policy_sha256(self.partition) if session_policy else None})
+                                    "session_policy_sha256": session_policy_sha256(self.partition) if session_policy else None,
+                                    "source_identity": "set" if state["si"] else ("dropped" if self.source_identity
+                                                                                   else None),
+                                    "renewal": state["renewals"]})
             return {"access_key": c["AccessKeyId"], "secret_key": c["SecretAccessKey"], "token": c["SessionToken"],
                     "expiry_time": _iso(c["Expiration"])}
 
+        def renew():
+            if state["failed"] is not None:      # never storm STS: a failed session stays failed
+                raise state["failed"]
+            state["renewals"] += 1
+            try:
+                return fetch()
+            except Exception as e:  # noqa: BLE001  (any failure: the session cannot be renewed)
+                code, msg = type(e).__name__, str(e)[:300]
+                if isinstance(e, ClientError):
+                    err = e.response.get("Error") or {}
+                    code, msg = err.get("Code") or code, (err.get("Message") or "")[:300]
+                elif isinstance(e, SessionRenewalFailed):
+                    code, msg = e.code, e.message
+                fail = SessionRenewalFailed(account, role_arn, code, msg)
+                state["failed"] = fail
+                rec = {"account_id": account, "role_arn": role_arn, "kind": kind, "owner": owner_id,
+                       "error_code": code, "error_message": msg, "renewal": state["renewals"]}
+                with self.lock:
+                    self.renewal_failures.append(rec)
+                    listeners = list(self.renewal_listeners)
+                for fn in listeners:
+                    try:
+                        fn(rec)
+                    except Exception:  # noqa: BLE001  (a listener never breaks signing)
+                        pass
+                raise fail from None
+
         md = fetch()
-        creds = RefreshableCredentials.create_from_metadata(md, refresh_using=fetch, method="cloudmap-assume-role")
+        creds = RefreshableCredentials(access_key=md["access_key"], secret_key=md["secret_key"], token=md["token"],
+                                       expiry_time=RefreshableCredentials._expiry_datetime(md["expiry_time"]),
+                                       refresh_using=renew, method="cloudmap-assume-role",
+                                       time_fetcher=self.time_fetcher)
         s = new_session()
         s._credentials = creds   # botocore has no public setter for refreshable credentials
         return s

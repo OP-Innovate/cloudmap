@@ -50,4 +50,9 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 - e2e test_3 needs Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror under `$CMAP_TOOLCHAIN/build/terraform-repro/` (tfenv.sh and tf.rc). This is on the Terraform side, not the scanner's. Ask the user whether to set it up; the provider download is large.
 
 ## Next action
-W1 batch 2: a fresh core-engine agent (Opus) for core.md items 6–10 plus the batch-2 interface requests above. Then batch 3 (item 17, the permission matrix), then Opus review #1, then the W1 gate.
+- W1 gate passed on `701d85b`: 238 OK, 1 skip. Opus review #1 found 10 confirmed bugs; fixes are on branch `w1-review-fixes`, not merged yet.
+- User decision: a denial counts only for the exact request (Region, bucket, key) that was denied. No account-wide deny cache, no threshold.
+- W2 links merged. Absence (dangling, takeover candidate, deleted principal) is claimed only when the listing completed (`index.listed`).
+- W2 collectors running. W2 breadth starts after `w1-review-fixes` merges (both touch `audit/`).
+- To do at the W2 merge: `organizations:DescribeEffectivePolicy` in the generated IAM policy; `ledger_coverage` must treat a truncated listing as incomplete.
+- Then: full suite plus e2e, W3, W4 (kill/resume and double-seal tests, scale run, Opus review #2).

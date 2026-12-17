@@ -424,7 +424,8 @@ def write_inventory(scan, out) -> dict:
         for lab, strength, rule, ev in getattr(scan, "labels", {}).get(uid, ()):
             if lab not in have:
                 add("label", uid, lab, strength, rule, canon.dumps({"call_id": src, "pointer": rec.src_ptr, **ev}))
-        add("provenance", uid, created, "api_field" if created else "unknown", None,
+        ct = getattr(scan, "created_ct", {}).get(uid)          # creation time seen in CloudTrail (links W3)
+        add("provenance", uid, created or ct, "api_field" if created else "cloudtrail_90d" if ct else "unknown", None,
             getattr(scan, "channels", {}).get(uid), None, None, None, None)
 
     # ------------------------------------------------------------ edges (+ placeholders for missing destinations)

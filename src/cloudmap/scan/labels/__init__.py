@@ -46,3 +46,5 @@ def apply(scan) -> None:
     for uid, marks in res.marks.items():
         r = scan.records[uid].res
         r.field_status = {**(r.field_status or {}), **marks}
+    from ..edges import observed
+    observed.apply(scan)                 # CloudTrail events, when the CloudTrail phase kept any

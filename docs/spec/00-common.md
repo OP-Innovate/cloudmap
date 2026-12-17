@@ -54,7 +54,11 @@ and records everything it could not read as a gap with a reason.
   `graphify-out/`. Worktrees don't have it.
   `graphify outline FILE` · `graphify def NAME` · `graphify callers NAME [--depth 2]` · `graphify callees NAME` ·
   `graphify importers MODULE` · `graphify tests NAME`. Then `Read` only the line ranges those commands point to.
-- **Run tests quietly:** `pytest -q -x tests/scan/<your files> 2>&1 | tail -25`. Don't paste full logs anywhere.
+- `poc/scanner/` is excluded from the graph (`.graphifyignore`), so results show `src/` and `tests/` only.
+- **Run tests quietly:** `make test` (about 4 minutes) and `make e2e` (about 1.5 minutes). They print only the summary lines,
+  and the full logs go to `~/.cache/cloudmap/test-logs/`. To run one module:
+  `cd tests/scan && env <R5 env> ~/.venvs/cloudmap-toolchain/motoenv/bin/python -W ignore -m unittest <module> 2>&1 | grep -E '^(Ran |OK|FAILED|FAIL: |ERROR: )'`.
+  Tests are unittest modules that import `test_core__env` / `test_tb__env` / `test_cur__driver` first. Don't paste full logs anywhere.
 - **Report back in 150 words or less:**
   - files changed
   - tests (passed / failed / skipped)

@@ -1,0 +1,8 @@
+service: sns
+skip:                       # phone numbers are personal data, not configuration
+  - ListPhoneNumbersOptedOut
+  - ListSMSSandboxPhoneNumbers
+  - ListOriginationNumbers
+detail_of:
+  ListTagsForResource: [Topic]
+  GetDataProtectionPolicy: [Topic]

@@ -1,0 +1,2 @@
+# The PoC scanner is ported to src/cloudmap/scan; keep it out of the graph so lookups return one copy.
+poc/scanner/

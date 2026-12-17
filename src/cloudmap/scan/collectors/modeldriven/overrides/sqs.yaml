@@ -1,0 +1,11 @@
+service: sqs
+params:
+  GetQueueAttributes: {AttributeNames: [All]}     # default returns nothing; All includes QueueArn and Policy
+bind:
+  ListMessageMoveTasks: {SourceArn: $arn}
+detail_of:
+  ListMessageMoveTasks: [Queue]
+kinds:
+  Queue:
+    arn_template: "arn:{partition}:sqs:{region}:{account}:{id_basename}"
+    name: $id_basename

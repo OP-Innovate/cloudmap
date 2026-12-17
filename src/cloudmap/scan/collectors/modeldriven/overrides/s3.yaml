@@ -1,0 +1,17 @@
+service: s3
+scope: global               # ListBuckets is account-wide; bucket Region via GetBucketLocation
+global_region: us-east-1
+skip:
+  - ListObjects              # object listings are data, not configuration
+  - ListObjectsV2
+  - ListObjectVersions
+  - ListMultipartUploads
+  - ListParts
+  - GetObjectAcl
+  - GetObjectLegalHold
+  - GetObjectRetention
+  - GetObjectTagging
+  - HeadObject
+kinds:
+  Bucket:
+    arn_template: "arn:{partition}:s3:::{id}"

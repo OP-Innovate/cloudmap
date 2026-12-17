@@ -58,6 +58,8 @@ class Planner:
                     raise AccessFailure("error", "TrustMismatch",
                                         f"credentials resolved to account {ident.get('Account')}, expected {account}")
                 ok.append((p, s))
+                if p.kind == "sso" and not p.client_side_only:        # chained into the read-only role (sso.py)
+                    row.update(client_side_only=False, session_policy_sha256=session_policy_sha256(self.partition))
                 row.update(status="ok", reason=None, error_code=None, error_message=None, assumed_at=utcnow())
                 row["assumed_n"] += 1
             except Exception as e:  # noqa: BLE001

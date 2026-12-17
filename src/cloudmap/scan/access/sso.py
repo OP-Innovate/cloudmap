@@ -1,8 +1,10 @@
 """sso (IAM Identity Center): token from the AWS CLI SSO cache, or the device-authorisation flow (sso-oidc);
 sso:ListAccounts + ListAccountRoles list every account x permission set; GetRoleCredentials per pair.
 
-GetRoleCredentials credentials cannot carry a session policy, so these principals are client_side_only: the
-read-only guard is the only enforcement and the scan banner says so."""
+GetRoleCredentials credentials cannot carry a session policy. Each principal therefore first tries to chain into the
+read-only role (cloudmap-readonly, or --role-template) with the session policy. When that is refused it keeps the SSO
+credentials and stays client_side_only: the read-only guard is the only enforcement and the scan banner says so. The
+permission set's own role is not tried: AWS owns its trust policy, which admits only the SAML provider."""
 from __future__ import annotations
 
 import datetime as dt
@@ -74,6 +76,7 @@ class SSOPrincipal(Principal):
                          client_side_only=True, note="client-side read-only only (SSO credentials take no session policy)")
         self.provider, self.account, self.role_name = provider, account, role_name
         self._session = None
+        self.chain_arn = provider.readonly_role.replace("{account}", account).replace("{partition}", provider.partition)
 
     def role_arn(self, account):
         return f"sso:{self.role_name}"
@@ -89,15 +92,24 @@ class SSOPrincipal(Principal):
                 sso = self.provider.client(factory)
                 r = sso.get_role_credentials(roleName=self.role_name, accountId=account, accessToken=self.provider.token)
                 c = r["roleCredentials"]
-                self._session = factory.static_session(c["accessKeyId"], c["secretAccessKey"], c["sessionToken"])
+                self._session = self._sso_session = factory.static_session(c["accessKeyId"], c["secretAccessKey"],
+                                                                           c["sessionToken"])
             except Exception as e:  # noqa: BLE001
                 raise classify_assume_error(e) from None
+            try:
+                self._session = factory.assume(self._sso_session, self.id, self.chain_arn, account)
+                self.client_side_only = False
+            except Exception:  # noqa: BLE001  (no such role, or it does not trust this one: scan with the SSO session)
+                pass
         return self._session
 
 
 class SSOProvider:
     def __init__(self, factory, base_session, start_url: str, sso_region: str, cache_dir=None, session_name=None,
-                 permission_sets: list[str] | None = None, allow_device_flow: bool = True, token: str | None = None):
+                 permission_sets: list[str] | None = None, allow_device_flow: bool = True, token: str | None = None,
+                 readonly_role: str | None = None):
+        self.partition = factory.partition
+        self.readonly_role = readonly_role or "arn:{partition}:iam::{account}:role/cloudmap-readonly"
         self.factory, self.base, self.start_url, self.region = factory, base_session, start_url, sso_region
         self.permission_sets = set(permission_sets or [])
         self.token = token or cached_token(start_url, cache_dir, session_name)

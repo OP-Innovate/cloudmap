@@ -29,6 +29,13 @@ from botocore.exceptions import ClientError
 from .guard import Guard, harden_client
 
 READONLY_POLICY_ARNS = ("arn:{partition}:iam::aws:policy/ReadOnlyAccess", "arn:{partition}:iam::aws:policy/SecurityAudit")
+# D7: S3 decrypts an SSE-KMS trail's logs with the caller's permission, and ReadOnlyAccess has no kms:Decrypt. The
+# session policy must leave room for exactly that: through S3, with CloudTrail's encryption context. It grants nothing.
+VIA_S3 = ["s3.*.amazonaws.com", "s3.*.amazonaws.com.cn"]
+TRAIL_CONTEXT = "kms:EncryptionContext:aws:cloudtrail:arn"
+TRAIL_DECRYPT_POLICY = json.dumps({"Version": "2012-10-17", "Statement": [
+    {"Effect": "Allow", "Action": "kms:Decrypt", "Resource": "*",
+     "Condition": {"StringLike": {"kms:ViaService": VIA_S3}, "Null": {TRAIL_CONTEXT: "false"}}}]}, separators=(",", ":"))
 GLOBAL_REGION = {"aws": "us-east-1", "aws-cn": "cn-north-1", "aws-us-gov": "us-gov-west-1"}
 
 
@@ -86,7 +93,7 @@ def session_policy_arns(partition: str = "aws") -> list[dict]:
 
 
 def session_policy_sha256(partition: str = "aws") -> str:
-    return hashlib.sha256(json.dumps(session_policy_arns(partition), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([session_policy_arns(partition), TRAIL_DECRYPT_POLICY], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 class SessionFactory:
@@ -171,6 +178,7 @@ class SessionFactory:
             kw = {"RoleArn": role_arn, "RoleSessionName": name, "DurationSeconds": duration}
             if session_policy:
                 kw["PolicyArns"] = session_policy_arns(self.partition)
+                kw["Policy"] = TRAIL_DECRYPT_POLICY
             if external_id:
                 kw["ExternalId"] = external_id
             if si:

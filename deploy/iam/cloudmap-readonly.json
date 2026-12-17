@@ -143,7 +143,6 @@
         "kinesis:GetShardIterator",
         "kinesis:SubscribeToShard",
         "kinesisvideo:GetDataEndpoint",
-        "kms:Decrypt",
         "kms:GenerateDataKey",
         "kms:GenerateDataKeyPair",
         "kms:GenerateDataKeyPairWithoutPlaintext",
@@ -174,17 +173,7 @@
         "logs:GetQueryResults",
         "logs:ListAnomalies",
         "logs:StartLiveTail",
-        "m2:GetSignedBluinsightsUrl",
-        "mechanicalturk:GetFileUploadURL",
-        "mediaconnect:DescribeFlowSourceThumbnail",
-        "mediaconnect:GetRouterInputThumbnail",
-        "medialive:DescribeThumbnails",
-        "osm:BatchGetEvent",
-        "osm:GetEvent",
-        "profile:BatchGetCalculatedAttributeForProfile",
-        "profile:BatchGetProfile",
-        "profile:GetCalculatedAttributeForProfile",
-        "profile:GetProfileHistoryRecord"
+        "m2:GetSignedBluinsightsUrl"
       ],
       "Resource": "*"
     },
@@ -205,6 +194,31 @@
             "AWSLogs/*/CloudTrail/*",
             "*/AWSLogs/*/CloudTrail/*"
           ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyDecryptExceptThroughS3",
+      "Effect": "Deny",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotLike": {
+          "kms:ViaService": [
+            "s3.*.amazonaws.com",
+            "s3.*.amazonaws.com.cn"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyDecryptExceptCloudTrailData",
+      "Effect": "Deny",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "Null": {
+          "kms:EncryptionContext:aws:cloudtrail:arn": "true"
         }
       }
     }

@@ -6,13 +6,14 @@
           --profile NAME | --sso-start-url URL --sso-region R] [--ambient]
          [--regions us-east-1,...] [--accounts ...] [--collectors curated,modeldriven] [--time-budget 8h]
          [--allow-reports] [--deep cloudcontrol] [--cost-evidence] [--trail-max-pages 100] [--trail-max-bytes 512MiB]
+         [--encrypt-to age1... ...] [--export rows.jsonl] [--secret-scan]
          [--strict [--accept-gap KIND[:SUBJECT_GLOB] ...]] [--workers 32] [--no-progress]
          [--endpoint-url http://127.0.0.1:PORT]   # tests only; requires CMAP_OFFLINE=1
 
 The scan always completes and seals the inventory, whatever fails. Exit codes:
   0  sealed (complete or partial: missing permissions are gaps, never failures)
   2  unusable input: bad arguments, refused / root credentials, Python < 3.12 or SQLite < 3.37,
-     --endpoint-url without CMAP_OFFLINE=1
+     --endpoint-url without CMAP_OFFLINE=1, --encrypt-to without pyrage or with a bad recipient
   3  only with --strict: sealed, but gaps nobody accepted (--accept-gap) remain
   4  stopped before sealing because the work-DB writer died; rerun with --resume to continue
 The banner (gaps, client-side-only principals, enabled gates, PERMISSION REQUIRED / TOO LARGE notices) is printed
@@ -22,6 +23,10 @@ on stdout and stored in the inventory's `scan` table; with --json it is part of 
 action and gate, one tab-separated line each (--json: one JSON document), and exits 0. It makes no other AWS call and
 writes no inventory. Every AssumeRole carries SourceIdentity cloudmap-<operator>-<run> (--operator, default: the OS
 user name); a trust policy that refuses it is retried without it and named in a notice.
+
+--encrypt-to writes <name>.cmap.age instead of <name>.cmap.sqlite, and encrypts --export too. The plaintext never
+reaches the disk, and the work DB (it holds the same data) is deleted once everything is written; until then, and after
+an interrupted scan, it stays for --resume.
 """
 from __future__ import annotations
 
@@ -98,6 +103,12 @@ def build_parser():
                    help="CloudTrail budget: pages per source (default 100); over it the source stops (TOO LARGE)")
     s.add_argument("--trail-max-bytes", type=parse_size_arg, default="512MiB",
                    help="CloudTrail budget: bytes per source, e.g. 512MiB (default), 1GiB")
+    s.add_argument("--encrypt-to", action="append", default=[], metavar="AGE_RECIPIENT",
+                   help="encrypt every output to this age recipient (repeatable; needs the `encrypt` extra) and delete "
+                        "the work DB after sealing")
+    s.add_argument("--export", metavar="FILE", help="also write every inventory row as JSON lines")
+    s.add_argument("--secret-scan", action="store_true",
+                   help="look for secrets in user data and environment values, in memory; only location and rule are kept")
     s.add_argument("--strict", action="store_true", help="exit 3 when gaps nobody accepted remain")
     s.add_argument("--accept-gap", action="append", default=[], metavar="KIND[:SUBJECT_GLOB]",
                    help="with --strict: gaps accepted (do not cause exit 3)")
@@ -139,7 +150,8 @@ def main(argv=None) -> int:
                        strict=a.strict, accept_gaps=list(a.accept_gap), deep=sorted(set(a.deep)),
                        cost_evidence=a.cost_evidence, trail_max_pages=a.trail_max_pages,
                        trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress and not a.plan,
-                       plan=a.plan, operator=a.operator)
+                       plan=a.plan, operator=a.operator, encrypt_to=a.encrypt_to, export=a.export,
+                       secret_scan=a.secret_scan)
     code, res = run_scan(opts)
     if code == 2:
         return 2
@@ -157,6 +169,8 @@ def main(argv=None) -> int:
                "exit_code": code,
                "gates": s.guard.enabled_gates() if s is not None and getattr(s, "guard", None) is not None else []}
     banner = list(dict.fromkeys(s.banners)) if s else []
+    if s is not None and s.export_path:
+        summary["export"] = str(s.export_path)
     if a.json:
         summary["banner"] = banner
         summary["notices"] = list(s.notices) if s else []

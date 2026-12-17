@@ -59,7 +59,9 @@ class TestSSO(unittest.TestCase):
         self.assertEqual([p.role_name for p in ps], ["AdministratorAccess", "ViewOnly"])   # broadest read first
         self.assertTrue(all(p.client_side_only for p in ps))
         s = ps[0].open("111122223333", f)
-        self.assertEqual(s.get_credentials().access_key, "ASIAEXAMPLEEXAMPLE00")
+        self.assertEqual(ps[0]._sso_session.get_credentials().access_key, "ASIAEXAMPLEEXAMPLE00")
+        self.assertNotEqual(s.get_credentials().access_key, "ASIAEXAMPLEEXAMPLE00")   # chained into cloudmap-readonly
+        self.assertEqual([p.client_side_only for p in ps], [False, True])
         self.assertLess(role_rank("ReadOnlyAccess"), role_rank("Custom"))
 
     def test_no_token_no_device_flow(self):

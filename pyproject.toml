@@ -11,7 +11,8 @@ requires-python = ">=3.12"
 dependencies = ["botocore==1.44.6", "pyyaml>=6"]
 
 [project.optional-dependencies]
-test = ["boto3==1.44.6", "moto[server]==5.2.5", "pytest"]
+encrypt = ["pyrage==1.4.0"]        # --encrypt-to only
+test = ["boto3==1.44.6", "moto[server]==5.2.5", "pytest", "pyrage==1.4.0"]
 
 [project.scripts]
 cloudmap-scan = "cloudmap.scan.cli:main"

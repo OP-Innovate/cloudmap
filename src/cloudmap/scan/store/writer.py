@@ -417,7 +417,12 @@ def write_inventory(scan, out) -> dict:
             lab, strength, rule = (tuple(lab) + ("definitive", "collector"))[:3]
             add("label", uid, lab, strength, rule, canon.dumps({"call_id": src, "pointer": rec.src_ptr, "rule_version": 1,
                                                                "source": "unverified"}))
-        add("provenance", uid, created, "api_field" if created else "unknown", None, None, None, None, None, None)
+        have = {tuple(x)[0] for x in res.labels or []}
+        for lab, strength, rule, ev in getattr(scan, "labels", {}).get(uid, ()):
+            if lab not in have:
+                add("label", uid, lab, strength, rule, canon.dumps({"call_id": src, "pointer": rec.src_ptr, **ev}))
+        add("provenance", uid, created, "api_field" if created else "unknown", None,
+            getattr(scan, "channels", {}).get(uid), None, None, None, None)
 
     # ------------------------------------------------------------ edges (+ placeholders for missing destinations)
     def placeholder(uid):
@@ -502,10 +507,17 @@ def write_inventory(scan, out) -> dict:
             _cj(_norm(e.props)) if e.props else None)
         for n, (c, ptr, side, rule) in enumerate(sorted(evs), start=1):
             add("edge_evidence", s, rel, d, n, side, c, ptr, rule or None)
-        if dcls == "dangling" and d not in records:
-            scan.coverage["gaps"].append({"kind": "unresolved_reference", "subject": d, "account": res_rows[s][4],
-                                          "region": res_rows[s][6], "rtype": res_rows[d][7], "severity": "minor",
-                                          "call": None, "detail": {"referenced_by": s, "rel": rel}})
+        if dcls != "in_inventory" and d not in records:      # every placeholder class has a reason and a gap
+            hard = dcls in ("dangling", "deleted_principal_id")
+            scan.coverage["gaps"].append({"kind": "unresolved_reference" if hard else "foreign_reference", "subject": d,
+                                          "account": res_rows[s][4], "region": res_rows[s][6], "rtype": res_rows[d][7],
+                                          "severity": "minor" if hard else "info", "call": None,
+                                          "detail": {"referenced_by": s, "rel": rel, "class": dcls, "reason": res_rows[d][15],
+                                                     **({"takeover_candidate": True} if (e.props or {}).get("takeover_candidate") else {})}})
+    for o in getattr(scan, "observations", ()):
+        if cid(o["call"]):
+            add("observation", o["uid"], o["observer_account"], o["observer_region"], cid(o["call"]), o["pointer"], o["view_kind"],
+                canon.dumps(_norm(o["fields"])), canon.dumps(_norm(o["conflicts"])) if o["conflicts"] else None)
     for uid in sorted(res_rows):
         add("resource", *res_rows[uid])
     for a in sorted(attrs):

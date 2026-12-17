@@ -1573,7 +1573,15 @@ class Scan:
             return
         self.run_phase("cloudtrail", trail, kind="sweep")
 
+    def _link_pass(self, name, fn):
+        try:
+            fn(self)
+        except Exception as e:  # noqa: BLE001
+            self.add_gap(make_gap("capture_gap", f"links:{name}", severity="minor", detail={"error": repr(e)[:500]}))
+
     def build_edges(self):
+        from ..edges import xaccount
+        self._link_pass("xaccount", xaccount.apply)      # one canonical row per resource, AZ ids (before the index)
         index = ResourceIndex(sorted(self.records.values(), key=lambda r: r.uid))
         extractors = list(load_extractors()) + list(self.opts.extra_extractors)
         for name, err in getattr(load_extractors, "errors", []):
@@ -1606,6 +1614,8 @@ class Scan:
                 self.placeholders[ph["uid"]] = ph
         except Exception as e:  # noqa: BLE001
             self.banners.append(f"placeholder builder failed: {repr(e)[:200]}")
+        from .. import labels
+        self._link_pass("labels", labels.apply)
 
     # ------------------------------------------------------------ banner, notices, exit code (W1 items 5, 18)
     def finish_report(self):

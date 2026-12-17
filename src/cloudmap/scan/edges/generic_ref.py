@@ -51,6 +51,17 @@ class GenericRefExtractor:
 
     def __init__(self, typed=TYPED):
         self.typed = set(typed)
+        self._spec_typed = None
+
+    def _typed(self):
+        """TYPED plus the YAML spec types that declare edges (edges/declared.py draws theirs)."""
+        if self._spec_typed is None:
+            try:
+                from .declared import DeclaredEdgeExtractor
+                self._spec_typed = {s.type for s in DeclaredEdgeExtractor().specs() if s.edges}
+            except Exception:  # noqa: BLE001 -- no specs, no extra types
+                self._spec_typed = set()
+        return self.typed | self._spec_typed
 
     def resolve(self, ix, r, v):
         if ARN_RE.match(v):
@@ -64,8 +75,9 @@ class GenericRefExtractor:
 
     def extract(self, ix):
         out = []
+        typed = self._typed()
         for r in ix.all():
-            if r.type in self.typed or getattr(r, "configuration", None) is None:
+            if r.type in typed or getattr(r, "configuration", None) is None:
                 continue
             seen = set()
             sources = [("", r.configuration)]

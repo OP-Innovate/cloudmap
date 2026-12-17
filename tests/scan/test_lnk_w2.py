@@ -29,8 +29,11 @@ class Rec:
         self.src_ukey, self.src_ptr, self.failed = "u1", "/x", {}
 
 
-def ix_of(*recs):
-    return ResourceIndex(list(recs))
+def ix_of(*recs, read=lambda a, r, svc, op: True):
+    """read: which listings completed (default: all). read=None -> nothing known (a bare index)."""
+    ix = ResourceIndex(list(recs))
+    ix.coverage = read
+    return ix
 
 
 def acct_rec(a, name=None):
@@ -99,6 +102,46 @@ class PlaceholderClasses(unittest.TestCase):
     def test_bucket_not_flagged_when_s3_was_not_read(self):
         t = Rec("AWS::CloudTrail::Trail", A, "t", {"S3BucketName": "x"})
         self.assertEqual(list(UnresolvedExtractor().extract(ix_of(acct_rec(A), t))), [])
+
+    def test_sg_listing_denied_claims_nothing(self):
+        for read in (None, lambda a, r, svc, op: op != "DescribeSecurityGroups"):
+            e, ph = self.one(ix_of(acct_rec(A), self.sg(A), read=read), "sg_ingress_from")
+            self.assertEqual((ph["reason"], e.props["resolution"]), ("not_enumerable", "unknown: not read"))
+            self.assertNotIn("takeover_candidate", e.props)
+        # complete in another Region only: still unknown for this one
+        e, _ = self.one(ix_of(acct_rec(A), self.sg(A), read=lambda a, r, svc, op: r != "us-east-1"), "sg_ingress_from")
+        self.assertNotIn("takeover_candidate", e.props)
+
+    def test_bucket_needs_every_org_listing(self):
+        t = Rec("AWS::CloudTrail::Trail", A, "t", {"S3BucketName": "gone-bucket"})
+        base = (acct_rec(A), acct_rec(B), t, Rec("AWS::S3::Bucket", A, "other"))
+        for read in (None, lambda a, r, svc, op: not (op == "ListBuckets" and a == B)):
+            e, ph = self.one(ix_of(*base, read=read), "delivers_to")
+            self.assertEqual((ph["reason"], e.props["resolution"]), ("not_enumerable", "unknown: not read"))
+            self.assertNotIn("takeover_candidate", e.props)
+        e, _ = self.one(ix_of(*base), "delivers_to")
+        self.assertEqual(e.props["claim"], "not owned by any organization account")
+
+    def test_principal_needs_every_role_listing_and_never_aidas(self):
+        def role(val):
+            trust = {"Statement": [{"Effect": "Allow", "Principal": {"AWS": val}, "Action": "sts:AssumeRole"}]}
+            return Rec("AWS::IAM::Role", A, "r", {"RoleId": "AROALIVE12345678901", "AssumeRolePolicyDocument": trust})
+        gone = role("AROAEXAMPLE1234567890")
+        for read in (None, lambda a, r, svc, op: not (svc == "iam" and a == B)):
+            e, ph = self.one(ix_of(acct_rec(A), acct_rec(B), gone, read=read), "can_assume")
+            self.assertEqual((ph["reason"], e.props["resolution"]), ("not_enumerable", "unknown: not read"))
+        e, ph = self.one(ix_of(acct_rec(A), acct_rec(B), role("AIDAEXAMPLE1234567890")), "can_assume")
+        self.assertEqual(ph["reason"], "not_enumerable")
+
+    def test_ledger_coverage(self):
+        from cloudmap.scan.edges.base import ledger_coverage
+        U = lambda **k: type("U", (), {**dict(account_id=A, region="us-east-1", service="ec2", operation="DescribeSecurityGroups",
+                                              state="done", outcome="ok", absent=False), **k})()
+        cov = ledger_coverage({"1": U(), "2": U(outcome="denied")})
+        self.assertFalse(cov(A, "us-east-1", "ec2", "DescribeSecurityGroups"))
+        self.assertTrue(ledger_coverage({"1": U()})(A, "us-east-1", "ec2", "DescribeSecurityGroups"))
+        self.assertFalse(ledger_coverage({"1": U()})(A, "eu-west-1", "ec2", "DescribeSecurityGroups"))   # never asked
+        self.assertFalse(ledger_coverage({"1": U(state="skipped")})(A, None, "ec2", "DescribeSecurityGroups"))
 
     def test_other_account(self):
         e, ph = self.one(ix_of(acct_rec(A), acct_rec(ORG_ONLY), self.sg(ORG_ONLY)), "sg_ingress_from")
@@ -256,6 +299,18 @@ class EffectiveValues(unittest.TestCase):
         none = Rec("cloudmap::S3::AccountPublicAccessBlock", A, A, {}, region="global")      # nobody configured it
         self.assertEqual(named(L.compute(ix_of(b, none)).labels[b.uid], "inherited:public_access_block"), [])
 
+    def test_denied_reads_claim_no_default(self):
+        pab = Rec("cloudmap::S3::AccountPublicAccessBlock", A, A, {"BlockPublicAcls": True}, region="global")
+        denied = self.bucket({"SSEAlgorithm": "AES256"}, False)
+        denied.supplementary["s3:GetPublicAccessBlock"] = {"status": "denied", "error_code": "AccessDenied"}
+        self.assertEqual(named(L.compute(ix_of(denied, pab)).labels[denied.uid], "inherited:public_access_block"), [])
+        unread_acct = Rec("cloudmap::S3::AccountPublicAccessBlock", A, A, {}, region="global",
+                          supp={"s3control:GetPublicAccessBlock": {"status": "denied"}})
+        b = self.bucket({"SSEAlgorithm": "AES256"}, True)
+        self.assertEqual(named(L.compute(ix_of(b, unread_acct)).labels[b.uid], "inherited:public_access_block"), [])
+        stub = Rec("AWS::Logs::LogGroup", A, "g", {})        # not a describe-shaped item: absence proves nothing
+        self.assertEqual(named(labels(stub).get(stub.uid, []), "is_default:log_retention"), [])
+
     def test_log_retention_default(self):
         g0 = Rec("AWS::Logs::LogGroup", A, "g0", {"logGroupName": "g0"})
         g1 = Rec("AWS::Logs::LogGroup", A, "g1", {"logGroupName": "g1", "retentionInDays": 30})
@@ -282,12 +337,12 @@ class OrgLabels(unittest.TestCase):
         o = type("O", (), {})()
         o.org, o.management_account = {"Id": "o-1"}, A
         o.trusted = [{"service_principal": t} for t in trusted]
-        o.accounts = {f"{i}": {"item": {"Name": n}} for i, n in enumerate(names)}
+        o.accounts = {a: {"item": {"Name": n}} for a, n in zip((A, B, C, ORG_ONLY), list(names) + ["m2", "m3"])}
         o.error_of = lambda op: err
         return o
 
-    def lz(self, org, *extra):
-        ls = labels(self.acct(A), Rec("AWS::IAM::Role", A, "r", {"RoleName": "plain"}), *extra, org=org)
+    def lz(self, org, *extra, read=lambda a, r, svc, op: True):
+        ls = L.compute(ix_of(self.acct(A), Rec("AWS::IAM::Role", A, "r", {"RoleName": "plain"}), *extra, read=read), org).labels
         return {x[0]: x[1] for x in ls.get(mkuid("AWS::Organizations::Account", A, "global", A), []) if x[0].startswith("landing_zone")}
 
     def test_landing_zone(self):
@@ -297,6 +352,11 @@ class OrgLabels(unittest.TestCase):
         self.assertEqual(self.lz(self.fake_org(), aft), {"landing_zone:aft": "hint"})
         self.assertEqual(self.lz(self.fake_org()), {"landing_zone:hand_built": "hint"})
         self.assertEqual(self.lz(self.fake_org(err=("ListAWSServiceAccessForOrganization",))), {})   # could not look: no claim
+        # a role listing that was denied in some account: no "hand built" claim
+        ls = L.compute(ix_of(self.acct(A), Rec("AWS::IAM::Role", A, "r", {"RoleName": "plain"}), self.acct(B),
+                             read=lambda a, r, svc, op: not (svc == "iam" and a == B)), self.fake_org()).labels
+        self.assertEqual(ls.get(mkuid("AWS::Organizations::Account", A, "global", A), []), [])
+        self.assertEqual(self.lz(self.fake_org(), read=None), {})
 
 
 class Deterministic(unittest.TestCase):

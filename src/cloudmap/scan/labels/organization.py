@@ -49,7 +49,10 @@ def landing_zone(ix, org) -> dict:
     if {"Log Archive", "Audit"} <= names and "control_tower" not in found:
         found["control_tower"] = ("hint", {"source": "account names", "accounts": ["Audit", "Log Archive"]})
     if not found:
-        if org.error_of("ListAWSServiceAccessForOrganization") or not roles:
+        # "hand built" is an absence claim: needs the service-access list and every account's role listing read in full
+        accts = set(org.accounts) | {r.account for r in roles}
+        if org.error_of("ListAWSServiceAccessForOrganization") or not roles or \
+                not all(ix.listed(a, None, "iam", "GetAccountAuthorizationDetails") for a in accts):
             return {}      # could not look: say nothing rather than "hand built"
         found["hand_built"] = ("hint", {"source": TRUST, "why": "no service access or fingerprint role found"})
     return {mg.uid: [lab(f"landing_zone:{e}", s, f"org.lz_{e}", **ev) for e, (s, ev) in sorted(found.items())]}

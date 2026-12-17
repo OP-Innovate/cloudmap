@@ -44,6 +44,7 @@ class ResourceIndex:
         self._by_pid: dict = {}
         self._by_pid_any: dict = {}
         self._by_arn: dict = {}
+        self.coverage = None      # callable(account, region|None, service, operation) -> bool; None = nothing known
         for r in records:
             self.add(r)
 
@@ -74,8 +75,22 @@ class ResourceIndex:
     def by_arn(self, arn: str):
         return self._by_arn.get(arn)
 
+    def listed(self, account, region, service: str, op: str) -> bool:
+        """True only when that listing completed in full. Unknown (no coverage supplied) is False: absence is never inferred."""
+        return bool(self.coverage and self.coverage(account, region, service, op))
+
     def all(self) -> Iterator:
         return iter(sorted(self._by_uid.values(), key=lambda x: x.uid))
+
+
+def ledger_coverage(ledger):
+    """Coverage from the engine's operation ledger (what audit/completeness.py rolls up): a listing is complete when it
+    has units and every one is done and ok. region None = every Region the account was asked in."""
+    def ok(account, region, service, op):
+        us = [u for u in ledger.values() if u.account_id == account and u.service == service and u.operation == op
+              and (region is None or u.region == region)]
+        return bool(us) and all(u.state == "done" and (u.outcome == "ok" or u.absent) for u in us)
+    return ok
 
 
 @runtime_checkable

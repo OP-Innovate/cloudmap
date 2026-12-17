@@ -20,7 +20,7 @@ import os
 from ._common import G, cfg, edge, mkuid, placeholder, scanned_accounts
 
 REASON_CLASS = {"outside_org": "outside_org", "service_principal": "service_principal", "dangling": "dangling",
-                "other_account_unscanned": "other_account", "deleted_principal_id": "deleted_principal_id", "aws_managed": "aws_managed"}
+                "other_account_unscanned": "other_account", "deleted_principal_id": "deleted_principal_id", "aws_managed": "aws_managed", "not_enumerable": "dangling"}
 
 
 def _load_ranges():

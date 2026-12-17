@@ -30,7 +30,9 @@ def defaults(ix) -> tuple[dict, dict]:
             marks.setdefault(b.uid, {})["/supplementary/" + PABROLE] = "inherited"
     for g in ix.by_type("AWS::Logs::LogGroup"):
         c = cfg(g)
-        if not any(k in c for k in ("retentionInDays", "RetentionInDays")) and not getattr(g, "failed", None):
+        # only a describe-shaped, fully read item can show that a field is absent
+        if ("logGroupName" in c or "LogGroupName" in c) and not any(k in c for k in ("retentionInDays", "RetentionInDays")) \
+                and not getattr(g, "failed", None):
             labels.setdefault(g.uid, []).append(lab(
                 "is_default:log_retention", "definitive", "def.logs_never_expire", pointer="/configuration",
                 why="no retention set: the log group keeps events forever (AWS default)"))

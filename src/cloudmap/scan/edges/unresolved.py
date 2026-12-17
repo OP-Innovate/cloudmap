@@ -2,8 +2,10 @@
 the sealed edge table calls dst_class; `outside_org` is the brief's outside_party and `deleted_principal_id` its
 deleted_principal. The writer turns every such target into a referenced_only row and a gap.
 
-  dangling              a security group rule naming a group of a scanned account that no longer exists, or a trail
-                        delivering to a bucket no scanned account owns: both flagged takeover_candidate
+  dangling              a security group rule naming a group of a scanned account whose DescribeSecurityGroups completed in
+                        that Region and lacks it, or a trail delivering to a bucket that no organization account owns
+                        (every ListBuckets complete): both flagged takeover_candidate, to verify
+  not_enumerable        the same references when the listing was not read in full: unknown, no takeover flag
   other_account         the same, but the account is in the organization and was not scanned
   outside_org           the same, but the account is not in the organization
   deleted_principal_id  a trust-policy principal that is a unique id (AROA / AIDA) matching no role or user
@@ -20,21 +22,27 @@ UNIQUE_ID = re.compile(r"^A(ROA|IDA)[A-Z0-9]{12,}$")
 NEW_EDGE_KINDS = [("has_managed_policy", "identity", 0, "role has an AWS managed policy attached")]
 
 
-def _acct_reason(ix, acct):
-    if acct in scanned_accounts(ix):
-        return "dangling"
-    return "other_account_unscanned" if acct in org_accounts(ix) else "outside_org"
+UNKNOWN = "unknown: not read"
 
 
 def _klass(reason):
-    return {"other_account_unscanned": "other_account"}.get(reason, reason)
+    # not_enumerable has no class of its own in schema 1.0; the writer's PH_CLASS maps it to dangling (unresolved)
+    return {"other_account_unscanned": "other_account", "not_enumerable": "dangling"}.get(reason, reason)
 
 
 def _e(src, rel, dst, ptr, reason, props=None, **kw):
     p = dict(props or {}, placeholder_reason=reason)
     if reason == "dangling":
         p["takeover_candidate"] = True
+    elif reason == "not_enumerable":
+        p["resolution"] = UNKNOWN
     return edge(src, rel, dst, ptr, p, dst_class=_klass(reason), **kw)
+
+
+def _complete(ix, service, op, region=None):
+    """Every organization / scanned account completed this listing (R3: absence is claimed only from a full read)."""
+    accts = set(org_accounts(ix)) | scanned_accounts(ix)
+    return bool(accts) and all(ix.listed(a, region, service, op) for a in accts)
 
 
 class UnresolvedExtractor:
@@ -48,13 +56,22 @@ class UnresolvedExtractor:
                     gid, acct = pair.get("GroupId"), pair.get("UserId") or r.account
                     if not gid or gid == r.provider_id or ix.by_provider_id(None, None, gid) is not None:
                         continue
+                    if acct in scanned_accounts(ix):       # dangling only if that account's listing in that Region was complete
+                        reason = "dangling" if ix.listed(acct, r.region, "ec2", "DescribeSecurityGroups") else "not_enumerable"
+                    else:
+                        reason = "other_account_unscanned" if acct in org_accounts(ix) else "outside_org"
                     out.append(_e(r.uid, "sg_ingress_from", mkuid("AWS::EC2::SecurityGroup", acct, r.region, gid),
-                                  f"/IpPermissions/{i}/UserIdGroupPairs/{j}/GroupId", _acct_reason(ix, acct)))
+                                  f"/IpPermissions/{i}/UserIdGroupPairs/{j}/GroupId", reason))
         buckets = {b.provider_id for b in ix.by_type("AWS::S3::Bucket")}
         for t in ix.by_type("AWS::CloudTrail::Trail"):
             bk = cfg(t).get("S3BucketName")
             if bk and buckets and bk not in buckets:   # no bucket rows at all: S3 was not read, say nothing
-                out.append(_e(t.uid, "delivers_to", mkuid("AWS::S3::Bucket", t.account, G, bk), "/S3BucketName", "dangling"))
+                # a bucket in no organization account may still belong to an outsider: a candidate to verify, not "missing"
+                full = _complete(ix, "s3", "ListBuckets")
+                out.append(_e(t.uid, "delivers_to", mkuid("AWS::S3::Bucket", t.account, G, bk), "/S3BucketName",
+                              "dangling" if full else "not_enumerable",
+                              {"claim": "not owned by any organization account"} if full else None))
+        roles_read = _complete(ix, "iam", "GetAccountAuthorizationDetails")
         uids = {cfg(r).get("RoleId") for r in ix.by_type("AWS::IAM::Role")} | {cfg(u).get("UserId") for u in ix.by_type("AWS::IAM::User")}
         for r in ix.by_type("AWS::IAM::Role"):
             doc = policy_doc(cfg(r).get("AssumeRolePolicyDocument"))
@@ -63,9 +80,12 @@ class UnresolvedExtractor:
                     continue
                 for kind, val, suffix in iter_principals(st.get("Principal")):
                     if kind == "AWS" and isinstance(val, str) and UNIQUE_ID.match(val) and val not in uids:
+                        # the id does not name its account: claim deletion only from a complete role listing everywhere
+                        # (AROA only; no user listing is collected, so an AIDA stays unknown)
+                        gone = roles_read and val.startswith("AROA")
                         out.append(_e(mkuid("AWS::IAM::Role", r.account, G, val), "can_assume", r.uid,
                                       [("dst", r.uid, f"/configuration/AssumeRolePolicyDocument/Statement/{i}/Principal{suffix}")],
-                                      "deleted_principal_id"))
+                                      "deleted_principal_id" if gone else "not_enumerable"))
             for i, p in enumerate(cfg(r).get("AttachedManagedPolicies") or []):
                 arn = p.get("PolicyArn") or ""
                 if arn.startswith("arn:aws:iam::aws:policy/"):

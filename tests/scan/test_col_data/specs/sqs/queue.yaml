@@ -1,0 +1,28 @@
+type: AWS::SQS::Queue
+service: sqs
+scope: regional
+enumerate:
+  op: ListQueues
+  items: "QueueUrls[]"
+  id: "@"
+  as: QueueUrl
+detail:
+  - op: GetQueueAttributes
+    params: {QueueUrl: "{id}", AttributeNames: ["All"]}
+    into: configuration.Attributes
+    select: Attributes                 # the response wraps the map in Attributes
+    optional: false
+  - op: ListQueueTags
+    params: {QueueUrl: "{id}"}
+    into: tags
+    optional: true
+    on_error: {AccessDenied: partial}
+absent_codes: []
+arn: configuration.Attributes.QueueArn
+redact:
+  - pointer: /configuration/Attributes/Policy
+    keep: true
+edges:
+  - from_policy: /configuration/Attributes/Policy
+  - ref: /configuration/Attributes/RedrivePolicy/deadLetterTargetArn
+    rel: dead_letter_to

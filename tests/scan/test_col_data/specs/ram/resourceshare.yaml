@@ -1,0 +1,18 @@
+# test-only twin of curated/ram.py (proof that a spec reproduces a Python collector's rows)
+type: AWS::RAM::ResourceShare
+service: ram
+scope: regional
+enumerate:
+  op: GetResourceShares
+  params: {resourceOwner: SELF}
+  items: "resourceShares[]"
+  id: resourceShareArn
+  filter: "status != 'DELETED'"
+detail:
+  - op: ListResources
+    params: {resourceOwner: SELF, resourceShareArns: ["{id}"]}
+  - op: ListPrincipals
+    params: {resourceOwner: SELF, resourceShareArns: ["{id}"]}
+arn: configuration.resourceShareArn
+name: configuration.name
+tags: configuration.tags

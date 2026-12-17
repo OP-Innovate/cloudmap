@@ -37,6 +37,33 @@ def _load_libs():
 
 canon, proto, find_markers, parse_marker = _load_libs()
 
+# gap kinds the schema's CHECK accepts (parsed from schema.sql, so a schema that adds the W1 kinds is used as is).
+# A kind it does not know yet is stored as its closest schema-1.0 kind, with the real kind in detail["gap_kind"].
+def _schema_gap_kinds() -> frozenset:
+    import re
+    m = re.search(r"CREATE TABLE gap \((.*?)\) STRICT;", SCHEMA.read_text(), re.S)
+    chk = re.search(r"kind\s+TEXT NOT NULL CHECK \(kind IN \((.*?)\)\)", m.group(1), re.S) if m else None
+    return frozenset(re.findall(r"'([a-z_]+)'", chk.group(1))) if chk else frozenset()
+
+
+SCHEMA_GAP_KINDS = _schema_gap_kinds()
+GAP_STORAGE_FALLBACK = {   # new kind -> schema 1.0 kind (until the schema lists it; interface request to the lead)
+    "seen_not_collected": "collector_missing_items", "missing_from_inventory": "collector_missing_items",
+    "missed_by_change_feed": "collector_missing_items", "dangling_reference": "unresolved_reference",
+    "scp_denied_region": "region_unscannable", "source_unavailable": "capture_gap",
+    "source_over_budget": "capture_gap",
+}
+
+
+def storage_gap(kind: str, subject: str, detail) -> tuple[str, str, object]:
+    """(stored kind, subject, detail) for a gap: identity when the schema knows the kind."""
+    if not SCHEMA_GAP_KINDS or kind in SCHEMA_GAP_KINDS:
+        return kind, subject, detail
+    d = dict(detail or {})
+    d["gap_kind"] = kind
+    return GAP_STORAGE_FALLBACK.get(kind, "capture_gap"), f"{kind}:{subject}", d
+
+
 # columns that legitimately differ between two scans of the same responses
 VOLATILE = {
     "scan": {"scan_id", "started_at", "finished_at", "args", "tool", "caller_arn_fp", "plan_sha256"},
@@ -598,11 +625,12 @@ def write_inventory(scan, out) -> dict:
             cid(r["last_call"]) if r["last_call"] else None)
     seen = set()
     for g in sorted(cov["gaps"], key=lambda g: (g["kind"], g["subject"])):
-        if (g["kind"], g["subject"]) in seen:
+        kind, subject, detail = storage_gap(g["kind"], g["subject"], g.get("detail"))
+        if (kind, subject) in seen:
             continue
-        seen.add((g["kind"], g["subject"]))
-        add("gap", g["kind"], g["subject"], g.get("account"), PART, ORG, g.get("region"), g.get("rtype"), g["severity"],
-            cid(g.get("call")), _cj(_norm(g.get("detail"))))
+        seen.add((kind, subject))
+        add("gap", kind, subject, g.get("account"), PART, ORG, g.get("region"), g.get("rtype"), g["severity"],
+            cid(g.get("call")), _cj(_norm(detail)))
 
     # ------------------------------------------------------------ self-description
     used_types = {r[7] for r in res_rows.values()}
@@ -636,7 +664,7 @@ def write_inventory(scan, out) -> dict:
     add("scan", scan.scan_id, org_key, PART, ORG, "aws", ORG, scan.mode if scan.mode in ("organization", "standalone", "subset") else "organization",
         status, scan.started_at, scan.finished_at, scan.caller.get("Account"), caller_fp, hub, None, canon.sha256_hex(plan),
         canon.sha256_hex(sorted(map(list, scan.guard.allow))), None, canon.dumps(tool),
-        canon.dumps({"argv": list(scan.opts.argv)}), canon.dumps({"time_budget_s": scan.opts.time_budget}) if scan.opts.time_budget else None,
+        canon.dumps({"argv": list(scan.opts.argv)}), _budget_json(scan, canon),
         0.0, scan.exit_code, canon.dumps(sorted(set(scan.banners))))
     for k, v in (("format", "cloudmap-inventory"), ("schema_version", "1.0"), ("min_reader_version", "1.0"),
                  ("canon", canon.CANON_ID), ("scan_id", scan.scan_id), ("org_key", org_key), ("fp_key_id", redactor.kid),
@@ -649,12 +677,24 @@ def write_inventory(scan, out) -> dict:
     return _seal(rows, out, scan.scan_id)
 
 
+def _budget_json(scan, canon):
+    """The scan row's `budget`: time budget plus the source budgets in force (W1: trail pages / bytes, CE requests)."""
+    b = getattr(scan, "budgets", None)
+    if b is not None:
+        return canon.dumps(b.describe())
+    return canon.dumps({"time_budget_s": scan.opts.time_budget}) if scan.opts.time_budget else None
+
+
 def _seal(rows, out: Path, scan_id: str) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".building")
     if tmp.exists():
         tmp.unlink()
     con = sqlite3.connect(tmp, isolation_level=None)
+    try:
+        os.chmod(tmp, 0o600)            # 0600 wherever the filesystem allows it (not on drvfs: banner warning)
+    except OSError:
+        pass
     con.execute("PRAGMA page_size=4096")
     con.execute("PRAGMA auto_vacuum=NONE")
     con.execute("PRAGMA journal_mode=DELETE")

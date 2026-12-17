@@ -1,5 +1,9 @@
 """Token buckets per (account, region, service), adapted on throttling; circuit breaker per
-(principal, account, region, service)."""
+(principal, account, region, service).
+
+W1 concurrency caps: Organizations is one org-wide API (every call lands on the management account or the delegated
+admin), so all its calls share ONE bucket at half the seed rate whatever the number of workers; sts:AssumeRole is
+capped at 50/s across the whole scan (`ASSUME_LIMIT`, used by sessions.SessionFactory.assume)."""
 from __future__ import annotations
 
 import threading
@@ -10,6 +14,9 @@ SEED_RATES = {"ec2": 20.0, "iam": 10.0, "organizations": 4.0, "sts": 10.0, "s3":
               "cloudtrail": 5.0, "kms": 20.0, "rds": 10.0, "elbv2": 10.0, "sso-admin": 10.0, "guardduty": 10.0,
               "lambda": 10.0, "sso": 5.0, "account": 5.0}
 DEFAULT_RATE = 10.0
+# services whose quota is org-wide: one bucket for the whole scan, at this fraction of the seed rate
+ORG_WIDE = {"organizations": 0.5}
+ASSUME_ROLE_RATE = 50.0        # sts:AssumeRole across the scan (calls/second)
 
 
 class TokenBucket:
@@ -60,12 +67,17 @@ class RateLimiter:
         self.lock = threading.Lock()
 
     def bucket(self, account: str, region: str, service: str) -> TokenBucket:
-        k = (account, region, service)
+        frac = ORG_WIDE.get(service)
+        k = ("*", "*", service) if frac else (account, region, service)
         with self.lock:
             b = self.buckets.get(k)
             if b is None:
-                b = self.buckets[k] = TokenBucket(self.rates.get(service, DEFAULT_RATE) * self.scale)
+                b = self.buckets[k] = TokenBucket(self.rates.get(service, DEFAULT_RATE) * self.scale * (frac or 1.0))
             return b
+
+
+# sts:AssumeRole across the whole scan (every provider's open() goes through SessionFactory.assume)
+ASSUME_LIMIT = TokenBucket(ASSUME_ROLE_RATE)
 
 
 class CircuitBreaker:

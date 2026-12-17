@@ -62,6 +62,8 @@ class SessionFactory:
         self._seq: dict[str, int] = {}
         self.caller_account: str | None = None
         self.client_hooks: list = []          # callables(client): capture hooks, test chaos hooks (offline only)
+        from .ratelimit import ASSUME_LIMIT
+        self.assume_limit = ASSUME_LIMIT      # sts:AssumeRole token bucket shared by the whole scan
 
     def config(self) -> Config:
         return Config(retries={"mode": self.retry_mode, "max_attempts": self.max_attempts},
@@ -104,6 +106,7 @@ class SessionFactory:
             name = "cloudmap"
 
         def fetch():
+            self.assume_limit.acquire()          # 50/s across the scan (W1)
             kw = {"RoleArn": role_arn, "RoleSessionName": name, "DurationSeconds": duration}
             if session_policy:
                 kw["PolicyArns"] = session_policy_arns(self.partition)

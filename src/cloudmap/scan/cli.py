@@ -4,10 +4,18 @@
          [--role ARN | --role-template 'arn:aws:iam::{account}:role/cloudmap-readonly' | --hub ARN --spoke-role NAME |
           --profile NAME | --sso-start-url URL --sso-region R] [--ambient]
          [--regions us-east-1,...] [--accounts ...] [--collectors curated,modeldriven] [--time-budget 8h]
-         [--allow-reports] [--endpoint-url http://127.0.0.1:PORT]   # tests only; requires CMAP_OFFLINE=1
+         [--allow-reports] [--deep cloudcontrol] [--cost-evidence] [--trail-max-pages 100] [--trail-max-bytes 512MiB]
+         [--strict [--accept-gap KIND[:SUBJECT_GLOB] ...]] [--workers 32] [--no-progress]
+         [--endpoint-url http://127.0.0.1:PORT]   # tests only; requires CMAP_OFFLINE=1
 
-The scan always completes and seals the inventory, whatever fails: exit 0 with gaps recorded; exit 2 only for
-unusable input (bad arguments, refused credentials, --endpoint-url without CMAP_OFFLINE=1).
+The scan always completes and seals the inventory, whatever fails. Exit codes:
+  0  sealed (complete or partial: missing permissions are gaps, never failures)
+  2  unusable input: bad arguments, refused / root credentials, Python < 3.12 or SQLite < 3.37,
+     --endpoint-url without CMAP_OFFLINE=1
+  3  only with --strict: sealed, but gaps nobody accepted (--accept-gap) remain
+  4  stopped before sealing because the work-DB writer died; rerun with --resume to continue
+The banner (gaps, client-side-only principals, enabled gates, PERMISSION REQUIRED / TOO LARGE notices) is printed
+on stdout and stored in the inventory's `scan` table; with --json it is part of the JSON summary.
 """
 from __future__ import annotations
 
@@ -28,6 +36,24 @@ def parse_duration(s: str | None) -> float | None:
 
 def _csv(s):
     return [x.strip() for x in s.split(",") if x.strip()] if s else None
+
+
+def parse_size_arg(s: str) -> int:
+    from .engine.budget import parse_size
+    try:
+        return parse_size(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def _positive_int(s: str) -> int:
+    try:
+        v = int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {s!r}") from None
+    if v < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1: {s!r}")
+    return v
 
 
 def build_parser():
@@ -52,9 +78,21 @@ def build_parser():
     s.add_argument("--accounts")
     s.add_argument("--collectors", default="curated,modeldriven")
     s.add_argument("--time-budget", type=parse_duration)
-    s.add_argument("--allow-reports", action="store_true")
+    s.add_argument("--allow-reports", action="store_true",
+                   help="gate: allow report starters (iam:GenerateCredentialReport, ...); named in the banner")
+    s.add_argument("--deep", action="append", choices=["cloudcontrol"], default=[],
+                   help="gate: deep sweeps (cloudcontrol: Cloud Control GetResource)")
+    s.add_argument("--cost-evidence", action="store_true", help="gate: Cost Explorer evidence (request budget 10)")
+    s.add_argument("--trail-max-pages", type=_positive_int, default=100,
+                   help="CloudTrail budget: pages per source (default 100); over it the source stops (TOO LARGE)")
+    s.add_argument("--trail-max-bytes", type=parse_size_arg, default="512MiB",
+                   help="CloudTrail budget: bytes per source, e.g. 512MiB (default), 1GiB")
+    s.add_argument("--strict", action="store_true", help="exit 3 when gaps nobody accepted remain")
+    s.add_argument("--accept-gap", action="append", default=[], metavar="KIND[:SUBJECT_GLOB]",
+                   help="with --strict: gaps accepted (do not cause exit 3)")
     s.add_argument("--endpoint-url")
-    s.add_argument("--workers", type=int, default=4)
+    s.add_argument("--workers", type=_positive_int, default=32)
+    s.add_argument("--no-progress", action="store_true", help="no live progress line on stderr")
     s.add_argument("--org-key")
     s.add_argument("--management-account", help="account to read Organizations from (default: the caller's)")
     s.add_argument("--json", action="store_true", help="print a JSON summary")
@@ -82,17 +120,34 @@ def main(argv=None) -> int:
                        sso_start_url=a.sso_start_url, sso_region=a.sso_region, sso_cache_dir=a.sso_cache_dir,
                        ambient=a.ambient, external_id=a.external_id, regions=_csv(a.regions), accounts=_csv(a.accounts),
                        collectors=_csv(a.collectors) or [], time_budget=a.time_budget, allow_reports=a.allow_reports,
-                       endpoint_url=a.endpoint_url, workers=a.workers, org_key=a.org_key, management_account=a.management_account, argv=["cloudmap", "scan"] + argv)
+                       endpoint_url=a.endpoint_url, workers=a.workers, org_key=a.org_key,
+                       management_account=a.management_account, argv=["cloudmap", "scan"] + argv,
+                       strict=a.strict, accept_gaps=list(a.accept_gap), deep=sorted(set(a.deep)),
+                       cost_evidence=a.cost_evidence, trail_max_pages=a.trail_max_pages,
+                       trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress)
     code, res = run_scan(opts)
     if code == 2:
         return 2
     s = res.get("scan")
+    if code == 4:
+        if a.json:
+            print(json.dumps({"sealed": False, "exit_code": 4, "error": res.get("error"), "resume": True}))
+        return 4
     summary = {"out": res.get("path"), "content_sha256": res.get("content_sha256"),
                "resources": res.get("counts", {}).get("resource"), "edges": res.get("counts", {}).get("edge"),
                "api_calls": res.get("counts", {}).get("api_call"), "gaps": res.get("counts", {}).get("gap"),
-               "cached_units": s.engine.stats.cached if s else None, "executed_units": s.engine.stats.executed if s else None}
-    print(json.dumps(summary) if a.json else "cloudmap: sealed %(out)s (%(resources)s resources, %(edges)s edges, "
-          "%(api_calls)s calls, %(gaps)s gaps)" % summary)
+               "cached_units": s.engine.stats.cached if s else None, "executed_units": s.engine.stats.executed if s else None,
+               "exit_code": code}
+    banner = list(dict.fromkeys(s.banners)) if s else []
+    if a.json:
+        summary["banner"] = banner
+        summary["notices"] = list(s.notices) if s else []
+        print(json.dumps(summary, sort_keys=True))
+    else:
+        for line in banner:
+            print(f"cloudmap: {line}")
+        print("cloudmap: sealed %(out)s (%(resources)s resources, %(edges)s edges, %(api_calls)s calls, %(gaps)s gaps)"
+              % summary)
     return code
 
 

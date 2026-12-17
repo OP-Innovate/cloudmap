@@ -26,7 +26,7 @@ class Call:
     # global services pin us-east-1). None -> the context's region.
     region: str | None = None
     # ADDED (W1): name of a source budget the call is charged to ("cloudtrail", "cost_explorer"; engine/budget.py).
-    # Over budget the engine returns CallError("skipped", "SourceOverBudget") without calling AWS and records a
+    # Over budget the engine returns CallError("error", "SourceOverBudget") without calling AWS and records a
     # source_over_budget gap. Not part of the unit key.
     budget: str | None = None
 

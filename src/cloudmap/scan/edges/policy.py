@@ -4,6 +4,7 @@
 - identity policies (role inline RolePolicyList)             -> data_access (role -> data store), can_pass_role
 - resource policies (S3 bucket policy, KMS key policy)       -> grants_access (principal -> resource),
                                                                 perimeter_allows (network source -> resource)
+- snapshot sharing (EBS / RDS, Sharing in configuration)      -> grants_access (account -> snapshot; outside accounts get a placeholder)
 - VPC endpoint policies                                       -> grants_access when they name a principal
 - instance profile / role plumbing                            -> uses_profile, has_role
 - data plumbing named in configuration                        -> encrypted_by, delivers_to
@@ -43,7 +44,7 @@ class PolicyExtractor:
 
     def extract(self, index):
         out = []
-        for fn in (self._trust, self._identity, self._resource_policies, self._profiles, self._plumbing):
+        for fn in (self._trust, self._identity, self._resource_policies, self._snapshots, self._profiles, self._plumbing):
             out.extend(fn(index))
         return out
 
@@ -194,6 +195,15 @@ class PolicyExtractor:
                                certainty="conditional" if blockers or st.get("Condition") else "definite")
             for d in denies:
                 yield from self._perimeter(ix, r, d, ptr)
+
+    def _snapshots(self, ix):
+        for t in ("AWS::EC2::Snapshot", "AWS::RDS::DBSnapshot", "AWS::RDS::DBClusterSnapshot"):
+            for r in ix.by_type(t):
+                for acct in (cfg(r).get("Sharing") or {}).get("Accounts") or []:
+                    uid, _ph, _info = principal_node(ix, "AWS", acct, r.account)
+                    if uid is not None:
+                        yield edge(uid, "grants_access", r.uid, [("dst", r.uid, "/configuration/Sharing")],
+                                   {"via": "snapshot_sharing", "actions": ["restore"]})
 
     @staticmethod
     def _overlap(a1, a2):

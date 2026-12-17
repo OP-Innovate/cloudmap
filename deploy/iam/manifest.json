@@ -12,9 +12,9 @@
  "counts": {
   "allow_entries": 1012,
   "allow_wildcards": 371,
-  "allowlist_universe_pairs": 5634,
+  "allowlist_universe_pairs": 5635,
   "deny_actions": 273,
-  "granted_read_actions": 5284,
+  "granted_read_actions": 5285,
   "not_in_securityaudit": 3091
  },
  "decrypt_deny": {

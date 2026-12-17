@@ -39,12 +39,18 @@ TRAIL_DECRYPT_POLICY = json.dumps({"Version": "2012-10-17", "Statement": [
 GLOBAL_REGION = {"aws": "us-east-1", "aws-cn": "cn-north-1", "aws-us-gov": "us-gov-west-1"}
 
 
+_LOADER = None
+
+
 def new_session(profile: str | None = None) -> botocore.session.Session:
-    """A botocore session whose data loader uses only botocore's bundled models (never ~/.aws/models)."""
+    """A botocore session whose data loader uses only botocore's bundled models (never ~/.aws/models). One loader is
+    shared by every session: a loader per session re-parses the service models (MBs of JSON) for every account."""
+    global _LOADER
     from botocore.loaders import Loader
     s = botocore.session.Session(profile=profile) if profile else botocore.session.Session()
-    s.register_component("data_loader", Loader(extra_search_paths=[Loader.BUILTIN_DATA_PATH],
-                                               include_default_search_paths=False))
+    if _LOADER is None:
+        _LOADER = Loader(extra_search_paths=[Loader.BUILTIN_DATA_PATH], include_default_search_paths=False)
+    s.register_component("data_loader", _LOADER)
     return s
 
 

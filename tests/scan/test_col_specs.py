@@ -361,7 +361,8 @@ REDACTION = {
 def _all_prod():
     cols, _specs, errors = SL.build_collectors()
     assert errors == [], errors
-    return {c.type: c for c in cols}
+    from cloudmap.scan.collectors.curated import snapshots
+    return {c.type: c for c in cols + snapshots.COLLECTORS}     # the snapshot types are Python (test_col_snapshots)
 
 
 class ProdSpecs(unittest.TestCase):
@@ -400,16 +401,6 @@ class ProdSpecs(unittest.TestCase):
                     self.assertEqual(r.type, t)
                 if "tags" in exp:
                     self.assertIn(exp["tags"], [r.tags for r in rows.values()], t)
-
-    def test_count_only_types_keep_no_rows_but_a_count(self):
-        for t in sorted(COUNT_ONLY):
-            with self.subTest(type=t):
-                d, rows, c = self.out[t]
-                self.assertEqual(rows, {})
-                self.assertTrue(c.summarize)
-                self.assertGreaterEqual(c.summary(Ctx(ACCT, R))["count"], 1, d.log)
-                self.assertEqual(c.summary(Ctx(ACCT, R))["gap"], "summarized")
-                self.assertEqual([x for x in d.log if x[1].startswith("DescribeSnapshotAttribute")], [])
 
     def test_iam_types_share_one_pass(self):
         iam = [c for t, c in self.cols.items() if t.startswith("AWS::IAM::") and c.spec.op == "GetAccountAuthorizationDetails"]

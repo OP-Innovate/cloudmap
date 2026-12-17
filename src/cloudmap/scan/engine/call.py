@@ -21,7 +21,7 @@ from botocore.exceptions import (BotoCoreError, ClientError, ConnectTimeoutError
 from ..collectors.base import Call, CallError
 from .guard import ReadOnlyViolation
 from .offline import OfflineViolation
-from .queue import canon_dumps, unit_key
+from .queue import WriterDied, canon_dumps, unit_key
 
 DENIED = {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "AuthorizationError",
           "UnauthorizedException", "Forbidden", "AuthorizationErrorException", "NotAuthorized",
@@ -199,10 +199,13 @@ class BudgetExhausted(Exception):
 class CallEngine:
     def __init__(self, factory, planner, queue, redactor, limiter, breaker, *, partition="aws",
                  deadline: float | None = None, outer_retries: int = 4, backoff: float | None = None,
-                 kill_after: int | None = None):
+                 kill_after: int | None = None, budgets=None, clock=time.monotonic):
         self.factory, self.planner, self.queue, self.redactor = factory, planner, queue, redactor
         self.limiter, self.breaker, self.partition = limiter, breaker, partition
         self.deadline = deadline
+        self.clock = clock
+        self.budgets = budgets               # engine.budget.BudgetSet (source budgets); None = no source budgets
+        self.stopped: BaseException | None = None   # set when the work-DB writer died: no further AWS calls
         self.outer_retries = outer_retries
         self.backoff = backoff if backoff is not None else float(os.environ.get("CMAP_BACKOFF", "0.25"))
         self.ledger: dict[str, Unit] = {}
@@ -235,17 +238,7 @@ class CallEngine:
         return p if p in ("json", "rest-json", "rest-xml", "query", "ec2", "smithy-rpc-v2-cbor") else "other"
 
     def iam_action(self, service: str, op: str) -> str:
-        try:
-            sm = _SM_CACHE.get(service) or _model_session().get_service_model(service)
-            prefix = sm.signing_name or sm.endpoint_prefix or service
-        except Exception:  # noqa: BLE001
-            prefix = service
-        prefix = {"elasticloadbalancing": "elasticloadbalancing", "sso": "sso"}.get(prefix, prefix)
-        if service == "s3control":
-            prefix = "s3"
-        if service == "sso-admin":
-            prefix = "sso"
-        return f"{prefix}:{op}"
+        return model_iam_action(service, op)
 
     def _record(self, u: Unit) -> None:
         with self.ledger_lock:
@@ -265,6 +258,8 @@ class CallEngine:
 
     # ---- the wrapper
     def execute(self, ctx, call: Call, collector=None):
+        if self.stopped is not None:
+            raise WriterDied(f"scan stopped: {self.stopped!r}")
         svc, op = call.service, call.op
         coll_name = getattr(collector, "name", None) or getattr(collector, "service", None) or "cloudmap"
         coll_ver = str(getattr(collector, "version", None) or "0.1.0")
@@ -307,6 +302,9 @@ class CallEngine:
             self._record(u)
             with self.stats.lock:
                 self.stats.cached += 1
+            budget = self._budget(ctx, call, api_region)
+            if budget is not None and u.state == "done":
+                budget.charge(u.pages, self._body_len(u.body), 1)
             return self._result_of(u)
 
         # 2. circuit breaker
@@ -321,12 +319,22 @@ class CallEngine:
                 return self._to_error(tripped[0], "CircuitOpen", u.error_message)
 
         # 3. time budget
-        if self.deadline is not None and time.monotonic() > self.deadline:
+        if self.deadline is not None and self.clock() > self.deadline:
             u = mk("skipped", "skipped", code="BudgetExhausted", msg="not reached (time budget)", skip="budget_exhausted")
             self._record(u)
             with self.stats.lock:
                 self.stats.skipped += 1
             return self._to_error("error", "BudgetExhausted", "not reached (time budget)")
+
+        # 3b. source budget (CloudTrail pages / bytes, Cost Explorer requests): over budget, the source stops
+        budget = self._budget(ctx, call, api_region)
+        if budget is not None and not budget.allows():
+            u = mk("skipped", "skipped", code="SourceOverBudget",
+                   msg=f"not read ({budget.source} over its {budget.exhausted_by} budget)", skip="source_over_budget")
+            self._record(u)
+            with self.stats.lock:
+                self.stats.skipped += 1
+            return self._to_error("error", "SourceOverBudget", u.error_message)
 
         # 4. attempts per principal
         attempts = []
@@ -358,10 +366,13 @@ class CallEngine:
             if red_body is None:
                 red_body = {}
         u = mk("done", outcome, red_body, code, self.redactor.redact_text(msg), attempts, pages)
-        self.queue.commit_unit({"ukey": ukey, "account_id": ctx.account, "region": api_region, "call_region": client_region,
-                                "service": svc, "operation": op, "params": pcanon, "collector": coll_name, "state": "done",
-                                "outcome": outcome, "body": red_body, "error_code": code, "error_message": u.error_message,
-                                "attempts": attempts, "pages": pages})
+        if budget is not None:
+            budget.charge(pages, self._body_len(red_body), 1)
+        try:
+            self._commit(u, red_body)
+        except WriterDied as e:
+            self.stopped = e
+            raise
         if red_body is not None:
             import hashlib
             u.body_sha256 = hashlib.sha256(canon_dumps(red_body).encode("utf-8", "surrogatepass")).hexdigest()
@@ -373,6 +384,23 @@ class CallEngine:
         if self.kill_after is not None and n >= self.kill_after:
             os._exit(137)   # simulated crash (tests): committed units survive, nothing else is flushed
         return self._result_of(u)
+
+    def _commit(self, u: Unit, red_body) -> None:
+        self.queue.commit_unit({"ukey": u.ukey, "account_id": u.account_id, "region": u.region, "call_region": u.call_region,
+                                "service": u.service, "operation": u.operation, "params": u.params,
+                                "collector": u.collector, "state": "done", "outcome": u.outcome, "body": red_body,
+                                "error_code": u.error_code, "error_message": u.error_message,
+                                "attempts": u.attempts, "pages": u.pages})
+
+    def _budget(self, ctx, call, api_region):
+        if self.budgets is None:
+            return None
+        src = self.budgets.source_for(call)
+        return self.budgets.get(src, ctx.account, api_region) if src else None
+
+    @staticmethod
+    def _body_len(body) -> int:
+        return len(canon_dumps(body).encode("utf-8", "surrogatepass")) if body is not None else 0
 
     CONNECT_CODES = ("EndpointConnectionError", "UnknownService", "ConnectTimeoutError")
 
@@ -434,6 +462,22 @@ class CallEngine:
 
 _SM_CACHE: dict = {}
 _MS = []
+
+
+def model_iam_action(service: str, op: str) -> str:
+    """IAM action from the botocore model's signing name (s3control -> s3, sso-admin -> sso). The Service
+    Authorization Reference mapping (engine/actions.py) is authoritative where it exists."""
+    try:
+        sm = _SM_CACHE.get(service) or _model_session().get_service_model(service)
+        _SM_CACHE[service] = sm
+        prefix = sm.signing_name or sm.endpoint_prefix or service
+    except Exception:  # noqa: BLE001
+        prefix = service
+    if service == "s3control":
+        prefix = "s3"
+    if service == "sso-admin":
+        prefix = "sso"
+    return f"{prefix}:{op}"
 
 
 def _model_session():

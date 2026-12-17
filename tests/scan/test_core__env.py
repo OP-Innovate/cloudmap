@@ -11,6 +11,9 @@ SAFE_ENV = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", 
             "AWS_CONFIG_FILE": "/dev/null", "AWS_SHARED_CREDENTIALS_FILE": "/dev/null",
             "AWS_EC2_METADATA_DISABLED": "true", "AWS_DEFAULT_REGION": "us-east-1", "CMAP_OFFLINE": "1",
             "CMAP_FP_KEY": "cmap-test-fp-key", "CMAP_BACKOFF": "0.001", "MOTO_IAM_LOAD_MANAGED_POLICIES": "true"}
+# default work DBs (no --work) go under the toolchain's scratch area, never ~/.cache, during tests
+SAFE_ENV["CMAP_WORK_DIR"] = str(Path(os.environ.get("CMAP_TOOLCHAIN", str(Path.home() / ".venvs" / "cloudmap-toolchain")))
+                                / "core_tmp" / "work")
 for _k, _v in SAFE_ENV.items():
     os.environ[_k] = _v
 for _k in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "CMAP_CHAOS", "CMAP_CHAOS_KILL_AFTER", "CMAP_TEST_HOOKS"):

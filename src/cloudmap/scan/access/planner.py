@@ -19,6 +19,7 @@ class Planner:
         self.deny: dict[tuple, str] = {}              # (principal id, service:op, account) -> error code
         self.paths: dict[tuple, dict] = {}            # (account, role_arn) -> access_path row
         self.used: dict[tuple, int] = {}              # (account, principal id) -> successful calls
+        self._reach_locks: dict[tuple, threading.Lock] = {}   # one reach computation per (account, bootstrap)
 
     def add(self, *ps) -> None:
         with self.lock:
@@ -34,6 +35,14 @@ class Planner:
         with self.lock:
             if key in self.reach_map:
                 return self.reach_map[key]
+            klock = self._reach_locks.setdefault(key, threading.Lock())
+        with klock:                       # parallel workers: the first computes, the others wait for its answer
+            with self.lock:
+                if key in self.reach_map:
+                    return self.reach_map[key]
+            return self._reach(account, include_bootstrap, key)
+
+    def _reach(self, account: str, include_bootstrap: bool, key: tuple) -> list:
         ok = []
         for p in self.ranked(collect_only=not include_bootstrap):
             if p.hint(account) is False:

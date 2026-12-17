@@ -5,6 +5,7 @@
       "Sid": "ReadOnlyNotInSecurityAudit2",
       "Effect": "Allow",
       "Action": [
+        "aws-marketplace:GetAgreementRequest",
         "aws-marketplace:GetAgreementRequestApprovalPlans",
         "aws-marketplace:GetAgreementRequestTerms",
         "aws-marketplace:GetAgreementTerms",
@@ -183,8 +184,7 @@
         "codebuild:ListReportGroups",
         "codebuild:ListReports",
         "codebuild:ListSandboxes",
-        "codebuild:ListSharedProjects",
-        "codebuild:ListSharedReportGroups"
+        "codebuild:ListSharedProjects"
       ],
       "Resource": "*"
     }

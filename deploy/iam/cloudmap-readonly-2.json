@@ -5,6 +5,7 @@
       "Sid": "DenyDataAndCredentialReads2",
       "Effect": "Deny",
       "Action": [
+        "profile:GetProfileHistoryRecord",
         "profile:GetProfileRecommendations",
         "profile:GetSimilarProfiles",
         "profile:ListCalculatedAttributesForProfile",
@@ -205,8 +206,7 @@
         "autoscaling-plans:DescribeScalingPlanResources",
         "aws-marketplace:DescribeAgreement",
         "aws-marketplace:GetAgreementContacts",
-        "aws-marketplace:GetAgreementEntitlements",
-        "aws-marketplace:GetAgreementRequest"
+        "aws-marketplace:GetAgreementEntitlements"
       ],
       "Resource": "*"
     }

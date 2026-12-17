@@ -12,12 +12,12 @@
   "cloudmap-readonly-9"
  ],
  "counts": {
-  "allow_entries": 1451,
+  "allow_entries": 1450,
   "allow_wildcards": 314,
   "allowlist_universe_pairs": 5629,
-  "deny_actions": 275,
-  "granted_read_actions": 5281,
-  "not_in_securityaudit": 3093
+  "deny_actions": 276,
+  "granted_read_actions": 5280,
+  "not_in_securityaudit": 3092
  },
  "getobject_deny": {
   "Action": "s3:GetObject",
@@ -124,15 +124,15 @@
  "not_granted_note": "allowlisted ops left out: SAR has no access level for them, it is not List/Read, or the IAM action is not read-named (it may also authorise data access)",
  "size_limit": 6144,
  "sizes": {
-  "cloudmap-readonly-2.json": 5985,
-  "cloudmap-readonly-3.json": 5965,
-  "cloudmap-readonly-4.json": 5981,
-  "cloudmap-readonly-5.json": 5978,
+  "cloudmap-readonly-2.json": 5981,
+  "cloudmap-readonly-3.json": 5968,
+  "cloudmap-readonly-4.json": 5969,
+  "cloudmap-readonly-5.json": 5994,
   "cloudmap-readonly-6.json": 5982,
   "cloudmap-readonly-7.json": 5994,
   "cloudmap-readonly-8.json": 5985,
   "cloudmap-readonly-9.json": 4300,
-  "cloudmap-readonly.json": 5981
+  "cloudmap-readonly.json": 5978
  },
  "source": {
   "sar": {

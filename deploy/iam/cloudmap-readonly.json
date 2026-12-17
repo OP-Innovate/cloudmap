@@ -113,6 +113,7 @@
         "glue:GetDashboardUrl",
         "glue:GetSessionEndpoint",
         "glue:GetStatement",
+        "glue:GetSystemLogsForSession",
         "glue:ListConnectionTypes",
         "glue:ListEntities",
         "glue:ListStatements",
@@ -183,8 +184,7 @@
         "osm:GetEvent",
         "profile:BatchGetCalculatedAttributeForProfile",
         "profile:BatchGetProfile",
-        "profile:GetCalculatedAttributeForProfile",
-        "profile:GetProfileHistoryRecord"
+        "profile:GetCalculatedAttributeForProfile"
       ],
       "Resource": "*"
     },

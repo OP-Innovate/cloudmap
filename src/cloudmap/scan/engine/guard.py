@@ -112,6 +112,7 @@ HARD_DENY = frozenset({
     ("ec2", "GetVpnConnectionDeviceSampleConfiguration"), ("emr-serverless", "GetSessionEndpoint"),
     ("evs", "GetDepotUrl"), ("gamelift", "GetGameSessionLogUrl"), ("gameliftstreams", "GetStreamUrl"),
     ("glue", "GetStatement"), ("glue", "ListStatements"), ("glue", "GetSessionEndpoint"),
+    ("glue", "GetSystemLogsForSession"),
     ("glue", "GetDashboardUrl"), ("greengrassv2", "GetComponentVersionArtifact"),
     ("groundstation", "GetAgentTaskResponseUrl"), ("imagebuilder", "GetWorkflowStepExecution"),
     ("imagebuilder", "ListWorkflowStepExecutions"), ("iot", "GetCommandExecution"),

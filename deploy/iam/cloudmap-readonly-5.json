@@ -5,6 +5,7 @@
       "Sid": "ReadOnlyNotInSecurityAudit4",
       "Effect": "Allow",
       "Action": [
+        "elasticache:ListAllowedNodeTypeModifications",
         "elasticbeanstalk:List*",
         "elasticloadbalancing:Get*",
         "elasticmapreduce:GetSession",
@@ -118,7 +119,6 @@
         "glue:GetSchemaVersion",
         "glue:GetSession",
         "glue:GetSystemLogsForJobRun",
-        "glue:GetSystemLogsForSession",
         "glue:GetTrigger",
         "glue:GetTriggers",
         "glue:GetUsageProfile",

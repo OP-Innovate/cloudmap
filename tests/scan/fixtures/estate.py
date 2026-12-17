@@ -1074,3 +1074,84 @@ if __name__ == "__main__":  # quick manual run, in-process
     with mock_aws():
         i = build()
     print(json.dumps({"accounts": i.accounts, "gaps": i.gaps, "n_ids": len(i.ids), "secs": round(time.time() - t0, 1)}, indent=1))
+
+
+# ================================================================== canary secrets (core W1 item 16; appended)
+# Not planted by build(): call plant_canaries(info) after build(). Every value is unique and >= 12 characters, so a
+# plain substring grep of every output (work DB, inventory, logs) proves it never reached disk.
+#   CANARY_REDACTED: moto returns these on reads the scanner makes; capture-time redaction must replace them.
+#   CANARY_NEVER_READ: only a hard-denied call returns these (secret values, object bodies, messages, items,
+#                      log events, template bodies); the guard must keep the scanner from ever reading them.
+def _canary(label: str) -> str:
+    return f"cmapCANARY-{label}-{hx('canary:' + label)[:12]}"
+
+
+CANARY_URL_PASSWORD = _canary("url-pw")
+CANARY_REDACTED = {
+    "sns.subscription_endpoint:email": f"cmap-canary-{hx('canary:email')[:10]}@example.com",
+    "sns.subscription_endpoint:sms": "+1555" + str(int(hx("canary:sms"), 16))[:7],
+    "lambda.environment_value": _canary("lambda-env"),
+    "ecs.environment_value": _canary("ecs-env"),
+    "cfn.parameter_value": _canary("cfn-param"),
+    "cfn.parameter_value:default": _canary("cfn-default"),
+    "value.aws_access_key_id": "AKIA" + hx("canary:akid").upper()[:16],
+    "value.url_credentials": CANARY_URL_PASSWORD,
+}
+CANARY_NEVER_READ = {
+    "secretsmanager.secret_value": _canary("secret-value"),
+    "ssm.secure_string": _canary("ssm-secure"),
+    "s3.object_body": _canary("s3-object"),
+    "sqs.message_body": _canary("sqs-message"),
+    "dynamodb.item": _canary("ddb-item"),
+    "logs.event": _canary("log-event"),
+    "cfn.template_body": _canary("cfn-template"),
+}
+CANARY_TIERB_SERVICES = ("cloudformation", "dynamodb", "ecs", "lambda", "logs", "secretsmanager", "sns", "sqs", "ssm")
+
+
+def plant_canaries(info: EstateInfo) -> dict:
+    """Plant every canary in the prod account (us-east-1) of a built estate. Returns {label: plaintext}."""
+    import io
+    import zipfile
+    _check_target(info.endpoint_url)
+    b = _B(info.endpoint_url)
+    acct, red, never = PROD, CANARY_REDACTED, CANARY_NEVER_READ
+    sns = b.c(acct, "sns")
+    topic = sns.create_topic(Name="cmap-canary-alerts")["TopicArn"]
+    sns.subscribe(TopicArn=topic, Protocol="email", Endpoint=red["sns.subscription_endpoint:email"])
+    sns.subscribe(TopicArn=topic, Protocol="sms", Endpoint=red["sns.subscription_endpoint:sms"])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("app.py", "def handler(e, c):\n    return 1\n")
+    b.c(acct, "lambda").create_function(
+        FunctionName="cmap-canary-fn", Runtime="python3.12", Role=info.roles["app"], Handler="app.handler",
+        Code={"ZipFile": buf.getvalue()}, Environment={"Variables": {"API_TOKEN": red["lambda.environment_value"]}})
+    b.c(acct, "ecs").register_task_definition(family="cmap-canary-task", containerDefinitions=[
+        {"name": "app", "image": "public.ecr.aws/nginx/nginx:latest", "memory": 128,
+         "environment": [{"name": "API_KEY", "value": red["ecs.environment_value"]}]}])
+    template = {"AWSTemplateFormatVersion": "2010-09-09",
+                "Parameters": {"ApiKey": {"Type": "String"},
+                               "Fallback": {"Type": "String", "Default": red["cfn.parameter_value:default"]}},
+                "Mappings": {"Canary": {"body": {"value": never["cfn.template_body"]}}},
+                "Resources": {"Handle": {"Type": "AWS::CloudFormation::WaitConditionHandle"}}}
+    b.c(acct, "cloudformation").create_stack(StackName="cmap-canary-stack", TemplateBody=json.dumps(template),
+                                             Parameters=[{"ParameterKey": "ApiKey",
+                                                          "ParameterValue": red["cfn.parameter_value"]}])
+    b.c(acct, "sqs").tag_queue(QueueUrl=info.ids["sqs:url"], Tags={
+        "ci-key": red["value.aws_access_key_id"],
+        "webhook": f"https://cmapuser:{red['value.url_credentials']}@hooks.example.com/notify"})
+    b.c(acct, "secretsmanager").create_secret(Name="cmap-canary-secret",
+                                              SecretString=never["secretsmanager.secret_value"])
+    b.c(acct, "ssm").put_parameter(Name="/cmap/canary", Type="SecureString", Value=never["ssm.secure_string"])
+    s3 = b.c(acct, "s3")
+    s3.create_bucket(Bucket=f"cmap-canary-{acct}")
+    s3.put_object(Bucket=f"cmap-canary-{acct}", Key="canary.txt", Body=never["s3.object_body"].encode())
+    b.c(acct, "sqs").send_message(QueueUrl=info.ids["sqs:url"], MessageBody=never["sqs.message_body"])
+    b.c(acct, "dynamodb").put_item(TableName="sessions", Item={"pk": {"S": "canary"},
+                                                               "secret": {"S": never["dynamodb.item"]}})
+    logs = b.c(acct, "logs")
+    logs.create_log_group(logGroupName="/cmap/canary")
+    logs.create_log_stream(logGroupName="/cmap/canary", logStreamName="s1")
+    logs.put_log_events(logGroupName="/cmap/canary", logStreamName="s1",
+                        logEvents=[{"timestamp": 1_700_000_000_000, "message": never["logs.event"]}])
+    return {**red, **never}

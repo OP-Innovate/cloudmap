@@ -6,7 +6,9 @@ Applied to every parsed response (and request params) before anything is written
   1. pattern rules per (service, operation, pointer glob): user data, Lambda env values, VPN PSKs and CGW config,
      RDS master username, Organizations account emails (pii, keeps domain + env token);
   2. botocore `sensitive` shapes (a sensitive map keeps its keys and redacts each value);
-  3. value detectors anywhere: AWS access key ids, PEM private keys;
+  2b. conditional rules (a sibling field decides): SNS email/SMS subscription endpoints (keyed fingerprint, no
+      domain), Elastic Beanstalk environment-property values;
+  3. value detectors anywhere: AWS access key ids, PEM private keys, URLs with embedded credentials;
   4. a wire string that already looks like a marker becomes a marker_collision marker.
 The fingerprint is HMAC-SHA256(fp_key, value) truncated to 32 hex; the key never enters the inventory.
 """
@@ -41,6 +43,45 @@ PATTERN_RULES: list[tuple[str, str, str, str, str]] = [
     ("ecs", "DescribeTaskDefinition", "/taskDefinition/containerDefinitions/*/environment/*/value", "secret",
      "ecs.environment_value"),
     ("cloudformation", "DescribeStacks", "/Stacks/*/Parameters/*/ParameterValue", "secret", "cfn.parameter_value"),
+    # W1 item 15 and the secret-bearing reads found while completing the hard-deny list
+    ("cloudformation", "DescribeStackSet", "/StackSet/Parameters/*/ParameterValue", "secret", "cfn.parameter_value"),
+    ("cloudformation", "DescribeStackInstance", "/StackInstance/ParameterOverrides/*/ParameterValue", "secret",
+     "cfn.parameter_value"),
+    ("cloudformation", "DescribeChangeSet", "/Parameters/*/ParameterValue", "secret", "cfn.parameter_value"),
+    ("cloudformation", "GetTemplateSummary", "/Parameters/*/DefaultValue", "secret", "cfn.parameter_default"),
+    ("ecs", "DescribeTasks", "/tasks/*/overrides/containerOverrides/*/environment/*/value", "secret",
+     "ecs.environment_value"),
+    ("sns", "ListEndpointsByPlatformApplication", "/Endpoints/*/Attributes/Token", "secret", "sns.device_token"),
+    ("sns", "GetEndpointAttributes", "/Attributes/Token", "secret", "sns.device_token"),
+    ("sns", "ListPlatformApplications", "/PlatformApplications/*/Attributes/PlatformCredential", "secret",
+     "sns.platform_credential"),
+    ("sns", "GetPlatformApplicationAttributes", "/Attributes/PlatformCredential", "secret", "sns.platform_credential"),
+    ("sns", "ListPhoneNumbersOptedOut", "/phoneNumbers/*", "pii", "sns.phone_number"),
+    ("sns", "ListSMSSandboxPhoneNumbers", "/PhoneNumbers/*/PhoneNumber", "pii", "sns.phone_number"),
+    ("glue", "GetConnection", "/Connection/ConnectionProperties/PASSWORD", "secret", "glue.connection_password"),
+    ("glue", "GetConnection", "/Connection/ConnectionProperties/ENCRYPTED_PASSWORD", "secret",
+     "glue.connection_password"),
+    ("glue", "GetConnections", "/ConnectionList/*/ConnectionProperties/PASSWORD", "secret", "glue.connection_password"),
+    ("glue", "GetConnections", "/ConnectionList/*/ConnectionProperties/ENCRYPTED_PASSWORD", "secret",
+     "glue.connection_password"),
+    ("apigateway", "GetApiKeys", "/items/*/value", "secret", "apigateway.api_key_value"),
+    ("apigateway", "GetApiKey", "/value", "secret", "apigateway.api_key_value"),
+]
+
+# Rules that depend on a sibling field: (service, operation, element glob, key field, key values, value field,
+# kind, rule_id). When the dict at the element pointer has key field in key values, its value field is redacted.
+# SNS subscription endpoints are PII only for email/SMS (an sqs/lambda/https endpoint is an ARN or URL the edges need);
+# Elastic Beanstalk option values are secrets only in the environment-properties namespace.
+SNS_PII_PROTOCOLS = ("email", "email-json", "sms")
+CONDITIONAL_RULES: list[tuple[str, str, str, str, tuple, str, str, str]] = [
+    ("sns", "ListSubscriptions", "/Subscriptions/*", "Protocol", SNS_PII_PROTOCOLS, "Endpoint", "pii",
+     "sns.subscription_endpoint"),
+    ("sns", "ListSubscriptionsByTopic", "/Subscriptions/*", "Protocol", SNS_PII_PROTOCOLS, "Endpoint", "pii",
+     "sns.subscription_endpoint"),
+    ("sns", "GetSubscriptionAttributes", "/Attributes", "Protocol", SNS_PII_PROTOCOLS, "Endpoint", "pii",
+     "sns.subscription_endpoint"),
+    ("elasticbeanstalk", "DescribeConfigurationSettings", "/ConfigurationSettings/*/OptionSettings/*", "Namespace",
+     ("aws:elasticbeanstalk:application:environment",), "Value", "secret", "eb.environment_value"),
 ]
 
 # botocore marks these shapes sensitive although they are names the inventory needs (not secrets)
@@ -48,6 +89,8 @@ NOT_SECRET_SHAPES = {("organizations", "AccountName"), ("organizations", "Handsh
 
 AKID = re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b")
 PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+URL_CREDS = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@")   # scheme://user:password@host
+EMAIL = re.compile(r"^[^@\s/]+@[^@\s/]+$")
 
 
 def len_bucket(n: int) -> str:
@@ -88,7 +131,11 @@ class Redactor:
             return None
         if isinstance(v, (dict, list)) and not v:
             return v
-        extra = email_extra(v) if rule == "org.account_email" and isinstance(v, str) else ""
+        extra = ""
+        if rule == "org.account_email" and isinstance(v, str):
+            extra = email_extra(v)
+        elif kind == "pii" and rule.startswith("sns.") and isinstance(v, str):
+            extra = ":pii=email" if EMAIL.match(v) else ":pii=phone"     # keyed fingerprint only: no domain
         return self.marker(v, kind, rule, extra)
 
     def _leaf(self, v, ptr, rules):
@@ -100,19 +147,24 @@ class Redactor:
     # ---- walking
     def redact(self, obj, service: str = "", op: str = "", shape=None):
         rules = [(g, k, r) for s, o, g, k, r in PATTERN_RULES if s == service and o == op]
-        self._svc = service
-        return self._walk(obj, "", shape, rules)
+        cond = [c[2:] for c in CONDITIONAL_RULES if c[0] == service and c[1] == op]
+        return self._walk(obj, "", shape, rules, service, cond)   # no per-call state on self: workers share it
 
-    def _walk(self, obj, ptr: str, shape, rules):
+    def _walk(self, obj, ptr: str, shape, rules, svc: str = "", cond=()):
         for glob, kind, rule in rules:
             if fnmatchcase(ptr, glob) and ptr.count("/") == glob.count("/"):
                 return self._rule_marker(obj, kind, rule)
         if shape is not None and (getattr(shape, "metadata", None) or {}).get("sensitive") \
-                and (getattr(self, "_svc", ""), getattr(shape, "name", "")) not in NOT_SECRET_SHAPES:
+                and (svc, getattr(shape, "name", "")) not in NOT_SECRET_SHAPES:
             if getattr(shape, "type_name", "") == "map" and isinstance(obj, dict):
                 return {k: self._leaf(v, f"{ptr}/{_esc(k)}", rules) for k, v in obj.items()}
             return self._rule_marker(obj, "secret", "botocore.sensitive")
         if isinstance(obj, dict):
+            hit = None
+            for glob, kf, kv, vf, kind, rule in cond:
+                if fnmatchcase(ptr, glob) and ptr.count("/") == glob.count("/") and obj.get(kf) in kv and vf in obj:
+                    hit = (vf, kind, rule)
+                    break
             out = {}
             tn = getattr(shape, "type_name", None)
             for k, v in obj.items():
@@ -124,11 +176,14 @@ class Redactor:
                 if k == "AccessKeyId" and isinstance(v, str) and not v.startswith(MARKER_PREFIX):
                     out[k] = v          # an identifier, not a secret (as access_session.access_key_id)
                     continue
-                out[k] = self._walk(v, f"{ptr}/{_esc(k)}", sub, rules)
+                if hit is not None and k == hit[0]:
+                    out[k] = self._rule_marker(v, hit[1], hit[2])
+                    continue
+                out[k] = self._walk(v, f"{ptr}/{_esc(k)}", sub, rules, svc, cond)
             return out
         if isinstance(obj, list):
             sub = shape.member if getattr(shape, "type_name", None) == "list" else None
-            return [self._walk(v, f"{ptr}/{i}", sub, rules) for i, v in enumerate(obj)]
+            return [self._walk(v, f"{ptr}/{i}", sub, rules, svc, cond) for i, v in enumerate(obj)]
         if isinstance(obj, str):
             if obj.startswith(MARKER_PREFIX):
                 return self.marker(obj, "marker_collision", "wire.marker_collision")
@@ -136,10 +191,13 @@ class Redactor:
                 return self.marker(obj, "secret", "value.private_key")
             if AKID.search(obj):
                 return self.marker(obj, "secret", "value.aws_access_key_id")
+            if URL_CREDS.search(obj):
+                return self.marker(obj, "secret", "value.url_credentials")
         return obj
 
     def redact_text(self, text: str | None) -> str | None:
         if text is None:
             return None
         text = PEM.sub("[private key redacted]", text)
+        text = URL_CREDS.sub(lambda m: m.group(0).split("://", 1)[0] + "://[credentials redacted]@", text)
         return AKID.sub(lambda m: self.marker(m.group(0), "secret", "value.aws_access_key_id"), text)

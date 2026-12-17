@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS member (scan_id TEXT, uid TEXT, sha TEXT, stable TEXT
 CREATE TABLE IF NOT EXISTS attempt (scan_id TEXT, account TEXT, region TEXT, rtype TEXT, status TEXT);
 CREATE TABLE IF NOT EXISTS gap (scan_id TEXT, kind TEXT, subject TEXT, account TEXT, region TEXT, rtype TEXT);
 CREATE TABLE IF NOT EXISTS mark (scan_id TEXT PRIMARY KEY, note TEXT, marked_at TEXT);
+CREATE TABLE IF NOT EXISTS feed (base TEXT, event_id TEXT, account TEXT, region TEXT, rtype TEXT, PRIMARY KEY (base, event_id, rtype));
 """
 
 

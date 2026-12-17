@@ -17,7 +17,15 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 - 2026-12-17 · W0 · Result after the port is identical: 120/120 (1 skipped) and e2e 6/7, with the same test_3 environment gap.
 - 2026-12-17 · W0 · Graph: `graphify update . --force` dropped 6,434 nodes from generated `poc/out` and one example-account doc node. `.graphifyignore` excludes `poc/scanner/`. 11,599 nodes now; lookups return only `src/` and `tests/`. Backup: `graphify-out/graph.json.bak-2026-12-17`.
 
+- 2026-12-17 · W1 · Launched core-engine (Opus), core-safety (Opus) and collectors (Sonnet), each in its own worktree. Core is split in two because its W1 list was too large for one context.
+- 2026-12-17 · W1 · collectors merged (`0c5e30e`): `spec_loader.py` (COLLECTORS is a callable; load errors in `LOAD_ERRORS`), `edges/declared.py`, `test_col_specs` (13 tests). Proof: RAM ResourceShare and RDS DBInstance rows are identical between YAML and Python. make test 133 OK (1 skip); e2e 6/7 (test_3 env gap).
+
 ## Open
+- Interface requests from collectors, to do at the end of W1:
+  - core-engine batch 2: read `spec_loader.LOAD_ERRORS` into the banner and a capture_gap.
+  - core-engine batch 2: call `collector.summary(ctx)` to produce the `summarized` gap.
+  - core-safety: apply the spec `redact` pointers in `redact.py`.
+  - links (W2): add spec types that have declared edges to generic_ref's `TYPED` set, so no duplicate `references` edges appear.
 - e2e test_3 needs Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror under `$CMAP_TOOLCHAIN/build/terraform-repro/` (tfenv.sh and tf.rc). This is on the Terraform side, not the scanner's. Ask the user whether to set it up; the provider download is large.
 
 ## Next action

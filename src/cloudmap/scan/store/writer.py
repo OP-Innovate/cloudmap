@@ -439,7 +439,7 @@ def write_inventory(scan, out) -> dict:
         elif acct and acct not in org_accounts and acct.isdigit():
             reason = "outside_org"
         else:
-            reason = "dangling"
+            reason = "not_enumerable"      # nobody proved it is missing
         pid = parts[-1] if parts else uid
         whole = {"configuration": None, "supplementary": {}, "tags": None}
         sha = canon.sha256_hex(whole)

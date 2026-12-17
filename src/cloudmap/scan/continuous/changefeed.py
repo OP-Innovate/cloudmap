@@ -119,14 +119,37 @@ def read_org_trail(trails, org_id, accounts, regions, since, now, fetch, max_byt
     return f
 
 
-def lookup_via_scan(opts) -> Feed:
-    """Source 2 through the normal engine: a scan that runs only the CloudTrail sweep (budgets, guard, redaction apply)."""
+def _scan_feed(opts, source, **kw) -> Feed:
+    import shutil
+    import tempfile
     from dataclasses import replace
     from ..engine.scan import run_scan
-    _, res = run_scan(replace(opts, collectors=[], sweeps=["cloudtrail"], plan=False))
-    s = res["scan"]
-    return Feed("lookup-events", dict(getattr(s, "cloudtrail_events", {}) or {}), list(s.notices),
-                [g for g in s.coverage["gaps"] if g["kind"] in ("source_unavailable", "source_over_budget")])
+    work = tempfile.mkdtemp(prefix="cmap-feed-")           # fresh work DB: a feed must never replay an earlier run's answers
+    try:
+        code, res = run_scan(replace(opts, collectors=[], plan=False, work=f"{work}/w", resume=False, **kw))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    s = res.get("scan")
+    ev = dict(getattr(s, "cloudtrail_events", {}) or {})
+    gaps = [g for g in (s.coverage["gaps"] if s else []) if g["kind"] in ("source_unavailable", "source_over_budget")]
+    notices = [n["text"] if isinstance(n, dict) else n for n in (s.notices if s else [])]
+    if any(g["kind"] == "source_over_budget" for g in gaps):          # name the window the stored events cover
+        back = min((e["eventTime"] for e in ev.values()), default=None)
+        notices.append(f"TOO LARGE: {source} read events back to {back}; older changes are unknown, not absent"
+                       if back else f"TOO LARGE: {source} read no events before its budget ended; the window is unknown")
+    return Feed(source, ev, notices, gaps, complete=not gaps and code == 0)
+
+
+def lookup_via_scan(opts) -> Feed:
+    """Source 2 through the normal engine: a scan that runs only the CloudTrail sweep (budgets, guard, redaction apply)."""
+    return _scan_feed(opts, "lookup-events", sweeps=["cloudtrail"])
+
+
+def config_via_scan(opts, targets, since) -> Feed:
+    """Source 3 through the normal engine: Config history of `targets` {(account, Region): [(type, id)]}, only where a
+    recorder is already recording."""
+    from ..sweeps.cloudtrail import ConfigHistorySweep
+    return _scan_feed(opts, "config-history", sweeps=[], extra_sweeps=[ConfigHistorySweep(targets, since)])
 
 
 def touched_scopes(events) -> dict:
@@ -141,20 +164,25 @@ def touched_scopes(events) -> dict:
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
-def run_feed(cat, org_trail=None, lookup=None, recollect=None) -> dict:
+def run_feed(cat, org_trail=None, lookup=None, recollect=None, config_history=None) -> dict:
     """One feed pass after the last snapshot. `org_trail` / `lookup`: callables returning a Feed (source 1, then source 2
-    when source 1 is not complete). `recollect(scopes)`: re-collects (account, Region, type) scopes through the engine."""
+    when source 1 is not complete); `config_history` adds source 3 (it complements, it is not a fallback).
+    `recollect(scopes)`: re-collects (account, Region, type) scopes through the engine and returns those that failed; they
+    are recorded as stale in the catalog (their old data stays, marked, never removed)."""
     feeds = []
     for src in (org_trail, lookup):
         if src and (not feeds or not feeds[-1].complete):
             feeds.append(src())
+    if config_history:
+        feeds.append(config_history())
     events = {k: v for f in feeds for k, v in f.events.items()}
     scopes = touched_scopes(events)
     base = cat.resolve("latest")
     with cat.con:
         cat.con.executemany("INSERT OR IGNORE INTO feed VALUES (?,?,?,?,?)",
                             [(base, i, a, r, t) for (a, r, t), ids in scopes.items() for i in ids])
-    if recollect and scopes:
-        recollect(sorted(scopes))
-    return {"base": base, "sources": [f.source for f in feeds], "events": len(events), "scopes": sorted(scopes),
+    stale = sorted(recollect(sorted(scopes)) or []) if recollect and scopes else []
+    with cat.con:
+        cat.con.executemany("INSERT OR REPLACE INTO stale VALUES (?,?,?,?)", [(base, *k) for k in stale])
+    return {"base": base, "stale": stale, "sources": [f.source for f in feeds], "events": len(events), "scopes": sorted(scopes),
             "notices": [n for f in feeds for n in f.notices], "gaps": [g for f in feeds for g in f.gaps]}

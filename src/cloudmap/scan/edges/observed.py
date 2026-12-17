@@ -95,7 +95,7 @@ def _resource_uid(ix, ev, r):
 
 
 def compute(ix, events, unknown_channel=()):
-    """(edges, creators): creators maps uid -> (channel, eventID) for the earliest Create* event of a uid in `unknown_channel`."""
+    """(edges, creators): creators maps uid -> (channel, eventID, eventTime) for the earliest Create* event of a uid in `unknown_channel`."""
     by_name, agg, creators = _principals(ix), {}, {}
     for ev in sorted(events, key=lambda e: (e["eventTime"], str(e["eventID"]))):
         src = _principal_uid(ix, by_name, (ev.get("userIdentity") or {}).get("arn"))
@@ -107,7 +107,7 @@ def compute(ix, events, unknown_channel=()):
             continue
         for dst in sorted({d for d in dsts if d}):
             if dst in unknown_channel and ev.get("channel") and CREATE.match(ev.get("eventName") or "") and dst not in creators:
-                creators[dst] = (ev["channel"], ev["eventID"])
+                creators[dst] = (ev["channel"], ev["eventID"], ev["eventTime"])
             if src and src != dst:
                 a = agg.setdefault((src, rel, dst), {"names": set(), "ids": [], "n": 0, "first": ev["eventTime"]})
                 a["names"].add(ev["eventName"])
@@ -132,7 +132,8 @@ def apply(scan) -> None:
         k = (e.src_uid, e.rel, e.dst_uid)
         if k not in scan.edges:
             scan.edges[k] = {"edge": e, "evidence": [e.evidence_pointer], "extractor": "observed"}
-    for uid, (ch, eid) in sorted(creators.items()):
+    for uid, (ch, eid, when) in sorted(creators.items()):
         scan.channels[uid] = ch
+        scan.__dict__.setdefault("created_ct", {})[uid] = when
         scan.labels[uid] = [x for x in scan.labels.get(uid, []) if x[0] != "channel:unknown"] + \
             [lab(f"channel:{ch}", "definitive", "attr.cloudtrail_create", event_id=eid, source="cloudtrail_90d")]

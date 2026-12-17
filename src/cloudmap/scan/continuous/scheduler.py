@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import datetime as dt
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from ..collectors.base import make_gap
@@ -41,22 +44,59 @@ def reconcile(cat, a: str, b: str) -> dict:
                               severity="minor", detail={"base": a, "scan": b}) for u in missed]}
 
 
+def _clean_types(path: Path, acct, region, types) -> set:
+    """Types of `types` whose collection in the re-collect inventory finished clean. No row: not collected, so not clean."""
+    import sqlite3
+    if not path.is_file():
+        return set()
+    con = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+    try:
+        st = {}
+        for t, status in con.execute("SELECT resource_type, status FROM collection_attempt WHERE account_id=? AND region IN (?, 'global')",
+                                     (acct, region)):
+            st.setdefault(t, []).append(status)
+        return {t for t in types if st.get(t) and set(st[t]) <= {"ok", "ok_empty"}}
+    finally:
+        con.close()
+
+
 def recollect_scan(opts, out_dir: Path):
-    """Re-collect the touched (account, Region, type) scopes through the normal engine and collectors."""
+    """Re-collect the touched (account, Region, type) scopes through the normal engine and collectors. Returns the scopes
+    that could not be re-collected cleanly: the caller marks them stale; nothing already known is ever dropped."""
     from ..collectors.base import load_collectors
     from ..engine.scan import run_scan
     cols = load_collectors()
 
     def go(scopes):
-        by = {}
+        by, stale = {}, []
         for acct, region, rtype in scopes:
             by.setdefault((acct, region), set()).add(rtype)
         for (acct, region), types in sorted(by.items()):
             out_dir.mkdir(parents=True, exist_ok=True)
-            run_scan(dataclasses.replace(opts, out=str(out_dir / f"{acct}-{region}.cmap.sqlite"), work=None, accounts=[acct],
-                                         regions=[region], collectors=[], sweeps=[],
-                                         extra_collectors=[c for c in cols if getattr(c, "type", None) in types]))
+            out = out_dir / f"{acct}-{region}.cmap.sqlite"
+            out.unlink(missing_ok=True)                        # an older file must not pass for this run
+            work = tempfile.mkdtemp(prefix="cmap-recollect-")      # fresh work DB: never replay an earlier run's answers
+            try:
+                code, _ = run_scan(dataclasses.replace(opts, out=str(out), work=f"{work}/w", resume=False, accounts=[acct],
+                                                       regions=[region], collectors=[], sweeps=[], plan=False,
+                                                       extra_collectors=[c for c in cols if getattr(c, "type", None) in types]))
+            except Exception:  # noqa: BLE001
+                code = 1
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+            ok = _clean_types(out, acct, region, types) if code == 0 else set()
+            stale += [(acct, region, t) for t in sorted(types - ok)]
+        return stale
     return go
+
+
+def history_targets(cat, base: str) -> dict:
+    """Every resource of the base snapshot, by (account, Region): where Config might hold history for it."""
+    from urllib.parse import unquote
+    out = {}
+    for uid, acct, region, rtype in cat.con.execute("SELECT uid, account, region, rtype FROM member WHERE scan_id=? ORDER BY uid", (base,)):
+        out.setdefault((acct, region if region != "global" else "us-east-1"), []).append((rtype, unquote(uid.split("|")[-1])))
+    return out
 
 
 def main(argv=None) -> int:
@@ -66,7 +106,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="cloudmap.scan.continuous.scheduler")
     ap.add_argument("mode", choices=["full", "feed"])
     ap.add_argument("--catalog")
-    a, rest = ap.parse_known_args(argv)
+    try:
+        a, rest = ap.parse_known_args(argv)
+    except SystemExit as e:
+        return 2 if e.code not in (0, None) else 0
     cat = Catalog(a.catalog)
     try:
         if a.mode == "full":
@@ -78,16 +121,24 @@ def main(argv=None) -> int:
                 if prev and prev != new:
                     print(json.dumps({"reconcile": {k: v for k, v in reconcile(cat, prev, new).items() if k != "gaps"}}))
             return rc
-        s = cli.build_parser().parse_args(["scan", "--out", "unused", *rest])
+        try:
+            s = cli.build_parser().parse_args(["scan", "--out", "unused", *rest])
+        except SystemExit:
+            return 2
         kw = {f.name: getattr(s, f.name) for f in dataclasses.fields(ScanOptions) if hasattr(s, f.name)}
         for k in ("roles", "regions", "accounts"):
             kw[k] = cli._csv(kw.get(k)) or ([] if k == "roles" else None)
-        kw.update(argv=["cloudmap", "feed", *rest], deep=sorted(set(s.deep)), progress=False, collectors=[])
+        kw.update(out=str(Path(cat.con.execute("PRAGMA database_list").fetchone()[2]).parent / "feed.cmap.sqlite"),
+                  argv=["cloudmap", "feed", *rest], deep=sorted(set(s.deep)), progress=False, collectors=[])
         opts = ScanOptions(**kw)
         if not cat.list():
             print("cloudmap: feed needs a full scan in the catalog first", file=sys.stderr)
             return 2
+        base = cat.resolve("latest")
+        since = dt.datetime.fromisoformat(cat.con.execute("SELECT started_at FROM snapshot WHERE scan_id=?", (base,)).fetchone()[0]
+                                      .replace("Z", "+00:00"))
         res = changefeed.run_feed(cat, lookup=lambda: changefeed.lookup_via_scan(opts),
+                                  config_history=lambda: changefeed.config_via_scan(opts, history_targets(cat, base), since),
                                   recollect=recollect_scan(opts, Path(cat.con.execute("PRAGMA database_list").fetchone()[2]).parent / "recollect"))
         print(json.dumps({k: v for k, v in res.items() if k != "gaps"}, sort_keys=True, default=str))
         return 0

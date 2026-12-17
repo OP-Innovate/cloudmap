@@ -184,7 +184,7 @@ class Observed(unittest.TestCase):
         c = got[(user.uid, "called", bkt.uid)]
         self.assertEqual((c.basis, c.props["basis"], c.props["event_ids"], c.props["event_names"]),
                          ("observed", "observed", ["e2", "e3"], ["CreateBucket", "PutBucketTagging"]))
-        self.assertEqual(creators, {bkt.uid: ("console", "e2")})
+        self.assertEqual(creators, {bkt.uid: ("console", "e2", "2026-01-01T00:00:02Z")})
 
     def test_no_events_changes_nothing(self):
         ix, _, _, bkt = ix_iam()
@@ -301,7 +301,8 @@ def _iam_probe():
                 return Emit()
             k, t, n = ("Roles", "AWS::IAM::Role", "RoleName") if call.op == "ListRoles" else ("Users", "AWS::IAM::User", "UserName")
             return Emit(resources=[(x[n], Res(t, x[n], x, arn=x["Arn"])) for x in r.get(k, [])])
-    return [IamProbe(), BucketProbe()]
+    from test_core_engine import VpcProbe
+    return [IamProbe(), BucketProbe(), VpcProbe()]
 
 
 class SweepInScan(unittest.TestCase):
@@ -333,7 +334,7 @@ class SweepInScan(unittest.TestCase):
         self.assertEqual(code, 0)
         con = sqlite3.connect(d / "o.cmap.sqlite")
         import re
-        return con, mgmt, {t: re.sub(r"o-[a-z0-9]{10}", "o-ORG", repr(con.execute(f"SELECT {c} FROM {t} ORDER BY 1, 2, 3").fetchall()))
+        return con, mgmt, {t: re.sub(r"o-[a-z0-9]{10}|(vpc|subnet)-[0-9a-f]{8,}", "ID", repr(con.execute(f"SELECT {c} FROM {t} ORDER BY 1, 2, 3").fetchall()))
                            for t, c in self.TABLES.items()}
 
     def test_cloudtrail_events_become_observed_edges_and_off_changes_nothing(self):
@@ -343,7 +344,9 @@ class SweepInScan(unittest.TestCase):
                     {"userAgent": ua, "readOnly": ro, "awsRegion": "us-east-1", "recipientAccountId": mgmt,
                      "requestParameters": {"Password": "hunter2"}, "userIdentity": {"type": "IAMUser", "arn": arn}})}
             alice, role = f"arn:aws:iam::{mgmt}:user/alice", f"arn:aws:iam::{mgmt}:role/deployer"
-            return {"Events": [r(1, "AssumeRole", "aws-cli/2", True, [("AWS::IAM::Role", role)], alice),
+            import boto3
+            vpc = next(v["VpcId"] for v in boto3.client("ec2", region_name="us-east-1").describe_vpcs()["Vpcs"] if v["CidrBlock"] == "10.1.0.0/16")
+            return {"Events": [r(3, "CreateVpc", "aws-cli/2", False, [("AWS::EC2::VPC", vpc)], alice),r(1, "AssumeRole", "aws-cli/2", True, [("AWS::IAM::Role", role)], alice),
                                r(2, "CreateBucket", "console.amazonaws.com", False, [("AWS::S3::Bucket", "cmap-bucket-one")], alice)]}
         _, _, off = self.scan("lnk3-off", sweeps=[])
         con0, _, down = self.scan("lnk3-down", sweeps=["cloudtrail"])          # the real sweep: moto cannot LookupEvents
@@ -351,14 +354,197 @@ class SweepInScan(unittest.TestCase):
         self.assertTrue(con0.execute("SELECT count(*) FROM gap WHERE detail LIKE '%source_unavailable%'").fetchone()[0])
         con, mgmt, on = self.scan("lnk3-on", sweeps=[], canned=events)
         edges = {(r[0].split("|")[-1], r[1], r[2].split("|")[-1]): r for r in con.execute("SELECT * FROM edge")}
-        self.assertEqual(set(edges), {("alice", "assumed", "deployer"), ("alice", "called", "cmap-bucket-one")} | {k for k in edges if k[1] not in ("assumed", "called")})
+        self.assertEqual({k[:2] for k in edges if k[1] in ("assumed", "called")},
+                         {("alice", "assumed"), ("alice", "called")})
+        self.assertIn(("alice", "assumed", "deployer"), edges)
+        self.assertIn(("alice", "called", "cmap-bucket-one"), edges)
         r = edges[("alice", "assumed", "deployer")]
         self.assertEqual(r[3], "inferred")                                     # schema 1.0 has no 'observed': props say it
         self.assertEqual(json.loads(r[8])["basis"], "observed")
         self.assertEqual(json.loads(r[8])["event_ids"], ["e1"])
         self.assertTrue(con.execute("SELECT count(*) FROM edge_evidence WHERE rel='assumed'").fetchone()[0])
-        self.assertEqual(con.execute("SELECT creator_channel FROM provenance WHERE uid LIKE '%cmap-bucket-one'").fetchone()[0], "console")
+        self.assertEqual(con.execute("SELECT creator_channel, created_at_source FROM provenance WHERE uid LIKE '%cmap-bucket-one'").fetchone(),
+                         ("console", "api_field"))
+        self.assertEqual(con.execute("SELECT creator_channel, created_at_source, created_at FROM provenance WHERE uid IN (SELECT dst_uid FROM edge WHERE rel='called' AND dst_uid LIKE 'AWS::EC2::VPC%')").fetchone(),
+                         ("cli", "cloudtrail_90d", "2026-01-01T00:00:03Z"))     # moto's bucket has CreationDate: the API wins over CloudTrail
         self.assertNotIn("hunter2", "".join(on.values()))
+
+
+# ------------------------------------------------------------------ the feed through the real engine (moto, HTTP-layer canned answers)
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import os  # noqa: E402
+from unittest import mock  # noqa: E402
+
+
+def _trail_event(i, name, when, res=(), ro=False, arn=ALICE):
+    return {"EventId": f"x{i}", "EventName": name, "EventSource": "s", "Username": "alice",
+            "Resources": [{"ResourceType": t, "ResourceName": n} for t, n in res],
+            "CloudTrailEvent": json.dumps({"eventTime": when, "readOnly": ro, "awsRegion": "us-east-1", "userAgent": "aws-cli/2",
+                                           "requestParameters": {"Password": "hunter2"},
+                                           "userIdentity": {"type": "IAMUser", "arn": arn}})}
+
+
+@contextlib.contextmanager
+def moto_answers(lookup_pages=None, history=None, recording=True):
+    """Canned answers where moto lacks the API, served over moto's HTTP layer (the engine signs and parses for real)."""
+    from moto.cloudtrail.responses import CloudTrailResponse
+    from moto.config.responses import ConfigResponse
+
+    def lookup(self):
+        i = int(self._get_param("NextToken") or 0)
+        out = {"Events": lookup_pages[i]}
+        if i + 1 < len(lookup_pages):
+            out["NextToken"] = str(i + 1)
+        return json.dumps(out)
+
+    with contextlib.ExitStack() as st:
+        if lookup_pages is not None:
+            st.enter_context(mock.patch.object(CloudTrailResponse, "lookup_events", lookup, create=True))
+        st.enter_context(mock.patch.object(ConfigResponse, "describe_configuration_recorder_status",
+                                           lambda self: json.dumps({"ConfigurationRecordersStatus": [{"name": "default", "recording": recording}]})))
+        st.enter_context(mock.patch.object(ConfigResponse, "get_resource_config_history",
+                                           lambda self: json.dumps({"configurationItems": history or []})))
+        yield
+
+
+@contextlib.contextmanager
+def chaos_rules(rules):
+    from fixtures import chaos
+    chaos.install(chaos.Chaos(rules=rules))
+    os.environ["CMAP_CHAOS"] = "installed"
+    try:
+        yield
+    finally:
+        chaos.install(None)
+        chaos.reset()
+        os.environ.pop("CMAP_CHAOS", None)
+
+
+def _opts(d, **kw):
+    from cloudmap.scan.engine.scan import ScanOptions
+    from test_core_engine import VpcProbe
+    return ScanOptions(out=str(d / "o.cmap.sqlite"), work=str(d / "o.work"), regions=["us-east-1"], collectors=[],
+                       extra_collectors=[VpcProbe()], progress=False, **kw)
+
+
+def _vpc_count(path):
+    return sqlite3.connect(path).execute("SELECT count(*) FROM resource WHERE resource_type='AWS::EC2::VPC'").fetchone()[0]
+
+
+class FeedEngine(unittest.TestCase):
+    def estate(self):
+        from test_core_w1_scan import _estate
+        return _estate(0)
+
+    def test_lookup_normal_denied_and_over_budget(self):
+        from moto import mock_aws
+        pages = [[_trail_event(i, "CreateBucket", f"2026-01-0{3 - i}T00:00:00Z", [("AWS::S3::Bucket", f"b{i}")])] for i in range(3)]
+        with mock_aws():
+            self.estate()
+            d = env.scratch("lnk3-lookup-ok")
+            with moto_answers(pages):
+                f = cf.lookup_via_scan(_opts(d))
+            self.assertEqual((f.complete, f.gaps, sorted(f.events)), (True, [], ["x0", "x1", "x2"]))
+            self.assertNotIn("hunter2", json.dumps(f.events))
+            self.assertEqual(_vpc_count(d / "o.cmap.sqlite"), 2)
+            d = env.scratch("lnk3-lookup-denied")
+            with moto_answers(pages), chaos_rules([{"service": "cloudtrail", "op": "LookupEvents", "error": "AccessDenied"}]):
+                f = cf.lookup_via_scan(_opts(d))
+            self.assertEqual((f.complete, f.events, {g["kind"] for g in f.gaps}), (False, {}, {"source_unavailable"}))
+            self.assertTrue(any(n.startswith("PERMISSION REQUIRED: grant cloudtrail:LookupEvents") for n in f.notices), f.notices)
+            self.assertEqual(_vpc_count(d / "o.cmap.sqlite"), 2)                      # the rest of the scan is intact
+            d = env.scratch("lnk3-lookup-big")
+            with moto_answers(pages):
+                f = cf.lookup_via_scan(_opts(d, trail_max_pages=1))
+            self.assertEqual((f.complete, {g["kind"] for g in f.gaps}), (False, {"source_over_budget"}))
+            n = [x for x in f.notices if "events back to" in x]
+            self.assertTrue(n and n[0].startswith("TOO LARGE: lookup-events read events back to 2026-01-03"), f.notices)
+            self.assertEqual(sorted(f.events), ["x0"])
+            self.assertEqual(_vpc_count(d / "o.cmap.sqlite"), 2)
+
+    def test_config_history_only_with_a_recorder_and_never_keeps_the_configuration(self):
+        from moto import mock_aws
+        item = {"resourceType": "AWS::Lambda::Function", "resourceId": "fn1", "configurationItemStatus": "OK", "accountId": "x",
+                "configurationStateId": "7", "awsRegion": "us-east-1", "configurationItemCaptureTime": 1767225600.0,
+                "configuration": json.dumps({"Environment": {"Variables": {"DB_PASSWORD": "hunter2"}}}),
+                "supplementaryConfiguration": {"k": "hunter2"}}
+        since = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+        with mock_aws():
+            mgmt = self.estate()[1]
+            targets = {(mgmt, "us-east-1"): [("AWS::Lambda::Function", "fn1")]}
+            d = env.scratch("lnk3-cfg")
+            with moto_answers(history=[item]):
+                f = cf.config_via_scan(_opts(d), targets, since)
+            self.assertEqual((f.complete, list(f.events)), (True, ["config:AWS::Lambda::Function:fn1:7"]))
+            con = sqlite3.connect(d / "o.cmap.sqlite")
+            import zlib
+            bodies = b"".join(zlib.decompress(r[1]) if r[0] == "zlib" else r[1] for r in con.execute("SELECT codec, data FROM body"))
+            self.assertNotIn(b"hunter2", bodies)                                      # the configuration is a marker, not stored
+            self.assertIn(b"cmap:redacted:v1:secret", bodies)
+            d = env.scratch("lnk3-cfg-none")
+            with moto_answers(history=[item], recording=False):
+                f = cf.config_via_scan(_opts(d), targets, since)
+            self.assertEqual((f.events, f.gaps, f.complete), ({}, [], True))          # no recorder: no source, no gap
+
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = scheduler.main(list(argv))
+        return rc, [json.loads(x) for x in out.getvalue().splitlines() if x.startswith("{")]
+
+    def test_scheduler_full_feed_stale_and_second_run(self):
+        import boto3
+        from moto import mock_aws
+        from cloudmap.scan.engine import scan as scan_mod
+        from test_core_engine import VpcProbe
+        from test_core_w1_scan import SubnetProbe
+        d = env.scratch("lnk3-sched")
+        cat = str(d / "cat")
+        base = ["--catalog", cat, "--regions", "us-east-1", "--collectors", "", "--no-progress"]
+        full = lambda n: self.run_main("full", *base, "--out", str(d / f"{n}.cmap.sqlite"), "--work", str(d / f"{n}.work"))
+        feed = lambda: self.run_main("feed", *base, "--work", str(d / "feed.work"))
+        with mock_aws(), mock.patch.object(scan_mod.Scan, "_load_collectors", lambda s: [VpcProbe(), SubnetProbe()]):
+            _, mgmt, _ = self.estate()
+            ec2 = boto3.client("ec2", region_name="us-east-1")
+            vpc = next(v["VpcId"] for v in ec2.describe_vpcs()["Vpcs"] if v["CidrBlock"] == "10.1.0.0/16")
+            subnet = ec2.describe_subnets(Filters=[{"Name": "vpc-id", "Values": [vpc]}])["Subnets"][0]["SubnetId"]
+            ev = _trail_event(1, "CreateTags", "2026-01-03T00:00:00Z", [("AWS::EC2::VPC", vpc)])
+            rec = json.loads(ev["CloudTrailEvent"])
+            rec["recipientAccountId"] = mgmt
+            ev["CloudTrailEvent"] = json.dumps(rec)
+            # exit codes: bad flag, no snapshot yet
+            self.assertEqual(self.run_main("feed", "--catalog", cat, "--bogus")[0], 2)
+            self.assertEqual(self.run_main("nonsense")[0], 2)
+            with moto_answers([[ev]]):
+                self.assertEqual(feed()[0], 2)                                         # a feed needs a full scan first
+                self.assertEqual(full(1)[0], 0)
+                rc, js = feed()
+                self.assertEqual(rc, 0)
+                r1 = js[-1]
+                self.assertEqual((r1["sources"], r1["events"], r1["stale"]), (["lookup-events", "config-history"], 1, []))
+                self.assertEqual(r1["scopes"], [[mgmt, "us-east-1", "AWS::EC2::VPC"]])
+                self.assertTrue((d / "cat" / "recollect" / f"{mgmt}-us-east-1.cmap.sqlite").is_file())
+                self.assertEqual(feed()[1][-1]["events"], 1)                           # a second run continues from the first
+                feeds = sqlite3.connect(d / "cat" / "catalog.sqlite").execute("SELECT count(*) FROM feed").fetchone()[0]
+                self.assertEqual(feeds, 1)                                             # same event, same base: not doubled
+                # a failed re-collection: marked stale, the old data stays
+                with chaos_rules([{"service": "ec2", "op": "DescribeVpcs", "error": "AccessDenied"}]):
+                    rc, js = feed()
+                self.assertEqual((rc, js[-1]["stale"]), (0, [[mgmt, "us-east-1", "AWS::EC2::VPC"]]))
+                con = sqlite3.connect(d / "cat" / "catalog.sqlite")
+                self.assertEqual(con.execute("SELECT count(*) FROM stale").fetchone()[0], 1)
+                self.assertEqual(con.execute("SELECT count(*) FROM member WHERE rtype='AWS::EC2::VPC' AND scan_id="
+                                             "(SELECT scan_id FROM snapshot LIMIT 1)").fetchone()[0], 2)
+                # the estate changes: one announced (VPC), one not (subnet)
+                ec2.create_tags(Resources=[vpc, subnet], Tags=[{"Key": "t", "Value": "2"}])
+                rc, js = full(2)
+                self.assertEqual(rc, 0)
+                rep = js[-1]["reconcile"]
+                self.assertEqual((rep["changes"], rep["announced"]), (2, 1), rep)
+        gaps = scheduler.reconcile(Catalog(cat), *[r[0] for r in sqlite3.connect(d / "cat" / "catalog.sqlite").execute(
+            "SELECT scan_id FROM snapshot ORDER BY started_at, scan_id")])["gaps"]
+        self.assertEqual([(g["kind"], g["rtype"]) for g in gaps], [("missed_by_change_feed", "AWS::EC2::Subnet")])
 
 
 if __name__ == "__main__":

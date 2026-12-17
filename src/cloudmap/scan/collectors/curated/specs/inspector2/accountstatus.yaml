@@ -1,0 +1,7 @@
+type: cloudmap::Inspector2::AccountStatus
+service: inspector2
+scope: regional
+enumerate:
+  op: BatchGetAccountStatus
+  items: "accounts[]"
+  id: accountId

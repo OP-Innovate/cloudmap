@@ -174,6 +174,17 @@ class TestEstate(unittest.TestCase):
         assert db["MasterUsername"] == info.secrets["rds.master_username:orders-db"]
         assert info.write_only_secrets["rds.master_password:orders-db"] not in json.dumps(db, default=str)
         seen["rds.master_username:orders-db"] = True
+        env = _client(E.PROD, "lambda").get_function_configuration(FunctionName="orders-fn")["Environment"]["Variables"]
+        assert env["API_TOKEN"] == info.secrets["lambda.environment_value:orders-fn"]
+        seen["lambda.environment_value:orders-fn"] = True
+        lt = _client(E.PROD, "ec2").describe_launch_template_versions(LaunchTemplateName="app-lt")["LaunchTemplateVersions"][0]
+        ud = lt["LaunchTemplateData"]["UserData"]
+        assert ud in info.secret_wire_forms["ec2.launch_template.user_data:app-lt"]
+        assert info.secrets["ec2.launch_template.user_data:app-lt"] in base64.b64decode(ud).decode()
+        seen["ec2.launch_template.user_data:app-lt"] = True
+        sec = _client(E.PROD, "secretsmanager").describe_secret(SecretId="orders/db")
+        assert sec["Description"] == info.secrets["secretsmanager.description:orders/db"]
+        seen["secretsmanager.description:orders/db"] = True
         org = _client(E.MGMT, "organizations")
         emails = {a["Name"]: a["Email"] for a in org.list_accounts()["Accounts"]}
         for acct, (name, _, _) in E.ACCOUNTS.items():

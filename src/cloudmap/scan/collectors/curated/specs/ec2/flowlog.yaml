@@ -1,0 +1,9 @@
+type: AWS::EC2::FlowLog
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeFlowLogs
+  items: "FlowLogs[]"
+  id: FlowLogId
+arn: "arn:{partition}:ec2:{region}:{account}:vpc-flow-log/{id}"
+tags: configuration.Tags

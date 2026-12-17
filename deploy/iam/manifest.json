@@ -11,9 +11,9 @@
  "counts": {
   "allow_entries": 1040,
   "allow_wildcards": 367,
-  "allowlist_universe_pairs": 5629,
+  "allowlist_universe_pairs": 5632,
   "deny_actions": 124,
-  "granted_read_actions": 5339,
+  "granted_read_actions": 5343,
   "not_in_securityaudit": 3144
  },
  "getobject_deny": {
@@ -115,8 +115,7 @@
   "rds:DescribeServerlessV2PlatformVersions -> rds:DescribeServerlessV2PlatformVersions (no level in SAR; SecurityAudit grants it)",
   "s3:ListDirectoryBuckets -> s3:ListDirectoryBuckets (no level in SAR)",
   "sagemaker:DescribeClusterOperation -> sagemaker:DescribeClusterOperation (no level in SAR; SecurityAudit grants it)",
-  "sagemaker:ListClusterOperations -> sagemaker:ListClusterOperations (no level in SAR; SecurityAudit grants it)",
-  "sso-admin:ListAccounts -> sso:ListAccounts (no level in SAR)"
+  "sagemaker:ListClusterOperations -> sagemaker:ListClusterOperations (no level in SAR; SecurityAudit grants it)"
  ],
  "not_granted_note": "allowlisted ops left out: SAR has no access level for them, it is not List/Read, or the IAM action is not read-named (it may also authorise data access)",
  "size_limit": 6144,

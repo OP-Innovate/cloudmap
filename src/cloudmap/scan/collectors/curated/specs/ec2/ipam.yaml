@@ -1,0 +1,9 @@
+type: AWS::EC2::IPAM
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeIpams
+  items: "Ipams[]"
+  id: IpamId
+arn: configuration.IpamArn
+tags: configuration.Tags

@@ -1,0 +1,36 @@
+type: AWS::Lambda::Function
+service: lambda
+scope: regional
+# Never GetFunction (its answer carries a pre-signed code URL). Environment values are redacted at capture
+# (lambda.environment_value) and again on the row.
+enumerate:
+  op: ListFunctions
+  items: "Functions[]"
+  id: FunctionName
+arn: configuration.FunctionArn
+name: configuration.FunctionName
+detail:
+  - op: GetFunctionConfiguration
+    params: {FunctionName: "{id}"}
+  - op: GetPolicy
+    params: {FunctionName: "{id}"}
+    on_error: {ResourceNotFoundException: absent}
+  - op: GetFunctionUrlConfig
+    params: {FunctionName: "{id}"}
+    on_error: {ResourceNotFoundException: absent}
+  - op: ListEventSourceMappings
+    params: {FunctionName: "{id}"}
+  - op: GetFunctionConcurrency
+    params: {FunctionName: "{id}"}
+  - op: ListTags
+    params: {Resource: "{arn}"}
+    into: tags
+    select: Tags
+    stage: 1
+redact:
+  - pointer: /configuration/Environment/Variables/*
+    rule: lambda.environment_value
+  - pointer: /supplementary/lambda:GetFunctionConfiguration/value/Environment/Variables/*
+    rule: lambda.environment_value
+edges:
+  - from_policy: /supplementary/lambda:GetPolicy/value/Policy

@@ -1,0 +1,12 @@
+type: AWS::RDS::DBSnapshot
+service: rds
+scope: regional
+summarize: true                          # count only (collectors.md section 4): the count + a "summarized" gap, no rows
+enumerate:
+  op: DescribeDBSnapshots
+  items: "DBSnapshots[]"
+  id: DBSnapshotIdentifier
+redact:                                  # no rows are stored, but the captured response must not keep the user name
+  - pointer: /configuration/MasterUsername
+    kind: pii
+    rule: rds.master_username

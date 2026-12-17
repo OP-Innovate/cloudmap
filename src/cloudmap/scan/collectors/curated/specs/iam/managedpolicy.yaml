@@ -1,0 +1,12 @@
+type: AWS::IAM::ManagedPolicy
+service: iam
+scope: global
+# Scope=Local is the LocalManagedPolicy filter; PolicyVersionList carries every version with its document, so no
+# GetPolicyVersion is needed for the non-default versions.
+enumerate:
+  op: GetAccountAuthorizationDetails
+  params: {Filter: [User, Role, Group, LocalManagedPolicy]}   # identical for every IAM type: one memoised pass per account
+  items: "Policies[]"
+  id: Arn
+arn: configuration.Arn
+name: configuration.PolicyName

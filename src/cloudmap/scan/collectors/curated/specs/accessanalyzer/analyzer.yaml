@@ -1,0 +1,10 @@
+type: AWS::AccessAnalyzer::Analyzer
+service: accessanalyzer
+scope: regional
+enumerate:
+  op: ListAnalyzers
+  items: "analyzers[]"
+  id: arn
+arn: configuration.arn
+name: configuration.name
+tags: configuration.tags

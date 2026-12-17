@@ -74,7 +74,7 @@ class Driver:
         self.log = []          # (service, op, outcome or "ok")
 
     def call(self, collector, c):
-        assert c.op in collector.ops, f"{type(collector).__name__} did not declare {c.op}"
+        assert c.op in collector.ops or (c.service, c.op) in collector.ops, f"{type(collector).__name__} did not declare {c.op}"
         assert c.op.startswith(READ_PREFIXES), f"refusing non-read op {c.op}"
         assert c.op not in ("GetFunction", "GetSecretValue", "GetObject", "GetParameter"), c.op
         client = self.session.client(c.service, region_name=c.region or self.region)

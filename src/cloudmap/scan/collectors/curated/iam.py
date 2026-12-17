@@ -6,15 +6,20 @@ from cloudmap.scan.collectors.base import Call, Emit
 from ._common import Curated, ListThenDetail, failed, ok
 
 
+# One pass per account: the engine memoises identical calls, so every IAM type that reads GetAccountAuthorizationDetails
+# (Role here; User, Group, ManagedPolicy, ServiceLinkedRole in specs/iam/*.yaml) must send exactly these params.
+AUTH_DETAILS_PARAMS = {"Filter": ["User", "Role", "Group", "LocalManagedPolicy"]}
+
+
 class Role(ListThenDetail):
-    """GetAccountAuthorizationDetails(Filter=[Role]): trust, inline + attached policies, boundary, last used, tags,
-    instance profiles, all in one pass. The RoleDetailList item is the configuration."""
+    """GetAccountAuthorizationDetails: trust, inline + attached policies, boundary, last used, tags, instance
+    profiles, all in the shared pass. The RoleDetailList item is the configuration."""
     type = "AWS::IAM::Role"
     service = "iam"
     scope = "global"
     ops = ("GetAccountAuthorizationDetails",)
     list_op, list_key, id_field = "GetAccountAuthorizationDetails", "RoleDetailList", "RoleName"
-    list_params = {"Filter": ["Role"]}
+    list_params = AUTH_DETAILS_PARAMS
 
     def arn_of(self, ctx, item):
         return item.get("Arn")

@@ -1,0 +1,8 @@
+type: AWS::Logs::MetricFilter
+service: logs
+scope: regional
+enumerate:
+  op: DescribeMetricFilters
+  items: "metricFilters[]"
+  id: "join('/', [logGroupName, filterName])"
+name: configuration.filterName

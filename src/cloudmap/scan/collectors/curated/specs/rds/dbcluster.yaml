@@ -1,0 +1,16 @@
+type: AWS::RDS::DBCluster
+service: rds
+scope: regional
+enumerate:
+  op: DescribeDBClusters
+  items: "DBClusters[]"
+  id: DBClusterIdentifier
+arn: configuration.DBClusterArn
+tags: configuration.TagList
+detail:
+  - op: DescribeDBClusterParameters
+    params: {DBClusterParameterGroupName: "{item.DBClusterParameterGroup}", Source: user}   # non-default only
+redact:                                  # also redacted at capture (rds.master_username)
+  - pointer: /configuration/MasterUsername
+    kind: pii
+    rule: rds.master_username

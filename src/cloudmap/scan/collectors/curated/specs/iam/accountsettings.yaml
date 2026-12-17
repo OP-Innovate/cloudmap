@@ -1,0 +1,15 @@
+type: AWS::IAM::AccountSettings
+service: iam
+scope: global
+enumerate:
+  op: GetAccountSummary
+  items: "@"
+  id: "'account-settings'"
+detail:
+  - op: GetAccountPasswordPolicy         # NoSuchEntity = no policy set: recorded absent, not empty
+    into: configuration.PasswordPolicy
+    select: PasswordPolicy
+  - op: ListAccountAliases
+    into: configuration.AccountAliases
+    select: AccountAliases
+name: "'IAM account settings'"

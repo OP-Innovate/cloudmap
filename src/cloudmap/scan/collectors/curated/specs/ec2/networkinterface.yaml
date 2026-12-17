@@ -1,0 +1,12 @@
+type: AWS::EC2::NetworkInterface
+service: ec2
+scope: regional
+enumerate:
+  op: DescribeNetworkInterfaces
+  items: "NetworkInterfaces[]"
+  id: NetworkInterfaceId
+arn: "arn:{partition}:ec2:{region}:{account}:network-interface/{id}"
+tags: configuration.TagSet
+detail:
+  - op: DescribeNetworkInterfaceAttribute
+    params: {NetworkInterfaceId: "{id}", Attribute: attachment}

@@ -1,0 +1,20 @@
+type: AWS::AutoScaling::AutoScalingGroup
+service: autoscaling
+scope: regional
+enumerate:
+  op: DescribeAutoScalingGroups
+  items: "AutoScalingGroups[]"
+  id: AutoScalingGroupName
+arn: configuration.AutoScalingGroupARN
+name: configuration.AutoScalingGroupName
+tags: configuration.Tags
+detail:
+  - op: DescribeLifecycleHooks
+    params: {AutoScalingGroupName: "{id}"}
+  - op: DescribePolicies
+    params: {AutoScalingGroupName: "{id}"}
+  - op: DescribeScheduledActions
+    params: {AutoScalingGroupName: "{id}"}
+redact:                                  # free-form text a hook sends to its target
+  - pointer: /supplementary/autoscaling:DescribeLifecycleHooks/value/LifecycleHooks/*/NotificationMetadata
+    rule: autoscaling.lifecycle_hook.notification_metadata

@@ -16,6 +16,7 @@
 "GetContactInformation":"R",
 "GetGovCloudAccountInformation":"R",
 "GetPrimaryEmailUpdateStatus":"R",
+"GetRegionOptStatus":"R",
 "ListRegions":"L"
 },
 "account-access":{
@@ -2836,6 +2837,7 @@
 "ListSSHPublicKeys":"L",
 "ListServerCertificateTags":"L",
 "ListServerCertificates":"L",
+"ListServiceSpecificCredentials":"L",
 "ListSigningCertificates":"L",
 "ListUserPolicies":"L",
 "ListUserTags":"L",
@@ -5495,7 +5497,9 @@
 },
 "secretsmanager":{
 "BatchGetSecretValue":"Rd",
+"DescribeSecret":"R",
 "GetRandomPassword":"R",
+"GetResourcePolicy":"R",
 "GetSecretValue":"Rd",
 "ListSecrets":"L"
 },
@@ -5953,7 +5957,6 @@
 "ListAccountAssignmentCreationStatus":"L",
 "ListAccountAssignmentDeletionStatus":"L",
 "ListAccountAssignments":"L",
-"ListAccounts":"?",
 "ListAccountsForProvisionedPermissionSet":"L",
 "ListApplicationAccessScopes":"L",
 "ListApplicationAssignments":"L",
@@ -6703,7 +6706,7 @@
 "host":"servicereference.us-east-1.amazonaws.com",
 "index_services":477,
 "modified_max":1797483724,
-"pairs":5715,
+"pairs":5718,
 "sar_versions":[
 "v1.5"
 ],
@@ -6772,7 +6775,6 @@
 "s3:ListDirectoryBuckets",
 "sagemaker:DescribeClusterOperation",
 "sagemaker:ListClusterOperations",
-"sso-admin:ListAccounts",
 "sso:GetRoleCredentials",
 "sso:ListAccountRoles",
 "sso:ListAccounts"

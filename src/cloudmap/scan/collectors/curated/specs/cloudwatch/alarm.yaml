@@ -1,0 +1,15 @@
+type: AWS::CloudWatch::Alarm
+service: cloudwatch
+scope: regional
+enumerate:
+  op: DescribeAlarms
+  params: {AlarmTypes: [CompositeAlarm, MetricAlarm]}
+  items: "[CompositeAlarms, MetricAlarms][]"
+  id: AlarmArn
+arn: configuration.AlarmArn
+name: configuration.AlarmName
+detail:
+  - op: ListSubscriptionsByTopic             # endpoints are fingerprinted at capture (sns.subscription_endpoint)
+    service: sns
+    params: {TopicArn: "{each}"}
+    each: "item.AlarmActions[?contains(@, ':sns:')]"

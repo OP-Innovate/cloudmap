@@ -1,0 +1,29 @@
+type: AWS::IAM::User
+service: iam
+scope: global
+enumerate:
+  op: GetAccountAuthorizationDetails
+  params: {Filter: [User, Role, Group, LocalManagedPolicy]}   # identical for every IAM type: one memoised pass per account
+  items: "UserDetailList[]"
+  id: UserName
+arn: configuration.Arn
+name: configuration.UserName
+tags: configuration.Tags
+detail:                                  # metadata only: no secret key is ever returned by these calls
+  - op: ListAccessKeys
+    params: {UserName: "{id}"}
+    capture: {keys: "AccessKeyMetadata[].AccessKeyId"}
+  - op: ListMFADevices
+    params: {UserName: "{id}"}
+  - op: GetLoginProfile
+    params: {UserName: "{id}"}
+  - op: ListSSHPublicKeys
+    params: {UserName: "{id}"}
+  - op: ListServiceSpecificCredentials
+    params: {UserName: "{id}"}
+  - op: ListSigningCertificates
+    params: {UserName: "{id}"}
+  - op: GetAccessKeyLastUsed
+    params: {AccessKeyId: "{each}"}
+    each: vars.keys
+    stage: 1

@@ -1,0 +1,10 @@
+type: AWS::SecurityHub::Hub
+service: securityhub
+scope: regional
+enumerate:
+  op: DescribeHub
+  items: "@"
+  id: HubArn
+arn: configuration.HubArn
+detail:
+  - op: GetEnabledStandards

@@ -138,4 +138,5 @@ class Principal: id, kind, method, rank=100, client_side_only=False, collect=Tru
 ## Exit codes
 - **0:** an inventory was sealed, complete or partial. This is the case whenever permissions are missing.
 - **2:** unusable input: bad flags, invalid or root credentials, or `--endpoint-url` without `CMAP_OFFLINE=1`.
-- **3:** only with `--strict`, when gaps that nobody accepted remain.
+- **3:** only with `--strict`, when gaps that nobody accepted remain (`--accept-gap` accepts one).
+- **4:** the work-DB writer died or stalled. Nothing was sealed, and `--resume` continues.

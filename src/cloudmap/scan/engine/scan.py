@@ -601,9 +601,7 @@ class Scan:
         except (TypeError, ValueError):
             params = {}
         if "gates" in params:
-            return Guard(allow, allow_reports=o.allow_reports, gates=set(o.gates))
-        # TODO(core-safety merge): Guard(..., gates={...}) is added by core-safety; until then only --allow-reports
-        # is enforced guard-side, and gated sweeps are simply not run (their ops never join the allowlist).
+            return Guard(allow, allow_reports=o.allow_reports, gates={g: True for g in sorted(o.gates)})
         return Guard(allow, allow_reports=o.allow_reports)
 
     def _test_hooks(self):

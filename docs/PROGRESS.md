@@ -20,13 +20,34 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 - 2026-12-17 · W1 · Launched core-engine (Opus), core-safety (Opus) and collectors (Sonnet), each in its own worktree. Core is split in two because its W1 list was too large for one context.
 - 2026-12-17 · W1 · collectors merged (`0c5e30e`): `spec_loader.py` (COLLECTORS is a callable; load errors in `LOAD_ERRORS`), `edges/declared.py`, `test_col_specs` (13 tests). Proof: RAM ResourceShare and RDS DBInstance rows are identical between YAML and Python. make test 133 OK (1 skip); e2e 6/7 (test_3 env gap).
 
+- 2026-12-17 · W1 · core-safety merged: SAR check (5,715 pairs, 195 KB, fetched once from the public servicereference host), hard-deny list, AST client test, 6 generated IAM policies plus SecurityAudit, redaction rules and canaries, guard gates. **Found and closed a live read-only violation in the PoC's Tier B:** stepfunctions:GetActivityTask pulls a real task off a worker queue. Six ops are now refused.
+- 2026-12-17 · W1 · core-engine batch 1 merged: Sweep protocol and GapKind, workers per (account, service group), supervised writer, budget and ETA, startup checks, exit codes (new: 4 = writer died, resumable), PERMISSION REQUIRED and TOO LARGE notices, scan phases with CloudTrail last.
+- 2026-12-17 · W1 · Lead integration fixes: spec_loader now gets its session from sessions.new_session (the AST test caught it); the engine passes gates to Guard as a dict. Unit suite: 213 run, all fixed; e2e 6/7 (test_3 env gap).
+
+## Decisions taken in W1 (reported to the user)
+- Concurrency is per (account, service group), not per Region, to keep resume and seals deterministic. The cap of 32 total and 4 per (account, Region) still holds.
+- Organizations calls share one bucket at 2/s per scan, which slows discovery for big orgs.
+- New gap kinds are stored under the nearest schema-1.0 kind, with the real kind in `detail.gap_kind`. This keeps the existing map and Terraform readers working. A schema bump waits for the inventory owner.
+- Generated IAM policies: SecurityAudit plus 6 managed policies = 7 of the default 10 attachments. Wildcards are used only where SAR shows List/Read for every match.
+- The generated policy denies kms:Decrypt flatly, so D7 (SSE-KMS org trail) needs a narrowing in W3.
+
 ## Open
-- Interface requests from collectors, to do at the end of W1:
-  - core-engine batch 2: read `spec_loader.LOAD_ERRORS` into the banner and a capture_gap.
-  - core-engine batch 2: call `collector.summary(ctx)` to produce the `summarized` gap.
-  - core-safety: apply the spec `redact` pointers in `redact.py`.
-  - links (W2): add spec types that have declared edges to generic_ref's `TYPED` set, so no duplicate `references` edges appear.
+- core-engine batch 2 (with items 6–10):
+  - read `spec_loader.LOAD_ERRORS` into the banner and a capture_gap.
+  - call `collector.summary(ctx)` to produce the `summarized` gap.
+  - apply the spec `redact` pointers.
+  - `sessions.py` passes `account=` to `harden_client`.
+  - `enabled_gates()` goes in the banner.
+- W2 breadth:
+  - call `note_active_index` after ListIndexes.
+  - Tier B refuses whatever guard.hard_denied/gate_of refuse.
+  - glue: send `HidePassword=true`.
+  - move Tier B model loading behind sessions.py.
+  - map the skip reason `source_over_budget` in the audit.
+- W2 links: add spec types that have declared edges to generic_ref's `TYPED` set.
+- W2 collectors: curated `sso.py` declares `ListAccounts` under sso-admin, which has no such op. Fix it.
+- W3 CloudTrail readers: set `phase="cloudtrail"` and `Call(budget="cloudtrail")`.
 - e2e test_3 needs Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror under `$CMAP_TOOLCHAIN/build/terraform-repro/` (tfenv.sh and tf.rc). This is on the Terraform side, not the scanner's. Ask the user whether to set it up; the provider download is large.
 
 ## Next action
-W1: launch **core** (Opus 5.5, `core.md` W1: the `Sweep` protocol and gap kinds first, then items 1–19) and **collectors** (Sonnet 5.5, `collectors.md` §2: spec loader, `edges/declared.py`, the 2-type proof) in one message, each with `isolation: "worktree"`.
+W1 batch 2: a fresh core-engine agent (Opus) for core.md items 6–10 plus the batch-2 interface requests above. Then batch 3 (item 17, the permission matrix), then Opus review #1, then the W1 gate.

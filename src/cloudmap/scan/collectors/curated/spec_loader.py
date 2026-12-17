@@ -170,8 +170,8 @@ _SESSION = None
 def _model(service: str):
     global _SESSION
     if _SESSION is None:
-        import botocore.session
-        _SESSION = botocore.session.get_session()
+        from cloudmap.scan.engine.sessions import new_session  # bundled models only; the one place sessions are made
+        _SESSION = new_session()
     return _SESSION.get_service_model(service)
 
 

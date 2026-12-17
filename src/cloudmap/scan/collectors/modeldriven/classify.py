@@ -126,7 +126,7 @@ def classify_service(service: str, model, override: dict | None = None) -> Servi
         om = model.operation_model(o)
         if _streaming(om):
             so.streaming.append(o)
-        if service in DENY_SERVICES or EXTRA_DENY_RE.search(o):
+        if service in DENY_SERVICES or EXTRA_DENY_RE.search(o) or guard_refuses(service, o):
             so.extra_deny.append(o)
     refused = so.refused
     for o in so.usable:
@@ -138,14 +138,22 @@ def classify_service(service: str, model, override: dict | None = None) -> Servi
     return so
 
 
+def guard_refuses(service: str, op: str) -> bool:
+    """The guard refuses it whatever the allowlist says (hard deny list, or a gate that is not Tier B's to open):
+    never plan a call that cannot be sent."""
+    from ...engine.guard import gate_of, hard_denied
+    return bool(hard_denied(service, op) or gate_of(service, op))
+
+
 def is_refused(service: str, op: str) -> bool:
     """True for ops that may never be allowlisted by Tier B, whatever the override says."""
-    return (service, op) in DENY or service in DENY_SERVICES or bool(EXTRA_DENY_RE.search(op))
+    return (service, op) in DENY or service in DENY_SERVICES or bool(EXTRA_DENY_RE.search(op)) \
+        or guard_refuses(service, op)
 
 
 def classify_all(session=None, overrides: dict | None = None) -> dict[str, ServiceOps]:
-    import botocore.session
-    s = session or botocore.session.get_session()
+    from ...engine.sessions import new_session
+    s = session or new_session()
     overrides = overrides or {}
     return {svc: classify_service(svc, s.get_service_model(svc), overrides.get(svc))
             for svc in sorted(s.get_available_services())}

@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit5",
       "Effect": "Allow",
       "Action": [
-        "inspector2:BatchGet*",
-        "inspector2:Get*",
         "inspector2:List*",
         "interconnect:Get*",
         "interconnect:List*",
@@ -209,7 +207,8 @@
         "lightsail:GetInstanceSnapshots",
         "lightsail:GetKeyPairs",
         "lightsail:GetLoadBalancerTlsPolicies",
-        "lightsail:GetOperations"
+        "lightsail:GetOperations",
+        "lightsail:GetOperationsForResource"
       ],
       "Resource": "*"
     }

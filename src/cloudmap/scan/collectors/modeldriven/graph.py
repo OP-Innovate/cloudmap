@@ -221,16 +221,10 @@ class ServiceGraph:
 
 # ----------------------------------------------------------------------------------------- session / endpoints
 def make_session(extra_data_paths=()):
-    """A botocore session whose loader reads ONLY botocore's bundled data plus explicit extra paths
-    (never ~/.aws/models).  Extra paths come first, so a newer/added service model overrides the bundled one."""
-    import botocore.session
-    from botocore.loaders import Loader
-    s = botocore.session.Session()
-    builtin = os.path.join(os.path.dirname(__import__("botocore").__file__), "data")
-    loader = Loader(extra_search_paths=[str(p) for p in extra_data_paths] + [builtin],
-                    include_default_search_paths=False)
-    s.register_component("data_loader", loader)
-    return s
+    """A botocore session (engine/sessions.py, the only module that creates them) whose loader reads ONLY
+    botocore's bundled data plus explicit extra paths, which come first so a newer service model overrides."""
+    from ...engine.sessions import new_session
+    return new_session(extra_data_paths=extra_data_paths)
 
 
 def endpoint_info(session, service_model, partition: str = "aws") -> tuple[str, str | None, frozenset | None]:

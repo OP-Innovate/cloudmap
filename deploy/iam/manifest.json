@@ -12,12 +12,12 @@
   "cloudmap-readonly-9"
  ],
  "counts": {
-  "allow_entries": 1449,
+  "allow_entries": 1444,
   "allow_wildcards": 314,
-  "allowlist_universe_pairs": 5633,
+  "allowlist_universe_pairs": 5493,
   "deny_actions": 276,
-  "granted_read_actions": 5284,
-  "not_in_securityaudit": 3091
+  "granted_read_actions": 5277,
+  "not_in_securityaudit": 3085
  },
  "getobject_deny": {
   "Action": "s3:GetObject",
@@ -124,13 +124,13 @@
  "size_limit": 6144,
  "sizes": {
   "cloudmap-readonly-2.json": 5965,
-  "cloudmap-readonly-3.json": 5968,
-  "cloudmap-readonly-4.json": 5969,
-  "cloudmap-readonly-5.json": 5994,
-  "cloudmap-readonly-6.json": 5982,
-  "cloudmap-readonly-7.json": 5994,
-  "cloudmap-readonly-8.json": 5985,
-  "cloudmap-readonly-9.json": 4282,
+  "cloudmap-readonly-3.json": 5975,
+  "cloudmap-readonly-4.json": 5981,
+  "cloudmap-readonly-5.json": 5988,
+  "cloudmap-readonly-6.json": 5978,
+  "cloudmap-readonly-7.json": 5987,
+  "cloudmap-readonly-8.json": 5990,
+  "cloudmap-readonly-9.json": 4116,
   "cloudmap-readonly.json": 5970
  },
  "source": {

@@ -5,7 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit6",
       "Effect": "Allow",
       "Action": [
-        "lightsail:GetOperationsForResource",
         "lightsail:GetRelationalDatabaseBlueprints",
         "lightsail:GetRelationalDatabaseBundles",
         "lightsail:GetRelationalDatabaseSnapshots",
@@ -219,7 +218,8 @@
         "proton:ListServiceInstanceProvisionedResources",
         "proton:ListServiceInstances",
         "proton:ListServicePipelineProvisionedResources",
-        "proton:ListServiceTemplateVersions"
+        "proton:ListServiceTemplateVersions",
+        "proton:ListServiceTemplates"
       ],
       "Resource": "*"
     }

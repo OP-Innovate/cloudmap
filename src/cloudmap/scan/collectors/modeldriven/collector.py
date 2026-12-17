@@ -164,6 +164,11 @@ class ModelDrivenCollector:
         self.extra_sensitive = {op: list(v) for op, v in (graph.override.get("sensitive") or {}).items()}
         self._seen: dict[tuple, set] = {}
         self._lock = threading.Lock()
+        self.scopes: set | None = None     # evidence-active: only these (account, Region) pairs (None = everywhere)
+
+    def offered_in(self, ctx_region: str) -> bool:
+        """botocore endpoint data: the service exists in this Region (the audit says region_not_offered otherwise)."""
+        return self.graph.available_in(ctx_region)
 
     def reset(self):
         """Forget which resource keys were emitted (call between scans when reusing an instance)."""
@@ -204,6 +209,8 @@ class ModelDrivenCollector:
     # -- contract
     def enumerate(self, ctx) -> list:
         if not self.graph.available_in(ctx.region):
+            return []
+        if self.scopes is not None and (ctx.account, "global" if self.scope == "global" else ctx.region) not in self.scopes:
             return []
         calls = []
         for o, meta in sorted(self.graph.singletons.items()):
@@ -271,6 +278,7 @@ class ModelDrivenCollector:
         pid = f"arn:cmap:{self.service}:{'' if region == 'global' else region}:{ctx.account}:{noun}/default"
         res = Res(type=meta["type"], provider_id=pid, configuration={call.op: self._sanitize(call.op, _clean(result))},
                   region="global" if self.scope == "global" else None, uid_parts=(pid,), tier="modeldriven",
+                  attrs={"layer": "detail"},
                   supplementary={"modeldriven": {"kind": noun, "list_op": call.op, "singleton": True}})
         return Emit(resources=[(self._key(noun, pid), res)])
 
@@ -316,6 +324,7 @@ class ModelDrivenCollector:
             res = Res(type=k.type, provider_id=pid, configuration=cfg, arn=arn,
                       name=name if isinstance(name, str) else None, tags=tags,
                       region="global" if self.scope == "global" else None, uid_parts=(pid,), tier="modeldriven",
+                      attrs={"layer": "detail"},      # scanner flag: the map shows Tier B rows in its detail layer only
                       supplementary={"modeldriven": {"kind": k.name, "list_op": op, "list_params": dict(params or {}),
                                                      "parent_key": parent_key, **names}})
             if not self._mark_seen(ctx, key):

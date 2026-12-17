@@ -98,6 +98,9 @@ def build_parser():
                    help="CloudTrail budget: pages per source (default 100); over it the source stops (TOO LARGE)")
     s.add_argument("--trail-max-bytes", type=parse_size_arg, default="512MiB",
                    help="CloudTrail budget: bytes per source, e.g. 512MiB (default), 1GiB")
+    s.add_argument("--previous", help="the last sealed inventory: the Tier B long-tail probe continues from its rotation state")
+    s.add_argument("--longtail-cycle", type=int, default=7, metavar="N",
+                   help="scans per full Tier B long-tail probe cycle (default 7; 0 = no probe)")
     s.add_argument("--strict", action="store_true", help="exit 3 when gaps nobody accepted remain")
     s.add_argument("--accept-gap", action="append", default=[], metavar="KIND[:SUBJECT_GLOB]",
                    help="with --strict: gaps accepted (do not cause exit 3)")
@@ -139,7 +142,7 @@ def main(argv=None) -> int:
                        strict=a.strict, accept_gaps=list(a.accept_gap), deep=sorted(set(a.deep)),
                        cost_evidence=a.cost_evidence, trail_max_pages=a.trail_max_pages,
                        trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress and not a.plan,
-                       plan=a.plan, operator=a.operator)
+                       plan=a.plan, operator=a.operator, previous=a.previous, longtail_cycle=a.longtail_cycle)
     code, res = run_scan(opts)
     if code == 2:
         return 2

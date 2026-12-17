@@ -5,7 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit3",
       "Effect": "Allow",
       "Action": [
-        "codebuild:ListSharedReportGroups",
         "codecommit:GetApprovalRuleTemplate",
         "codeconnections:Get*",
         "codeconnections:List*",
@@ -203,7 +202,8 @@
         "ecs:GetTaskProtection",
         "eks:DescribeAddonVersions",
         "eks:DescribeEksAnywhereSubscription",
-        "eks:List*"
+        "eks:List*",
+        "elasticache:ListAllowedNodeTypeModifications"
       ],
       "Resource": "*"
     }

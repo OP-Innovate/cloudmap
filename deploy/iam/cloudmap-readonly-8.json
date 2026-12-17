@@ -5,7 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit7",
       "Effect": "Allow",
       "Action": [
-        "proton:ListServiceTemplates",
         "proton:ListServices",
         "qbusiness:GetChatControlsConfiguration",
         "qbusiness:GetChatResponseConfiguration",
@@ -127,7 +126,6 @@
         "servicecatalog:DescribeProvisioningArtifact",
         "servicecatalog:DescribeProvisioningParameters",
         "servicecatalog:DescribeServiceAction",
-        "servicecatalog:DescribeServiceActionExecutionParameters",
         "servicecatalog:DescribeTagOption",
         "servicecatalog:GetAWSOrganizationsAccessStatus",
         "servicecatalog:GetConfiguration",
@@ -193,7 +191,10 @@
         "social-messaging:GetWhatsAppMessageTemplate",
         "social-messaging:List*",
         "sqs:ListMessageMoveTasks",
-        "ssm-contacts:GetContactPolicy"
+        "ssm-contacts:GetContactPolicy",
+        "ssm-contacts:List*",
+        "ssm-guiconnect:GetConnectionRecordingPreferences",
+        "ssm-incidents:Get*"
       ],
       "Resource": "*"
     }

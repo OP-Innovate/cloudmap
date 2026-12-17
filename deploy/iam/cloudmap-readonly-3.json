@@ -54,7 +54,6 @@
         "batch:DescribeJobQueues",
         "batch:DescribeSchedulingPolicies",
         "batch:DescribeServiceEnvironments",
-        "batch:GetJobQueueSnapshot",
         "batch:List*",
         "bcm-dashboards:Get*",
         "bcm-dashboards:List*",
@@ -184,7 +183,8 @@
         "codebuild:ListReportGroups",
         "codebuild:ListReports",
         "codebuild:ListSandboxes",
-        "codebuild:ListSharedProjects"
+        "codebuild:ListSharedProjects",
+        "codebuild:ListSharedReportGroups"
       ],
       "Resource": "*"
     }

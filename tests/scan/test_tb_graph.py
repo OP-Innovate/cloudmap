@@ -105,8 +105,7 @@ class Graphs(unittest.TestCase):
         self.assertEqual((ga.bind["FunctionName"].kind, ga.bind["Name"].path), ("params", ("Name",)))
         self.assertNotIn("GetFunction", g.ops)              # presigned code URL: denied
         self.assertIn("GetAccountSettings", g.singletons)
-        lv = details(g.kinds["LayerVersionsListItem"])
-        self.assertIn("GetLayerVersionByArn", lv)           # 'Arn' alias only where the op noun matches the kind
+        self.assertNotIn("GetLayerVersionByArn", g.ops)     # presigned layer URL: the guard refuses it, so it is never planned
 
     def test_exclude_types_drops_ops(self):
         g = self.g["s3"]

@@ -5,7 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit4",
       "Effect": "Allow",
       "Action": [
-        "elasticache:ListAllowedNodeTypeModifications",
         "elasticbeanstalk:List*",
         "elasticloadbalancing:Get*",
         "elasticmapreduce:GetSession",
@@ -208,7 +207,9 @@
         "imagebuilder:ListWorkflowExecutions",
         "imagebuilder:ListWorkflows",
         "importexport:GetStatus",
-        "importexport:ListJobs"
+        "importexport:ListJobs",
+        "inspector2:BatchGet*",
+        "inspector2:Get*"
       ],
       "Resource": "*"
     }

@@ -1,0 +1,4 @@
+service: glue
+params:
+  GetConnection: {HidePassword: true}      # without it the response carries the connection password (guard: REQUIRED_PARAMS)
+  GetConnections: {HidePassword: true}

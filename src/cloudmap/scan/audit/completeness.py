@@ -45,6 +45,7 @@ def _att_status_for(u) -> str:
 def audit(scan) -> dict:
     ledger = scan.engine.ledger
     part, org = scan.partition, scan.org_id
+    sweep_absent = {getattr(w, "name", None): set(getattr(w, "absent_codes", ()) or ()) for w in scan.sweeps}
     gaps = list(scan.gaps)
 
     # ---- operation coverage (one row per account x region x service x operation)
@@ -56,8 +57,9 @@ def audit(scan) -> dict:
         n_att = len(u.attempts) if u.state == "done" else 0
         o["calls"] += n_att
         o["pages"] += int(u.pages or 0) if u.state == "done" else 0
+        absent = u.absent or (u.outcome != "ok" and u.error_code in sweep_absent.get(u.collector, ()))   # "cannot list this type"
         fails = [a for a in u.attempts if a.get("outcome") != "ok"
-                 and not (u.absent and a is u.attempts[-1])]
+                 and not (absent and a is u.attempts[-1])]
         o["errors"] += len(fails) if u.state == "done" else 0
         if fails and not o["first_error_code"]:
             o["first_error_code"] = fails[0].get("error_code")
@@ -67,7 +69,7 @@ def audit(scan) -> dict:
             o["outcomes"].append("skipped")
             o["skip_reason"] = o["skip_reason"] or u.skip_reason
             o["first_error_code"] = o["first_error_code"] or u.error_code
-        elif u.absent:
+        elif absent:
             o["outcomes"].append("absent")
         else:
             o["outcomes"].append(u.outcome)
@@ -116,7 +118,11 @@ def audit(scan) -> dict:
     for rec in scan.records.values():
         k = (rec.src_ukey, rec.collector, rec.type)
         by_unit_type[k] = by_unit_type.get(k, 0) + 1
+    by_name = {(getattr(c, "name", None) or c.service): c for c in scan.collectors}
     for (acct, region, coll, rtype), a in sorted(scan.attempts.items()):
+        sc = getattr(by_name.get(coll), "scopes", None)
+        if sc is not None and not (a["root"] or a["detail"]) and (acct, region) not in sc:
+            continue                  # Tier B service with no evidence here: it was never asked, so no attempt row (not "empty")
         units = [ledger[k] for k in dict.fromkeys(a["root"] + a["detail"]) if k in ledger]
         roots = [ledger[k] for k in dict.fromkeys(a["root"]) if k in ledger]
         types = {}
@@ -131,13 +137,15 @@ def audit(scan) -> dict:
         retries = sum(int(x.get("retries") or 0) for u in units for x in u.attempts)
         for t, n in sorted(types.items()):
             err_code = err_msg = skip = None
+            off = False
             if roots and len(failed_roots) == len(roots):
                 st = _att_status_for(failed_roots[0])
                 if st == "ok_empty" and n:
                     st = "ok"
                 err_code, err_msg = failed_roots[0].error_code, (failed_roots[0].error_message or "")[:500] or None
                 if st == "skipped":
-                    skip = {"budget_exhausted": "budget_exhausted"}.get(failed_roots[0].skip_reason, "dependency_failed")
+                    skip = {"budget_exhausted": "budget_exhausted", "source_over_budget": "budget_exhausted"}.get(
+                        failed_roots[0].skip_reason, "dependency_failed")
             elif failed_roots:
                 st = "partial"
                 err_code = failed_roots[0].error_code
@@ -146,6 +154,8 @@ def audit(scan) -> dict:
                 if (n and (a["items_denied"] or a["items_error"])) \
                         or any(_unit_failed(u) and u.outcome not in ("not_found", "not_enabled") for u in units):
                     st = "partial"
+            if not roots and not n and getattr(by_name.get(coll), "offered_in", lambda _r: True)(region) is False:
+                st, off = "region_not_offered", True     # botocore endpoint data: the service does not exist in this Region
             cut = any(_truncated(u) for u in units)
             if cut and st in ("ok", "ok_empty"):
                 st = "partial"
@@ -164,8 +174,8 @@ def audit(scan) -> dict:
                 gaps.append({"kind": "blind_access_denied", "subject": f"{acct}|{region}|{t}", "account": acct,
                              "region": region, "rtype": t, "severity": "major", "call": failed_roots[0].ukey,
                              "detail": {"collector": coll, "error_code": err_code, "meaning": "unknown, not assumed empty"}})
-            elif st in ("throttled", "error", "not_implemented", "skipped", "opt_in_required",
-                        "region_not_offered"):      # a connection error: not offered there, or a network fault
+            elif not off and st in ("throttled", "error", "not_implemented", "skipped", "opt_in_required",
+                                    "region_not_offered"):      # a connection error: not offered there, or a network fault
                 gaps.append({"kind": "capture_gap", "subject": f"{acct}|{region}|{t}", "account": acct, "region": region,
                              "rtype": t, "severity": "major" if st not in ("not_implemented", "region_not_offered") else "minor",
                              "call": failed_roots[0].ukey if failed_roots else None,
@@ -236,4 +246,22 @@ def audit(scan) -> dict:
             continue
         seen_a.add(k)
         atts.append(r)
-    return {"operation_coverage": op_rows, "collection_attempt": atts, "gaps": out}
+    return finish(scan, {"operation_coverage": op_rows, "collection_attempt": atts, "gaps": out})
+
+
+def finish(scan, cov: dict) -> dict:
+    """The breadth rows on top of the minimal audit: reconciliation, source capability and observations, cost signal, gaps for
+    what the sweeps saw and nobody stored, the six denominators, the coverage score and the settings coverage."""
+    import json
+    from .coverage import denominators, score, settings
+    from .reconcile import reconcile
+    rc = reconcile(scan, cov["collection_attempt"])
+    known = {(g["kind"], g["subject"]) for g in cov["gaps"]}
+    cov["gaps"] += [g for g in rc.pop("gaps") if (g["kind"], g["subject"]) not in known]
+    cov.update(rc)
+    settings(scan)
+    rot = getattr(scan, "rotation", None) or {}
+    cov["meta"] = {"coverage": {"denominators": denominators(scan, cov, cov["reconciliation"]), "score": score(cov)}}
+    if rot.get("cycle"):
+        cov["meta"]["longtail_rotation"] = {k: rot[k] for k in ("cycle", "next", "promoted", "not_yet") if k in rot}
+    return cov

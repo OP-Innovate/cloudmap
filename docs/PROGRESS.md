@@ -50,12 +50,12 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 - e2e test_3 needs Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror under `$CMAP_TOOLCHAIN/build/terraform-repro/` (tfenv.sh and tf.rc). This is on the Terraform side, not the scanner's. Ask the user whether to set it up; the provider download is large.
 
 ## Next action
-- W1 gate passed on `701d85b`: 238 OK, 1 skip. Opus review #1 found 10 confirmed bugs; fixes are on branch `w1-review-fixes`, not merged yet.
-- User decision: a denial counts only for the exact request (Region, bucket, key) that was denied. No account-wide deny cache, no threshold.
-- W2 links merged. Absence (dangling, takeover candidate, deleted principal) is claimed only when the listing completed (`index.listed`).
-- W2 collectors running. W2 breadth starts after `w1-review-fixes` merges (both touch `audit/`).
-- To do at the W2 merge: `organizations:DescribeEffectivePolicy` in the generated IAM policy; `ledger_coverage` must treat a truncated listing as incomplete.
-- Then: full suite plus e2e, W3, W4 (kill/resume and double-seal tests, scale run, Opus review #2).
+- **Build complete on main (`af34024`), 2026-12-18.** W0-W4 merged; Opus reviews #1 (10 findings) and #2 (12 findings) fixed with regression tests (`test_core_review1`, `test_core_review2`).
+- Final gate: `make test` 367 OK (1 skipped); `make e2e` 6/7. The 1 failure is test_3 (`terraform validate`): Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror are not on this machine (environment, not scanner).
+- User decisions applied: a denial counts only for the exact request; org-trail logs readable (D7) with size-first TOO LARGE; CloudTrail last and lowest priority (R8).
+- IAM: SecurityAudit + 7 generated policies = 8 attachments; attach all of them (the Deny is spread over several files). The 3 D7 actions (s3:ListBucket/GetObject on the trail bucket, kms:Decrypt via S3) are not granted: the notice names them.
+- Open for the user: (1) Terraform toolchain for e2e test_3; (2) snapshot sharing reads only the newest 50 per account/Region (public EBS snapshots are all found), the rest is a recorded gap; (3) throughput is unproven: moto capped at 18 calls/s, target 1.4M calls/day needs ~49/s, re-measure on a real org.
+- Not yet done anywhere: a run against real AWS.
 
 ## W4 scale
 Tool: `tools/scale_run.py` (moto, in process, real engine; `--twice`, `--resume-check`, `--throttle`, `--retry`). Fast regression: `tests/scan/test_core_scale.py` (6 accounts, about 30 s: moto builds an account backend in about 1.3 s, so "a few seconds" is not reachable). The 200-account run is not in `make test`.

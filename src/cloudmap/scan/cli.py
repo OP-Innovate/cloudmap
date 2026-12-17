@@ -107,6 +107,8 @@ def build_parser():
     s.add_argument("--org-key")
     s.add_argument("--management-account", help="account to read Organizations from (default: the caller's)")
     s.add_argument("--json", action="store_true", help="print a JSON summary")
+    from .store.snapshots import add_parsers
+    add_parsers(sub)
     return ap
 
 
@@ -117,6 +119,9 @@ def main(argv=None) -> int:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code not in (0, None) else 0
+    if a.cmd in ("snapshot", "diff"):
+        from .store.snapshots import run_cli
+        return run_cli(a)
     if a.cmd != "scan":
         return 2
     if a.hub and not a.spoke_role:

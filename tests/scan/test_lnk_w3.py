@@ -367,7 +367,7 @@ class SweepInScan(unittest.TestCase):
                          ("console", "api_field"))
         self.assertEqual(con.execute("SELECT creator_channel, created_at_source, created_at FROM provenance WHERE uid IN (SELECT dst_uid FROM edge WHERE rel='called' AND dst_uid LIKE 'AWS::EC2::VPC%')").fetchone(),
                          ("cli", "cloudtrail_90d", "2026-01-01T00:00:03Z"))     # moto's bucket has CreationDate: the API wins over CloudTrail
-        self.assertNotIn("hunter2", "".join(on.values()))
+        self.assertNotIn("hunter2", repr(on))
 
 
 # ------------------------------------------------------------------ the feed through the real engine (moto, HTTP-layer canned answers)

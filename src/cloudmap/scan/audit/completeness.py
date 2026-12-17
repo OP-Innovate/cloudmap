@@ -26,6 +26,11 @@ def _unit_failed(u) -> bool:
     return u.outcome not in ("ok",) and not u.absent
 
 
+def _truncated(u) -> str | None:
+    """Why the engine stopped before the last page of this unit, or None."""
+    return u.attempts[-1].get("truncated") if u.attempts else None
+
+
 def _att_status_for(u) -> str:
     if u.state == "skipped":
         return "skipped"
@@ -47,7 +52,7 @@ def audit(scan) -> dict:
     for u in sorted(ledger.values(), key=lambda x: (x.account_id, x.region, x.service, x.operation, x.params)):
         k = (u.account_id, u.region, u.service, u.operation)
         o = ops.setdefault(k, {"calls": 0, "pages": 0, "errors": 0, "first_error_code": None, "outcomes": [],
-                               "nonempty": False, "skip_reason": None, "tried": set()})
+                               "nonempty": False, "skip_reason": None, "tried": set(), "truncated": None})
         n_att = len(u.attempts) if u.state == "done" else 0
         o["calls"] += n_att
         o["pages"] += int(u.pages or 0) if u.state == "done" else 0
@@ -66,6 +71,7 @@ def audit(scan) -> dict:
             o["outcomes"].append("absent")
         else:
             o["outcomes"].append(u.outcome)
+        o["truncated"] = o["truncated"] or _truncated(u)
         if u.outcome == "ok" and _nonempty(u.body if u.body is not None else scan.queue.get_blob(u.body_sha256) if u.body_sha256 else None):
             o["nonempty"] = True
     op_rows = []
@@ -73,6 +79,8 @@ def audit(scan) -> dict:
         outs = set(o["outcomes"])
         good = outs & {"ok", "absent"}
         bad = outs - {"ok", "absent", "not_found"}
+        if o["truncated"]:
+            bad.add("truncated")
         if good and not bad:
             st = "ok" if o["nonempty"] else "ok_empty"
         elif good and bad:
@@ -93,11 +101,13 @@ def audit(scan) -> dict:
                          "detail": {"operation": f"{svc}:{op}", "status": st, "error_code": o["first_error_code"],
                                     "principals_tried": [{"principal": p, "error_code": c} for p, c in sorted(o["tried"])],
                                     "meaning": "unknown, not assumed empty"}})
-        elif st in ("throttled", "error", "skipped"):
+        elif st in ("throttled", "error", "skipped", "not_implemented", "opt_in_required") \
+                or (st == "partial" and bad != {"not_enabled"}):
             gaps.append({"kind": "capture_gap", "subject": f"{a}|{r}|{svc}:{op}", "account": a, "region": r,
                          "rtype": None, "severity": "minor", "call": None,
                          "detail": {"operation": f"{svc}:{op}", "status": st, "error_code": o["first_error_code"],
-                                    "skip_reason": o["skip_reason"]}})
+                                    "skip_reason": o["skip_reason"], "truncated": o["truncated"],
+                                    "meaning": "unknown, not assumed empty"}})
 
     # ---- collection attempts (per account x region x collector x type)
     att_rows = []
@@ -133,15 +143,19 @@ def audit(scan) -> dict:
                 err_code = failed_roots[0].error_code
             else:
                 st = "ok" if n else "ok_empty"
-                if n and (a["items_denied"] or a["items_error"]):
+                if (n and (a["items_denied"] or a["items_error"])) \
+                        or any(_unit_failed(u) and u.outcome not in ("not_found", "not_enabled") for u in units):
                     st = "partial"
+            cut = any(_truncated(u) for u in units)
+            if cut and st in ("ok", "ok_empty"):
+                st = "partial"
             if a["errors"] and st in ("ok", "ok_empty"):
                 st = "partial" if n else "error"
                 err_code = err_code or "CollectorError"
                 err_msg = err_msg or a["errors"][0][1][:500]
             att_rows.append(dict(account_id=acct, partition=part, org_id=org, region=region, collector=coll,
                                  resource_type=t, status=st, items=n if st not in ("access_denied", "skipped") else None,
-                                 pages=pages, calls=calls, truncated=0, retries=retries, items_denied=a["items_denied"],
+                                 pages=pages, calls=calls, truncated=int(cut), retries=retries, items_denied=a["items_denied"],
                                  items_error=a["items_error"], items_absent=a["items_absent"], error_code=err_code,
                                  error_message=err_msg, deny_policy_type=None, deny_policy_arn=None, skip_reason=skip,
                                  accepted_exception=None, started_at=a["started_at"], duration_ms=a.get("duration_ms", 0),
@@ -150,9 +164,10 @@ def audit(scan) -> dict:
                 gaps.append({"kind": "blind_access_denied", "subject": f"{acct}|{region}|{t}", "account": acct,
                              "region": region, "rtype": t, "severity": "major", "call": failed_roots[0].ukey,
                              "detail": {"collector": coll, "error_code": err_code, "meaning": "unknown, not assumed empty"}})
-            elif st in ("throttled", "error", "not_implemented", "skipped", "opt_in_required"):
+            elif st in ("throttled", "error", "not_implemented", "skipped", "opt_in_required",
+                        "region_not_offered"):      # a connection error: not offered there, or a network fault
                 gaps.append({"kind": "capture_gap", "subject": f"{acct}|{region}|{t}", "account": acct, "region": region,
-                             "rtype": t, "severity": "major" if st != "not_implemented" else "minor",
+                             "rtype": t, "severity": "major" if st not in ("not_implemented", "region_not_offered") else "minor",
                              "call": failed_roots[0].ukey if failed_roots else None,
                              "detail": {"collector": coll, "status": st, "error_code": err_code}})
 

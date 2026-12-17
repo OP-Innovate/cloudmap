@@ -13,7 +13,9 @@
 3. If the breaker is open, return a skipped `CircuitOpen` unit. Past the deadline, return a skipped `BudgetExhausted` unit.
 4. Candidates are the principals that reach the account, in rank order, on every call. If there are none, return
    `denied NoPrincipal`.
-5. For each candidate: `bucket.acquire()`, call through the paginator (`build_full_result()`) if one exists, otherwise a single call.
+5. For each candidate: `bucket.acquire()`, call through the paginator (`build_full_result()`) if one exists, otherwise a
+   single call whose next-page token is followed. Source budgets are checked after every page; an answer cut before its last
+   page is marked `truncated` and becomes a gap.
    - On `denied`, try the next candidate.
    - On `throttled`, slow the bucket, back off (`CMAP_BACKOFF·2ⁿ`) and retry.
    - Any other outcome ends the loop.
@@ -116,7 +118,7 @@ Redaction applies to request params and to every response.
 7. **SourceIdentity `cloudmap-<operator>-<run>`** on every AssumeRole. If AssumeRole is denied, retry once without it and record
    that in `access_session`. A missing tag must never cost an account.
 8. **SCP Region probe.** Evaluate org SCPs (deny on `aws:RequestedRegion`) to predict denied Regions. Probe once per
-   (policy chain, Region). If the deny is confirmed, mark the remaining units skipped with the gap `scp_denied_region`, naming the
+   (policy chain, Region), or per account when the deny has other conditions. If the deny is confirmed, mark the remaining units skipped with the gap `scp_denied_region`, naming the
    policy ARN.
 9. **Partial Organizations access.** If the tree is readable but `ListPolicies` or `DescribePolicy` is denied, record a guardrail gap
    and continue. If DescribeOrganization is denied, the caller's account becomes an organization of one, with a gap.

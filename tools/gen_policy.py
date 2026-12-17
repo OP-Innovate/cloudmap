@@ -11,7 +11,7 @@ Layout (recorded in deploy/iam/manifest.json):
     ``prefix:Verb*`` when the vendored SAR says every action it matches today is List/Read and not data plane
     (``sar.json`` wildcard_safe) and no denied action matches it;
   * managed policies are limited to 6,144 non-whitespace characters, so the statements are packed into as many
-    policies as needed, the explicit Deny first (``cloudmap-readonly.json`` always carries it);
+    policies as needed, the explicit Deny first (``cloudmap-readonly.json``, continued in the next file when long);
   * gated calls (reports, Cloud Control deep sweep, Cost Explorer, Resource Explorer ListResources) and access
     calls are not granted here;
   * the explicit Deny covers the IAM action of every hard-denied (service, op). ``s3:GetObject`` and
@@ -137,9 +137,14 @@ def deny_statements(deny: list[str]) -> list[dict]:
 
 def pack(p: dict) -> list[dict]:
     """Policies of at most BUDGET non-whitespace characters: the Deny first, then the allows in sorted order."""
-    policies = [{"Version": "2012-10-17", "Statement": deny_statements(p["deny"])}]
-    if _size(policies[0]) > BUDGET:
-        raise SystemExit("the Deny statements alone exceed the managed-policy size limit")
+    policies = [{"Version": "2012-10-17", "Statement": deny_statements([])}]
+    for a in p["deny"]:
+        acts = policies[-1]["Statement"][0]["Action"]
+        acts.append(a)
+        if _size(policies[-1]) > BUDGET:
+            acts.pop()
+            policies.append({"Version": "2012-10-17", "Statement": [
+                {"Sid": f"DenyDataAndCredentialReads{len(policies) + 1}", "Effect": "Deny", "Action": [a], "Resource": "*"}]})
     cur: list[str] = []
 
     def stmt(n, acts):
@@ -178,7 +183,7 @@ def render(p: dict | None = None) -> dict[str, str]:
         "layout": ("SecurityAudit plus the allowlist's read actions it lacks: exact actions, or prefix:Verb* where "
                    "the vendored SAR says every matching action is List/Read and not data plane and no denied "
                    "action matches. Split to stay under 6,144 characters per managed policy; the explicit Deny "
-                   "is in the first policy."),
+                   "comes first, over as many policies as it needs."),
         "getobject_deny": {"Action": "s3:GetObject", "NotResource": TRAIL_OBJECT_ARN,
                            "note": "denied everywhere except CloudTrail log objects (room for D7 in W3)"},
         "listbucket_deny": {"Action": "s3:ListBucket", "Condition": {"StringNotLike": {"s3:prefix": TRAIL_PREFIXES}}},

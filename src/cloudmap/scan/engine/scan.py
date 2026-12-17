@@ -471,9 +471,9 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
         raise UnusableInput(f"SQLite {'.'.join(map(str, sq))} is too old: cloudmap needs >= {'.'.join(map(str, MIN_SQLITE))}")
     if opts.work:
         work = Path(opts.work).expanduser()
-    elif opts.out:
+    elif opts.out and not opts.plan:       # --plan must not replace the work DB an interrupted scan left
         work = default_work_path(opts.out)
-    else:                                  # --plan without --out: a throw-away work DB, removed afterwards
+    else:                                  # --plan: a throw-away work DB, removed afterwards
         work = default_work_dir() / f"plan-{uuid.uuid4().hex[:12]}.work.sqlite"
     warnings = []
     for what, p in (("work DB", work), ("output", Path(opts.out) if opts.out else None)):
@@ -936,8 +936,15 @@ class Scan:
                                                o.external_id, rank=10))
         if o.sso_start_url:
             from ..access.sso import SSOProvider
-            prov = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1", cache_dir=o.sso_cache_dir)
-            ps = prov.principals()
+            try:
+                ps = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1",
+                                 cache_dir=o.sso_cache_dir).principals()
+            except Exception as e:  # noqa: BLE001  (never stop: the other principals still scan)
+                ps, msg = [], self.redactor.redact_text(str(e)[:300])
+                self.banners.append(f"SSO NOT READ: {type(e).__name__}: {msg}; scanned without SSO principals")
+                self.add_gap(make_gap("capture_gap", "sso|*|principals", severity="major",
+                                      detail={"error": type(e).__name__, "message": msg,
+                                              "meaning": "accounts only SSO reaches were not read: unknown, not empty"}))
             self.planner.add(*ps)
             if ps:
                 self.banners.append("sso principals: client-side read-only only (no session policy possible)")
@@ -1442,10 +1449,11 @@ class Scan:
         return out
 
     def scp_regions(self) -> None:
-        """Predict Region denies from the stored SCPs (aws:RequestedRegion), probe once per (policy chain, Region) with
-        ec2:DescribeRegions in that Region (the lowest account id of the chain; a control call in a Region the chain
-        allows tells an SCP deny from a missing IAM permission), and hand confirmed denies to the engine, which skips
-        the calls they cover (scp_denied_region gap naming the policy ARN). Inconclusive probes change nothing."""
+        """Predict Region denies from the stored SCPs (aws:RequestedRegion), probe once per (policy chain, Region), or
+        per account when the deny has other conditions, with ec2:DescribeRegions in that Region (the lowest account id; a
+        control call in a Region the chain allows tells an SCP deny from a missing IAM permission), and hand
+        confirmed denies to the engine, which skips the calls they cover (scp_denied_region gap naming the policy ARN).
+        Inconclusive probes change nothing."""
         preds = self.scp_predictions(lambda a: self.regions_for.get(a, []))
         groups: dict[tuple, list] = {}
         for acct in sorted(self.prepared):
@@ -1459,9 +1467,11 @@ class Scan:
                 self.scp_status[(acct, r)] = st
                 if rp and pred in ("DENY", "PARTIAL", "CONDITIONAL") and \
                         any(regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"] + rp["conditional"]):
-                    groups.setdefault((p["chain_key"], r), []).append(acct)
+                    # a deny with other conditions (aws:PrincipalArn, ...) may spare one account: each is probed
+                    sure = any(regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"])
+                    groups.setdefault((p["chain_key"], r, "" if sure else acct), []).append(acct)
         gate = ScpGate()
-        for (ck, r), accts in sorted(groups.items()):
+        for (ck, r, own), accts in sorted(groups.items()):
             rep_acct = accts[0]
             res = self._scp_probe(rep_acct, r, preds[rep_acct])
             self.scp_probes.append({"chain_key": ck, "region": r, "account": rep_acct, "accounts": list(accts), **res})
@@ -1474,8 +1484,11 @@ class Scan:
                     continue
                 rp = preds[a]["regions"][r]
                 ents = [{"policy_id": pid, "arn": (self.org.policies.get(pid) or {}).get("arn"), "statement": x}
-                        for pid, x in rp["statements"] + rp["conditional"]
+                        for pid, x in (rp["conditional"] if own else rp["statements"])
                         if regions_mod.covers(x, regions_mod.PROBE_ACTION)]
+                if own and len(ents) > 1:       # which of them denied is unknown: skip nothing, every call is asked
+                    st["scp_denied"] = None
+                    continue
                 gate.add(a, r, ents)
                 arns = sorted({e["arn"] or e["policy_id"] for e in ents})
                 blind = any(regions_mod.denies_everything(e["statement"]) for e in ents)

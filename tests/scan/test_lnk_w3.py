@@ -522,7 +522,7 @@ class FeedEngine(unittest.TestCase):
                 rc, js = feed()
                 self.assertEqual(rc, 0)
                 r1 = js[-1]
-                self.assertEqual((r1["sources"], r1["events"], r1["stale"]), (["lookup-events", "config-history"], 1, []))
+                self.assertEqual((r1["sources"], r1["events"], r1["stale"]), (["org-trail", "lookup-events", "config-history"], 1, []))
                 self.assertEqual(r1["scopes"], [[mgmt, "us-east-1", "AWS::EC2::VPC"]])
                 self.assertTrue((d / "cat" / "recollect" / f"{mgmt}-us-east-1.cmap.sqlite").is_file())
                 self.assertEqual(feed()[1][-1]["events"], 1)                           # a second run continues from the first

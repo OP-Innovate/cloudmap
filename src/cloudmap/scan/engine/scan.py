@@ -59,6 +59,7 @@ from .trail import trail_scopes
 
 TIER_RANK = {"curated": 0, "discovery": 1, "modeldriven": 2}
 TIER_B = ("modeldriven",)
+RUNTIME_GATES = frozenset({"active_index"})     # opened by the scan itself (note_active_index), never by a flag
 SCOPE_RANK = {"discovery": 0, "org": 1, "global": 2, "regional": 3}
 VERSION = "0.1.0"
 MIN_PYTHON = (3, 12)
@@ -145,6 +146,9 @@ class ScanOptions:
     encrypt_to: list = field(default_factory=list)    # age recipients: outputs are encrypted, the work DB is deleted
     export: str | None = None              # JSON lines of every inventory row
     secret_scan: bool = False              # engine/secretscan.py
+    # ADDED (breadth): Tier B evidence-first rotation (discovery/evidence.py)
+    previous: str | None = None            # last sealed inventory: its meta `longtail_rotation` says where the probe continues
+    longtail_cycle: int = 7                # scans per full long-tail probe cycle (0: no long-tail probe)
 
     @property
     def gates(self) -> frozenset:
@@ -698,6 +702,8 @@ class Scan:
         self.sweeps: list = []
         self.sweep_results: dict[str, dict] = {}     # sweep name -> {(account, region, type): {"ids", "completeness"}}
         self.sweep_lock = threading.Lock()
+        self.sweep_status: dict[tuple, tuple] = {}   # (sweep, account, Region) -> (status, reason): "not_enabled", ...
+        self.rotation: dict | None = None            # Tier B long-tail rotation (discovery/evidence.py)
         self.planner: Planner | None = None
         self.org: OrgDiscovery | None = None
         self.exit_code = 0
@@ -765,7 +771,7 @@ class Scan:
             svc = getattr(w, "service", None) or (services_of(w) or ("",))[0]
             for op in getattr(w, "ops", ()) or ():
                 allow.add((svc, op) if isinstance(op, str) else tuple(op))
-        refused = sorted(k for k in allow if gate_of(*k) and gate_of(*k) not in o.gates)
+        refused = sorted(k for k in allow if gate_of(*k) and gate_of(*k) not in o.gates | RUNTIME_GATES)
         allow -= set(refused)             # gated ops never join the allowlist while their gate is off (R1)
         self.gated_out = refused
         self.guard = self._make_guard(allow)
@@ -901,6 +907,12 @@ class Scan:
             if res:
                 types = tuple(sorted(set(getattr(c, "types", None) or ()) | {getattr(c, "type", "")}))
                 self.res_redact[(name, types)] = tuple(res)
+        for sw in list(self.sweeps):         # sweeps may declare `redact` too (tag values, resource properties)
+            try:
+                rules += spec_redact_rules(sw)[0]
+            except ValueError as e:
+                self._not_loaded(f"redact:sweep:{getattr(sw, 'name', '?')}", f"sweep {getattr(sw, 'name', '?')} not run: {e}", e)
+                self.sweeps.remove(sw)
         if rules:
             self.redactor.add_rules(rules)
         self.collectors = keep
@@ -920,7 +932,7 @@ class Scan:
             gate = getattr(sw, "gate", None)
             implied = {gate_of(*(op if not isinstance(op, str) else (getattr(sw, "service", ""), op)))
                        for op in getattr(sw, "ops", ()) or ()} - {None}
-            if (gate and gate not in o.gates) or (implied - set(o.gates)):
+            if (gate and gate not in o.gates) or (implied - set(o.gates) - RUNTIME_GATES):
                 continue                      # gated and the gate is off: not run, its ops never join the allowlist
             if name in seen:
                 continue
@@ -1190,6 +1202,8 @@ class Scan:
                                               "verdict": "unknown", "meaning": "unknown, not assumed clean"},
                                       principals_tried=tried))
             if isinstance(rows, SweepRows):
+                if rows.status:
+                    self.sweep_status[(name, account, region)] = (rows.status, rows.reason)
                 if rows.status == "unavailable":
                     self.add_gap(make_gap("source_unavailable", f"{account}|{region}|sweep:{name}", account=account,
                                           region=region, severity="major", call=ukey,
@@ -1808,11 +1822,16 @@ class Scan:
             tier_a = [c for c in self.collectors if (getattr(c, "tier", None) or "curated") not in TIER_B]
             tier_b = [c for c in self.collectors if (getattr(c, "tier", None) or "curated") in TIER_B]
             self.run_phase("collection:tier-a", tier_a)
+            from ..discovery import evidence
+            tier_b = evidence.plan_tier_b(self, tier_b)       # evidence sweeps first, then what Tier B collects
             self.run_phase("collection:tier-b", tier_b)
-            self.run_phase("sweeps", [s for s in self.sweeps if getattr(s, "phase", "sweeps") != "cloudtrail"], kind="sweep")
+            evidence.finish(self)
+            self.run_phase("sweeps", [s for s in self.sweeps if getattr(s, "phase", "sweeps") == "sweeps"], kind="sweep")
             self.run_cloudtrail_phase()
             self._enter("edges")
             self.finalize_records()
+            from ..audit.reconcile import discover_only
+            discover_only(self)                               # sightings nobody collected: discovered-only rows
             self.build_edges()
             self.queue.stage("edges", "done")
             self._enter("audit")

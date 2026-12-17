@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit6",
       "Effect": "Allow",
       "Action": [
-        "ssm:GetOpsSummary",
-        "ssm:GetPatchBaseline",
         "ssm:GetPatchBaselineForPatchGroup",
         "ssm:GetResourcePolicies",
         "ssm:List*",
@@ -60,7 +58,6 @@
         "wisdom:Get*",
         "wisdom:List*",
         "workdocs:Describe*",
-        "workdocs:Get*",
         "workmail:Describe*",
         "workmail:Get*",
         "workmail:List*",

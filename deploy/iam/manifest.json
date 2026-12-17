@@ -10,12 +10,12 @@
   "cloudmap-readonly-7"
  ],
  "counts": {
-  "allow_entries": 1012,
-  "allow_wildcards": 371,
-  "allowlist_universe_pairs": 5634,
+  "allow_entries": 1010,
+  "allow_wildcards": 370,
+  "allowlist_universe_pairs": 5494,
   "deny_actions": 273,
-  "granted_read_actions": 5284,
-  "not_in_securityaudit": 3091
+  "granted_read_actions": 5277,
+  "not_in_securityaudit": 3085
  },
  "decrypt_deny": {
   "Action": "kms:Decrypt",
@@ -126,11 +126,11 @@
  "size_limit": 6144,
  "sizes": {
   "cloudmap-readonly-2.json": 5988,
-  "cloudmap-readonly-3.json": 5989,
-  "cloudmap-readonly-4.json": 5957,
-  "cloudmap-readonly-5.json": 5972,
-  "cloudmap-readonly-6.json": 5986,
-  "cloudmap-readonly-7.json": 1750,
+  "cloudmap-readonly-3.json": 6000,
+  "cloudmap-readonly-4.json": 5965,
+  "cloudmap-readonly-5.json": 5976,
+  "cloudmap-readonly-6.json": 5978,
+  "cloudmap-readonly-7.json": 1691,
   "cloudmap-readonly.json": 5996
  },
  "source": {

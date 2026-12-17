@@ -206,7 +206,7 @@ class TestPhasesSweepsBudgets(unittest.TestCase):
                 code, res = run_scan(ScanOptions(
                     out=str(d / "ph.cmap.sqlite"), work=str(d / "ph.work"), role_template=TEMPLATE, regions=REGIONS,
                     collectors=[], management_account=mgmt, extra_collectors=[VpcProbe()],
-                    extra_sweeps=[TagSweep(), RecorderSweep(), DeepSweep(), CostSweep(), TrailSweep()], trail_max_pages=2))
+                    extra_sweeps=[TagSweep(), RecorderSweep(), DeepSweep(), CostSweep(), TrailSweep()], trail_max_pages=2, sweeps=[]))
         self.assertEqual(code, 0)
         s = res["scan"]
         self.assertEqual(s.phases, ["discovery", "collection:tier-a", "collection:tier-b", "sweeps", "cloudtrail",

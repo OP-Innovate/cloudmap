@@ -13,7 +13,6 @@
         "backup:ListScanJobs",
         "backup:ListTieringConfigurations",
         "batch:Describe*",
-        "batch:GetJobQueueSnapshot",
         "batch:List*",
         "bcm-dashboards:Get*",
         "bcm-dashboards:List*",
@@ -193,7 +192,8 @@
         "deadline:ListQueueLimitAssociations",
         "deadline:ListQueueMembers",
         "deadline:ListQueues",
-        "deadline:ListStorageProfiles"
+        "deadline:ListStorageProfiles",
+        "deadline:ListStorageProfilesForQueue"
       ],
       "Resource": "*"
     }

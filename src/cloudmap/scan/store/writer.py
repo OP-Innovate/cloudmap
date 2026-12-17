@@ -374,7 +374,7 @@ def write_inventory(scan, out) -> dict:
             disc.append(f"tier:{rec.tier}")
         res_rows[uid] = (uid, "aws", ORG, PART, rec.account, ORG, rec.region, rec.type, canon.dumps([str(p) for p in rec.id_parts]),
                          str(rec.provider_id), res.arn, res.unique_id, name, res.parent_uid or derived_parent.get(uid),
-                         "partial" if partial else "recorded",
+                         "discovered_only" if rec.tier == "sweep" else "partial" if partial else "recorded",
                          None, "unknown", canon.dumps(disc), _cj(cfg), canon.dumps(supp), canon.dumps(tags), az, az_id, created,
                          captured_at, cfg_sha, canon.sha256_hex(stable), rec.collector, rec.collector_version,
                          cid(rec.src_ukey), rec.src_ptr)
@@ -651,6 +651,9 @@ def write_inventory(scan, out) -> dict:
             r["deny_policy_type"], r["deny_policy_arn"], r["skip_reason"], r["accepted_exception"], r["started_at"],
             r["duration_ms"], cid_first.get(r["first_call"]) if r["first_call"] else None,
             cid(r["last_call"]) if r["last_call"] else None)
+    for t in ("reconciliation", "source_capability", "source_observation", "cost_signal"):    # breadth rows, in column order
+        for r in cov.get(t, ()):
+            add(t, *r)
     seen = set()
     for g in sorted(cov["gaps"], key=lambda g: (g["kind"], g["subject"])):
         kind, subject, detail = storage_gap(g["kind"], g["subject"], g.get("detail"))
@@ -700,7 +703,7 @@ def write_inventory(scan, out) -> dict:
                  ("canon", canon.CANON_ID), ("scan_id", scan.scan_id), ("org_key", org_key), ("fp_key_id", redactor.kid),
                  ("redaction_policy_version", "1"),
                  ("marker_format", "cmap:redacted:v1:<kind>:hmac-sha256:<kid>:<32hex>:len=<bucket>:rule=<rule_id>"),
-                 ("generator", "src/cloudmap/scan")):
+                 ("generator", "src/cloudmap/scan"), *((k, canon.dumps(v)) for k, v in sorted(cov.get("meta", {}).items()))):
         add("meta", k, v)
 
     # ------------------------------------------------------------ write + seal

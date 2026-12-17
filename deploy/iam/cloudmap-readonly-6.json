@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit5",
       "Effect": "Allow",
       "Action": [
-        "omics:GetAnnotationStoreVersion",
-        "omics:GetBatch",
         "omics:GetConfiguration",
         "omics:GetReferenceStore",
         "omics:GetRun",
@@ -219,7 +217,9 @@
         "ssm:GetMaintenanceWindowExecution",
         "ssm:GetMaintenanceWindowTask",
         "ssm:GetOpsItem",
-        "ssm:GetOpsMetadata"
+        "ssm:GetOpsMetadata",
+        "ssm:GetOpsSummary",
+        "ssm:GetPatchBaseline"
       ],
       "Resource": "*"
     }

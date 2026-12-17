@@ -137,6 +137,7 @@ SOURCE_DEFAULTS = {   # source -> SourceBudget kwargs (overridden from ScanOptio
     "cloudtrail": {"max_pages": TRAIL_MAX_PAGES, "max_bytes": TRAIL_MAX_BYTES},
     "trail_logs": {"max_bytes": TRAIL_MAX_BYTES},     # S3 log objects: compressed bytes; one page per object
     "cost_explorer": {"max_requests": COST_MAX_REQUESTS},
+    "config_query": {"max_pages": 200},      # SelectResourceConfig per account and Region: 200 pages x 100 rows
 }
 # calls charged to a source even when the caller did not name it (defence in depth)
 SERVICE_SOURCE = {"ce": "cost_explorer"}

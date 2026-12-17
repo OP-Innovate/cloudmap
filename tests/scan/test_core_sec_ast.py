@@ -15,7 +15,7 @@ import unittest
 
 SRC = env.SRC
 SESSIONS = "cloudmap/scan/engine/sessions.py"
-MODEL_ONLY = {"cloudmap/scan/collectors/modeldriven/classify.py", "cloudmap/scan/collectors/modeldriven/graph.py"}
+MODEL_ONLY: set[str] = set()
 
 
 def _dotted(node) -> str:

@@ -5,7 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit4",
       "Effect": "Allow",
       "Action": [
-        "iotsitewise:DescribeAssetModelCompositeModel",
         "iotsitewise:DescribeAssetProperty",
         "iotsitewise:DescribeBulkImportJob",
         "iotsitewise:DescribeDataset",
@@ -218,7 +217,9 @@
         "observabilityadmin:List*",
         "odb:Get*",
         "odb:List*",
-        "omics:GetAnnotationStore"
+        "omics:GetAnnotationStore",
+        "omics:GetAnnotationStoreVersion",
+        "omics:GetBatch"
       ],
       "Resource": "*"
     }

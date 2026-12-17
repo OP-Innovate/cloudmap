@@ -109,6 +109,9 @@ def build_parser():
     s.add_argument("--export", metavar="FILE", help="also write every inventory row as JSON lines")
     s.add_argument("--secret-scan", action="store_true",
                    help="look for secrets in user data and environment values, in memory; only location and rule are kept")
+    s.add_argument("--previous", help="the last sealed inventory: the Tier B long-tail probe continues from its rotation state")
+    s.add_argument("--longtail-cycle", type=int, default=7, metavar="N",
+                   help="scans per full Tier B long-tail probe cycle (default 7; 0 = no probe)")
     s.add_argument("--strict", action="store_true", help="exit 3 when gaps nobody accepted remain")
     s.add_argument("--accept-gap", action="append", default=[], metavar="KIND[:SUBJECT_GLOB]",
                    help="with --strict: gaps accepted (do not cause exit 3)")
@@ -156,7 +159,7 @@ def main(argv=None) -> int:
                        cost_evidence=a.cost_evidence, trail_max_pages=a.trail_max_pages,
                        trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress and not a.plan,
                        plan=a.plan, operator=a.operator, encrypt_to=a.encrypt_to, export=a.export,
-                       secret_scan=a.secret_scan)
+                       secret_scan=a.secret_scan, previous=a.previous, longtail_cycle=a.longtail_cycle)
     code, res = run_scan(opts)
     if code == 2:
         return 2

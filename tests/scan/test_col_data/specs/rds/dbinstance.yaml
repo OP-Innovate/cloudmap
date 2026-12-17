@@ -1,0 +1,9 @@
+# test-only twin of curated/data.py DBInstance
+type: AWS::RDS::DBInstance
+service: rds
+scope: regional
+enumerate:
+  op: DescribeDBInstances
+  items: "DBInstances[]"
+  id: DBInstanceIdentifier
+arn: configuration.DBInstanceArn

@@ -1,0 +1,19 @@
+# test-only: per-call Region routing (the S3 pattern of collectors.md section 4)
+type: Test::S3::RoutedBucket
+service: s3
+scope: global
+enumerate:
+  op: ListBuckets
+  items: "Buckets[]"
+  id: Name
+detail:
+  - op: GetBucketLocation
+    params: {Bucket: "{id}"}
+    capture: {region: "LocationConstraint || 'us-east-1'"}
+    stage: 0
+  - op: GetBucketPolicy
+    params: {Bucket: "{id}"}
+    region: "{vars.region}"
+    stage: 1
+    on_error: {NoSuchBucketPolicy: absent}
+absent_codes: [NoSuchBucketPolicy]

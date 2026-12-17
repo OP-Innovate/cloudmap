@@ -6,7 +6,7 @@ rules or EventBridge targets; the feed only reads what the customer already has.
 
 `feed` writes its re-collected scopes as small sealed inventories under DIR/recollect/ (never as catalog snapshots: they are
 partial). Every full scan is diffed against the last snapshot; a change the feed did not announce is `missed_by_change_feed`.
-The org-trail source needs a fetch function wired by the caller (`run_feed(org_trail=...)`).
+The org-trail source runs first (`changefeed.org_trail_via_scan`); LookupEvents is the fallback when it is incomplete.
 """
 from __future__ import annotations
 
@@ -137,7 +137,9 @@ def main(argv=None) -> int:
         base = cat.resolve("latest")
         since = dt.datetime.fromisoformat(cat.con.execute("SELECT started_at FROM snapshot WHERE scan_id=?", (base,)).fetchone()[0]
                                       .replace("Z", "+00:00"))
-        res = changefeed.run_feed(cat, lookup=lambda: changefeed.lookup_via_scan(opts),
+        now = dt.datetime.now(dt.timezone.utc)
+        res = changefeed.run_feed(cat, org_trail=lambda: changefeed.org_trail_via_scan(opts, since, now),
+                                  lookup=lambda: changefeed.lookup_via_scan(opts),
                                   config_history=lambda: changefeed.config_via_scan(opts, history_targets(cat, base), since),
                                   recollect=recollect_scan(opts, Path(cat.con.execute("PRAGMA database_list").fetchone()[2]).parent / "recollect"))
         print(json.dumps({k: v for k, v in res.items() if k != "gaps"}, sort_keys=True, default=str))

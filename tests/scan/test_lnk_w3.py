@@ -549,3 +549,48 @@ class FeedEngine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OrgTrailEngine(unittest.TestCase):
+    """Source 1 end to end: real engine, guard trail scopes (D7) and moto S3. Size first, denial falls back, events reduced."""
+
+    def setup_trail(self, n_objects=2):
+        import boto3
+        from test_core_w1_scan import _estate
+        _, mgmt, _ = _estate(0)
+        org = boto3.client("organizations", region_name="us-east-1").describe_organization()["Organization"]["Id"]
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="org-trail-logs")
+        boto3.client("cloudtrail", region_name="us-east-1").create_trail(
+            Name="org", S3BucketName="org-trail-logs", IsOrganizationTrail=True, IsMultiRegionTrail=True)
+        day = dt.datetime.now(dt.timezone.utc)
+        for i in range(n_objects):
+            recs = {"Records": [{"eventID": f"e{i}", "eventTime": f"{day:%Y-%m-%d}T00:00:0{i}Z", "eventSource": "ec2.amazonaws.com",
+                                 "eventName": "CreateVpc", "awsRegion": "us-east-1", "recipientAccountId": mgmt, "readOnly": False,
+                                 "requestParameters": {"Password": "hunter2"}, "userIdentity": {"type": "IAMUser", "arn": "arn:x"}},
+                                {"eventID": f"r{i}", "eventName": "DescribeVpcs", "readOnly": True, "eventTime": "t"}]}
+            s3.put_object(Bucket="org-trail-logs", Body=gzip.compress(json.dumps(recs).encode()),
+                          Key=f"AWSLogs/{org}/{mgmt}/CloudTrail/us-east-1/{day:%Y/%m/%d}/{mgmt}_CloudTrail_{i}.json.gz")
+        s3.put_object(Bucket="org-trail-logs", Key="secrets/not-a-log.json.gz", Body=b"hunter2")
+        return day - dt.timedelta(hours=1), day
+
+    def test_org_trail_read_size_first_and_denied_falls_back(self):
+        from moto import mock_aws
+        with mock_aws():
+            since, now = self.setup_trail()
+            d = env.scratch("lnk3-orgtrail-ok")
+            f = cf.org_trail_via_scan(_opts(d), since, now)
+            self.assertEqual((f.complete, sorted(f.events)), (True, ["e0", "e1"]), f.notices)   # read-only events dropped
+            self.assertNotIn("hunter2", json.dumps(f.events))
+            d = env.scratch("lnk3-orgtrail-big")
+            f = cf.org_trail_via_scan(_opts(d, trail_max_bytes=10), since, now)
+            self.assertEqual((f.complete, f.events, {g["kind"] for g in f.gaps}), (False, {}, {"source_over_budget"}))
+            self.assertTrue(any(n.startswith("TOO LARGE") for n in f.notices), f.notices)
+            con = sqlite3.connect(d / "o.cmap.sqlite")
+            self.assertEqual(con.execute("SELECT count(*) FROM api_call WHERE operation='GetObject'").fetchone()[0], 0)
+            d = env.scratch("lnk3-orgtrail-denied")
+            with chaos_rules([{"service": "s3", "op": "GetObject", "error": "AccessDenied"}]):
+                f = cf.org_trail_via_scan(_opts(d), since, now)
+            self.assertFalse(f.complete)
+            self.assertEqual(f.events, {})
+            self.assertTrue(any("PERMISSION REQUIRED" in n and "s3:GetObject" in n for n in f.notices), f.notices)

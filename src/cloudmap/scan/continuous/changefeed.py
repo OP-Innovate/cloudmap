@@ -5,7 +5,8 @@ Source 1, the org trail in S3: `read_org_trail` does everything up to the downlo
 with the missing IAM action). Size is summed first and nothing is downloaded over the byte budget. Objects are gunzipped
 and parsed as a stream; only `observed.keep()` fields of write and assume-role events survive, after redaction. Raw log
 objects are never stored.
-Source 2, LookupEvents: the CloudTrail sweep (`lookup_via_scan`). Source 3 (Config history) is not built.
+`org_trail_via_scan` runs it through the engine (sweeps/orgtrail.py), where the guard allows only that trail's log keys.
+Source 2, LookupEvents: the CloudTrail sweep (`lookup_via_scan`). Source 3: Config history (`config_via_scan`).
 The feed never trusts itself: `scheduler.reconcile` measures what it missed. cloudmap creates no trails, rules or targets.
 """
 from __future__ import annotations
@@ -119,7 +120,7 @@ def read_org_trail(trails, org_id, accounts, regions, since, now, fetch, max_byt
     return f
 
 
-def _scan_feed(opts, source, **kw) -> Feed:
+def _scan_feed(opts, source, done=None, **kw) -> Feed:
     import shutil
     import tempfile
     from dataclasses import replace
@@ -137,7 +138,17 @@ def _scan_feed(opts, source, **kw) -> Feed:
         back = min((e["eventTime"] for e in ev.values()), default=None)
         notices.append(f"TOO LARGE: {source} read events back to {back}; older changes are unknown, not absent"
                        if back else f"TOO LARGE: {source} read no events before its budget ended; the window is unknown")
-    return Feed(source, ev, notices, gaps, complete=not gaps and code == 0)
+    return Feed(source, ev, notices, gaps, complete=not gaps and code == 0 and (done is None or done()))
+
+
+def org_trail_via_scan(opts, since, now) -> Feed:
+    """Source 1 through the normal engine: the trail and bucket collectors (to know the trail and who owns its bucket), then
+    the org-trail sweep in the CloudTrail phase, where the guard opens exactly that trail's log keys (D7)."""
+    from ..collectors.curated.data import Trail
+    from ..collectors.curated.s3 import Bucket
+    from ..sweeps.orgtrail import OrgTrailSweep
+    sw = OrgTrailSweep(since, now)
+    return _scan_feed(opts, "org-trail", done=sw.complete, sweeps=[], extra_sweeps=[sw], extra_collectors=[Trail(), Bucket()])
 
 
 def lookup_via_scan(opts) -> Feed:

@@ -135,7 +135,7 @@ class TestSweepsAndReconciliation(unittest.TestCase):
 
     def test_sweeps_loaded_and_ran_in_evidence_phase_first(self):
         s = self.s1
-        self.assertEqual(sorted(w.name for w in s.sweeps), ["cloudcontrol", "config", "resourceexplorer", "tagging"])
+        self.assertEqual(sorted(w.name for w in s.sweeps), ["cloudcontrol", "cloudtrail", "config", "resourceexplorer", "tagging"])
         self.assertEqual(s.phases[:4], ["discovery", "collection:tier-a", "evidence", "collection:tier-b"])
         self.assertLess(s.phases.index("collection:tier-b"), s.phases.index("sweeps"))
         self.assertEqual(s.sweep_results["tagging"][(self.est.mgmt, REGION, "ec2:vpc")]["completeness"], "tagged-only")

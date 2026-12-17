@@ -78,7 +78,7 @@ class TestInterfaces(unittest.TestCase):
         rows = S().on_result(None, None, {})
         self.assertEqual(rows.items(), [(("1", "us-east-1", "AWS::EC2::VPC"), ["arn:a", "arn:b"])])
         self.assertEqual(services_of(S()), ("resourcegroupstaggingapi",))
-        self.assertEqual(load_sweeps(), [])          # no sweeps package yet: no sweeps, no error
+        self.assertTrue(all(isinstance(w, Sweep) for w in load_sweeps()))      # every shipped sweep loads, no error
         self.assertEqual(load_sweeps.errors, [])
 
     def test_gated_ops(self):

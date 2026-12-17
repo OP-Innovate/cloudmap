@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit4",
       "Effect": "Allow",
       "Action": [
-        "iotsitewise:DescribeAssetCompositeModel",
-        "iotsitewise:DescribeAssetModel",
         "iotsitewise:DescribeAssetModelCompositeModel",
         "iotsitewise:DescribeAssetProperty",
         "iotsitewise:DescribeBulkImportJob",
@@ -217,7 +215,10 @@
         "nova-act:List*",
         "oam:List*",
         "observabilityadmin:Get*",
-        "observabilityadmin:List*"
+        "observabilityadmin:List*",
+        "odb:Get*",
+        "odb:List*",
+        "omics:GetAnnotationStore"
       ],
       "Resource": "*"
     }

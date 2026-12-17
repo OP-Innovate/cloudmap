@@ -5,7 +5,6 @@
       "Sid": "DenyDataAndCredentialReads2",
       "Effect": "Deny",
       "Action": [
-        "mechanicalturk:GetFileUploadURL",
         "mediaconnect:DescribeFlowSourceThumbnail",
         "mediaconnect:GetRouterInputThumbnail",
         "medialive:DescribeThumbnails",
@@ -36,7 +35,6 @@
         "redshift-serverless:GetCredentials",
         "redshift:GetClusterCredentials",
         "redshift:GetClusterCredentialsWithIAM",
-        "resource-explorer-2:Search",
         "route53globalresolver:ListTagsForResource",
         "s3:GetDataAccess",
         "s3:GetObjectAcl",
@@ -211,7 +209,9 @@
         "backup:ListRecoveryPointsByLegalHold",
         "backup:ListRecoveryPointsByResource",
         "backup:ListReportJobs",
-        "backup:ListReportPlans"
+        "backup:ListReportPlans",
+        "backup:ListRestoreAccessBackupVaults",
+        "backup:ListRestoreJobSummaries"
       ],
       "Resource": "*"
     }

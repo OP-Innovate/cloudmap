@@ -102,7 +102,10 @@ def plan() -> dict:
             not_granted.add(f"{svc}:{op} -> {action} ({level or 'no level in SAR'}"
                             + ("; SecurityAudit grants it)" if in_sa(action) else ")"))
 
-    deny = sorted({A.iam_action(s, o) for s, o in G.HARD_DENY} - CONDITIONAL_DENY)
+    # one IAM action can authorise both a refused and an allowed operation (apigateway:GET): IAM cannot tell them
+    # apart, so the Deny leaves it out and the guard alone refuses the operation
+    needed = {A.iam_action(s, o) for s, o in universe if not G.hard_denied(s, o)}
+    deny = sorted({A.iam_action(s, o) for s, o in G.HARD_DENY} - CONDITIONAL_DENY - needed)
     conflicts = sorted(granted & (set(deny) | CONDITIONAL_DENY))
     if conflicts:
         raise SystemExit(f"granted actions that are also denied: {conflicts}")

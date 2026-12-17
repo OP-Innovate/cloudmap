@@ -13,7 +13,7 @@
   "allow_entries": 1012,
   "allow_wildcards": 371,
   "allowlist_universe_pairs": 5634,
-  "deny_actions": 275,
+  "deny_actions": 273,
   "granted_read_actions": 5284,
   "not_in_securityaudit": 3091
  },
@@ -125,13 +125,13 @@
  "not_granted_note": "allowlisted ops left out: SAR has no access level for them, it is not List/Read, or the IAM action is not read-named (it may also authorise data access)",
  "size_limit": 6144,
  "sizes": {
-  "cloudmap-readonly-2.json": 5979,
-  "cloudmap-readonly-3.json": 5980,
-  "cloudmap-readonly-4.json": 5963,
-  "cloudmap-readonly-5.json": 5997,
-  "cloudmap-readonly-6.json": 5998,
-  "cloudmap-readonly-7.json": 1788,
-  "cloudmap-readonly.json": 5979
+  "cloudmap-readonly-2.json": 5988,
+  "cloudmap-readonly-3.json": 5989,
+  "cloudmap-readonly-4.json": 5957,
+  "cloudmap-readonly-5.json": 5972,
+  "cloudmap-readonly-6.json": 5986,
+  "cloudmap-readonly-7.json": 1750,
+  "cloudmap-readonly.json": 5996
  },
  "source": {
   "sar": {

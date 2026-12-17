@@ -5,9 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit5",
       "Effect": "Allow",
       "Action": [
-        "odb:Get*",
-        "odb:List*",
-        "omics:GetAnnotationStore",
         "omics:GetAnnotationStoreVersion",
         "omics:GetBatch",
         "omics:GetConfiguration",
@@ -220,7 +217,9 @@
         "ssm:GetInventorySchema",
         "ssm:GetMaintenanceWindow",
         "ssm:GetMaintenanceWindowExecution",
-        "ssm:GetMaintenanceWindowTask"
+        "ssm:GetMaintenanceWindowTask",
+        "ssm:GetOpsItem",
+        "ssm:GetOpsMetadata"
       ],
       "Resource": "*"
     }

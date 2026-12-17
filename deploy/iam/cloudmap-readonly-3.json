@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit2",
       "Effect": "Allow",
       "Action": [
-        "backup:ListRestoreAccessBackupVaults",
-        "backup:ListRestoreJobSummaries",
         "backup:ListRestoreJobs",
         "backup:ListRestoreJobsByProtectedResource",
         "backup:ListRestoreTestingPlans",
@@ -192,7 +190,10 @@
         "deadline:ListMonitors",
         "deadline:ListQueueEnvironments",
         "deadline:ListQueueFleetAssociations",
-        "deadline:ListQueueLimitAssociations"
+        "deadline:ListQueueLimitAssociations",
+        "deadline:ListQueueMembers",
+        "deadline:ListQueues",
+        "deadline:ListStorageProfiles"
       ],
       "Resource": "*"
     }

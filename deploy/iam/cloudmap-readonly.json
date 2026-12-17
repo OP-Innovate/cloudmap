@@ -14,7 +14,6 @@
         "aidevops:ListPendingMessages",
         "amplify:GetArtifactUrl",
         "amplifyuibuilder:GetCodegenJob",
-        "apigateway:GET",
         "applicationinsights:DescribeObservation",
         "applicationinsights:DescribeProblemObservations",
         "appsync:GetIntrospectionSchema",
@@ -173,7 +172,8 @@
         "logs:GetQueryResults",
         "logs:ListAnomalies",
         "logs:StartLiveTail",
-        "m2:GetSignedBluinsightsUrl"
+        "m2:GetSignedBluinsightsUrl",
+        "mechanicalturk:GetFileUploadURL"
       ],
       "Resource": "*"
     },

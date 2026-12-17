@@ -5,9 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit3",
       "Effect": "Allow",
       "Action": [
-        "deadline:ListQueueMembers",
-        "deadline:ListQueues",
-        "deadline:ListStorageProfiles",
         "deadline:ListStorageProfilesForQueue",
         "deadline:ListVolumes",
         "detective:BatchGet*",
@@ -234,7 +231,9 @@
         "iotmanagedintegrations:Get*",
         "iotmanagedintegrations:List*",
         "iotsitewise:DescribeApplication",
-        "iotsitewise:DescribeAsset"
+        "iotsitewise:DescribeAsset",
+        "iotsitewise:DescribeAssetCompositeModel",
+        "iotsitewise:DescribeAssetModel"
       ],
       "Resource": "*"
     }

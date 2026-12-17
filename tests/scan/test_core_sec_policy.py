@@ -58,8 +58,11 @@ class TestGeneratedPolicy(unittest.TestCase):
         self.assertEqual(self.policies["cloudmap-readonly.json"]["Statement"][0]["Effect"], "Deny")
         deny = [s for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Deny"]
         denied = {a for s in deny for a in _acts(s)}
+        shared = {"apigateway:GET", "resource-explorer-2:Search"}      # also authorise reads the scanner needs: the
+        self.assertFalse(shared & denied)                              # guard alone refuses the rest
         for svc, op in G.HARD_DENY:
-            self.assertIn(A.iam_action(svc, op), denied, f"{svc}:{op}")
+            if A.iam_action(svc, op) not in shared:
+                self.assertIn(A.iam_action(svc, op), denied, f"{svc}:{op}")
         get = next(s for s in deny if _acts(s) == ["s3:GetObject"])
         self.assertNotIn("Resource", get)
         self.assertEqual(get["NotResource"], "arn:*:s3:::*/AWSLogs/*/CloudTrail/*.json.gz")

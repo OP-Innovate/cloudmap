@@ -5,8 +5,6 @@
       "Sid": "ReadOnlyNotInSecurityAudit6",
       "Effect": "Allow",
       "Action": [
-        "ssm:GetOpsItem",
-        "ssm:GetOpsMetadata",
         "ssm:GetOpsSummary",
         "ssm:GetPatchBaseline",
         "ssm:GetPatchBaselineForPatchGroup",

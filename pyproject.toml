@@ -20,5 +20,6 @@ cloudmap-scan = "cloudmap.scan.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"cloudmap" = ["data/*.json"]
 "cloudmap.inventory" = ["schema.sql", "catalog.json"]
 "cloudmap.scan" = ["collectors/modeldriven/overrides/*.yaml", "collectors/curated/specs/*/*.yaml"]

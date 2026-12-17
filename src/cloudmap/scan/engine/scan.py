@@ -45,7 +45,7 @@ from ..collectors.base import (Call, CallError, Emit, Res, SweepRows, load_colle
 from ..discovery import regions as regions_mod
 from ..discovery.org import OrgDiscovery, OrgEdges
 from ..discovery.regions import SCP_PROBE, ScpGate
-from ..edges.base import EdgeOut, ResourceIndex, load_extractors
+from ..edges.base import EdgeOut, ResourceIndex, ledger_coverage, load_extractors
 from . import offline
 from .budget import COST_MAX_REQUESTS, TRAIL_MAX_BYTES, TRAIL_MAX_PAGES, BudgetSet, TimeBudget
 from .call import CallEngine
@@ -1573,8 +1573,17 @@ class Scan:
             return
         self.run_phase("cloudtrail", trail, kind="sweep")
 
+    def _link_pass(self, name, fn):
+        try:
+            fn(self)
+        except Exception as e:  # noqa: BLE001
+            self.add_gap(make_gap("capture_gap", f"links:{name}", severity="minor", detail={"error": repr(e)[:500]}))
+
     def build_edges(self):
+        from ..edges import xaccount
+        self._link_pass("xaccount", xaccount.apply)      # one canonical row per resource, AZ ids (before the index)
         index = ResourceIndex(sorted(self.records.values(), key=lambda r: r.uid))
+        index.coverage = ledger_coverage(self.engine.ledger)
         extractors = list(load_extractors()) + list(self.opts.extra_extractors)
         for name, err in getattr(load_extractors, "errors", []):
             self.banners.append(f"edge module failed to load: {name}: {err[:200]}")
@@ -1606,6 +1615,8 @@ class Scan:
                 self.placeholders[ph["uid"]] = ph
         except Exception as e:  # noqa: BLE001
             self.banners.append(f"placeholder builder failed: {repr(e)[:200]}")
+        from .. import labels
+        self._link_pass("labels", labels.apply)
 
     # ------------------------------------------------------------ banner, notices, exit code (W1 items 5, 18)
     def finish_report(self):

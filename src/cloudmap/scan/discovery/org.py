@@ -22,7 +22,8 @@ from ..edges.base import EdgeOut
 POLICY_TYPES_DEFAULT = ("SERVICE_CONTROL_POLICY",)
 OPS = ("DescribeOrganization", "ListRoots", "ListOrganizationalUnitsForParent", "ListAccountsForParent", "ListAccounts",
        "ListPolicies", "DescribePolicy", "ListTargetsForPolicy", "ListDelegatedAdministrators",
-       "ListDelegatedServicesForAccount", "ListAWSServiceAccessForOrganization", "ListTagsForResource")
+       "ListDelegatedServicesForAccount", "ListAWSServiceAccessForOrganization", "ListTagsForResource",
+       "DescribeEffectivePolicy")
 
 
 def _sha(o) -> str:
@@ -150,7 +151,17 @@ class OrgDiscovery:
             res.append((f"acct:{a['Id']}", rr))
             calls.append(Call("organizations", "ListTagsForResource", {"ResourceId": a["Id"]}, key=f"acct:{a['Id']}",
                               optional=True))
+            if "TAG_POLICY" in self.policy_types:
+                calls.append(Call("organizations", "DescribeEffectivePolicy", {"PolicyType": "TAG_POLICY", "TargetId": a["Id"]},
+                                  key=f"acct:{a['Id']}", optional=True, paginate=False))
         return Emit(resources=res, calls=calls)
+
+    def _on_DescribeEffectivePolicy(self, ctx, call, r, ukey):
+        try:
+            ctx.resource(call.key).supplementary["organizations:DescribeEffectivePolicy"] = r
+        except KeyError:
+            pass
+        return Emit()
 
     def _on_ListTagsForResource(self, ctx, call, r, ukey):
         k = call.key

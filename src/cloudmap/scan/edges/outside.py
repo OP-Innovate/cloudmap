@@ -20,7 +20,7 @@ import os
 from ._common import G, cfg, edge, mkuid, placeholder, scanned_accounts
 
 REASON_CLASS = {"outside_org": "outside_org", "service_principal": "service_principal", "dangling": "dangling",
-                "other_account_unscanned": "other_account"}
+                "other_account_unscanned": "other_account", "deleted_principal_id": "deleted_principal_id", "aws_managed": "aws_managed", "not_enumerable": "dangling"}
 
 
 def _load_ranges():
@@ -110,6 +110,7 @@ class OutsideExtractor:
                 if uid in ix.by_uid or uid in out:
                     continue
                 rtype, _p, acct, region, pid = uid.split("|", 4)
+                hint = (e.props or {}).get("placeholder_reason")     # set by edges/unresolved.py
                 pid = pid.replace("%7C", "|").replace("%25", "%")
                 if rtype == "AWS::Account":
                     reason = "other_account_unscanned" if acct in scanned else "outside_org"
@@ -119,6 +120,7 @@ class OutsideExtractor:
                     reason = "dangling"
                 else:
                     reason = "other_account_unscanned"
+                reason = hint or reason
                 ph = placeholder(rtype, acct, region, pid, reason, name=self.registry.get(pid))
                 ph["dst_class"] = REASON_CLASS.get(reason, reason)
                 assert ph["uid"] == uid or mkuid(rtype, acct, region, pid) == uid

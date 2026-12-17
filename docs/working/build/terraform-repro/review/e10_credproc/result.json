@@ -1,0 +1,17 @@
+{
+ "123456789012": {
+  "plan_rc": 0,
+  "msg": []
+ },
+ "999999999999": {
+  "plan_rc": 1,
+  "msg": [
+   "Error: No valid credential sources found",
+   "Error: failed to refresh cached credentials, process provider error: error in"
+  ]
+ },
+ "helper_calls": [
+  "--account 123456789012 --purpose plan",
+  "--account 999999999999 --purpose plan"
+ ]
+}

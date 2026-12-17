@@ -1,0 +1,34 @@
+{
+  "part": "quality-release",
+  "experiments": {
+    "E1_sqlite (exp_sqlite.py, outputs exp_sqlite.py313.out.json / exp_sqlite.py314.out.json)": {
+      "two_seals_same_library_byte_identical": true,
+      "seal_bytes_identical_python_3.13.15_vs_3.14.7_same_sqlite_3.53.4_different_PYTHONHASHSEED_and_TZ": "2f34a1f1...0b1a58 both",
+      "header_offset_96_holds_writing_library_version": 3053004,
+      "application_id_at_68_and_user_version_at_60_settable": true,
+      "planted_view_blocked_with_SQLITE_DBCONFIG_ENABLE_VIEW_off": "access to view \"aws_ec2_instance\" prohibited",
+      "planted_view_and_trigger_detectable_in_sqlite_schema": true,
+      "read_only_uri_blocks_writes": true,
+      "deleted_canary_occurrences_left_in_file_secure_delete_off_vs_on": [216, 0],
+      "integrity_check_warm_cache_MBps_on_41.5MB": 1435
+    },
+    "E2_moto_scale (exp_moto_scale.py, output exp_moto_300.out.json)": {
+      "network": "run inside unshare -rn (no network), fake credentials, audit hook refusing ~/.aws and non-loopback connects",
+      "assume_role_into_created_accounts_returns_target_account_identity": true,
+      "30_accounts_8_threads_default_AMIs_on": {"calls": 400, "seconds": 24.6, "calls_per_s": 16.3, "peak_rss_mb": 739},
+      "30_accounts_8_threads_MOTO_EC2_LOAD_DEFAULT_AMIS_false": {"calls": 400, "seconds": 20.1, "calls_per_s": 19.9, "peak_rss_mb": 671},
+      "10_accounts_1_thread": {"calls": 140, "seconds": 3.0, "calls_per_s": 46.0},
+      "300_accounts_2_regions_1_thread_AMIs_off": {"calls": 3920, "seconds": 69.9, "calls_per_s": 56.1, "peak_rss_mb": 503, "wall_s": 73}
+    },
+    "E3_policy_properties (exp_policy_props.py, output exp_policy_props.out.json)": {
+      "regex_glob_vs_reference_DP_disagreements_in_20000_cases": 0,
+      "fnmatch_vs_reference_disagreements_in_20000_cases": 6,
+      "literal_bracket_pattern_s3:Get[Object]": {"iam": true, "fnmatch": false},
+      "ArnLike_star_cannot_cross_colon": {"StringLike": true, "ArnLike": false},
+      "integer_2^53+1_through_IEEE754_double": "9007199254740992 (changed)"
+    },
+    "E4_network_namespace": "unshare -rn works on this WSL2 kernel: connect() fails with ENETUNREACH",
+    "E5_drafts_validated": ["drafts/.github/workflows/{ci,release,nightly,drift}.yml parse; every job declares permissions",
+                            "drafts/pyproject.quality.toml parses with tomllib", "drafts/release/dod-1.0.yaml parses (17 gates)"]
+  }
+}

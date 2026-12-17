@@ -1,0 +1,2 @@
+duckdb 2.0.0: count(*) works on 37/37 tables of the final rowid schema []
+[('us-west-1', 96), ('us-east-2', 96), ('eu-west-1', 96)]

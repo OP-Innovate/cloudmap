@@ -1,0 +1,39 @@
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/motoenv, got /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/quality-release/../../motoenv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/motoenv, got /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/quality-release/../../motoenv
+{
+ "python": "3.14.7",
+ "sqlite": "3.53.4",
+ "E1a_two_seals_identical": true,
+ "E1b_header": {
+  "magic": "SQLite format 3",
+  "page_size": 4096,
+  "file_change_counter@24": 6,
+  "schema_cookie@40": 3,
+  "user_version@60": 1000,
+  "application_id@68": "0x434d4150",
+  "version_valid_for@92": 6,
+  "sqlite_version_number@96": 3053004
+ },
+ "E1d_planted_view_blocked": "True (access to view \"aws_ec2_instance\" prohibited)",
+ "E1d_planted_objects_detected": [
+  [
+   "view",
+   "aws_ec2_instance"
+  ],
+  [
+   "trigger",
+   "t"
+  ]
+ ],
+ "E1d_ro_write_blocked": "True (attempt to write a readonly database)",
+ "E1e_canary_bytes_left_secure_delete_0": 216,
+ "E1e_canary_bytes_left_secure_delete_1": 0,
+ "E1f": {
+  "size_mb": 41.5,
+  "integrity_check_s": 0.028,
+  "integrity_MBps": 1465,
+  "quick_check_s": 0.026,
+  "quick_MBps": 1604,
+  "result": "ok"
+ }
+}

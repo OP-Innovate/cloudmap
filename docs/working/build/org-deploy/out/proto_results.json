@@ -1,0 +1,258 @@
+{
+ "policy": {
+  "required": 109,
+  "effective_from_managed": 1428,
+  "supplement": 3,
+  "risky_in_effective": [
+   "access-analyzer:CheckAccessNotGranted",
+   "access-analyzer:CheckNoNewAccess",
+   "access-analyzer:CheckNoPublicAccess",
+   "account:GetPrimaryEmail",
+   "aws-external-anthropic:CallWithBearerToken",
+   "aws-external-anthropic:GetKey",
+   "aws-external-anthropic:GetVault",
+   "bedrock-mantle:CallWithBearerToken",
+   "bedrock:GetKnowledgeBaseDocuments",
+   "bedrock:ListInvocations",
+   "bedrock:ListSessions",
+   "cloudformation:GetTemplate",
+   "cloudfront:GetFunction",
+   "cloudwatch:GetMetricData",
+   "cloudwatch:GetMetricStatistics",
+   "cloudwatch:GetMetricWidgetImage",
+   "config:DeliverConfigSnapshot",
+   "ec2:DescribeInstanceAttribute",
+   "ec2:GetFlowLogsIntegrationTemplate",
+   "glue:GetJobRuns",
+   "iam:GenerateCredentialReport",
+   "iam:GenerateServiceLastAccessedDetails",
+   "lex:GetUtterancesView",
+   "rds:DownloadDBLogFilePortion",
+   "redshift:ViewQueriesInConsole",
+   "s3:ListBucket",
+   "sns:GetEndpointAttributes"
+  ],
+  "deny_patterns": 26,
+  "deny_size": 679,
+  "optin_deny_size": 624,
+  "supplement_policies": [
+   [
+    "cloudmap-readonly-supplement-1",
+    190
+   ]
+  ],
+  "managed_policies_attached": 4
+ },
+ "trust_sizes": {
+  "member": 674,
+  "hub": 567
+ },
+ "bootstrap_session_policy_chars": 724,
+ "cfn_lint_rc": 4,
+ "cfn_lint_findings": [
+  "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/org-deploy/out/cloudmap-mgmt-readonly.json:48:8:48:16:W3037:'listresources' is not one of ['associatedefaultview', 'batchgetview', 'createindex', 'createmanagedview', 'createresourceexplorersetup', 'createstreamingaccessforservice', 'createview', 'deleteindex', 'deleteresourceexplorersetup', 'deleteresourcepolicy', 'deletestreamingaccessforservice', 'deleteview', 'disassociatedefaultview', 'getaccountlevelserviceconfiguration', 'getdefaultview', 'getindex', 'getmanagedview', 'getresourceexplorersetup', 'getresourcepolicy', 'getserviceindex', 'getserviceview', 'getview', 'listindexes', 'listindexesformembers', 'listmanagedviews', 'listserviceindexes', 'listserviceviews', 'liststreamingaccessforservices', 'listsupportedresourcetypes', 'listtagsforresource', 'listviews', 'putresourcepolicy', 'search', 'tagresource', 'untagresource', 'updateindextype', 'updateview']",
+  "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/org-deploy/out/cloudmap-readonly-stackset.json:48:8:48:16:W3037:'listresources' is not one of ['associatedefaultview', 'batchgetview', 'createindex', 'createmanagedview', 'createresourceexplorersetup', 'createstreamingaccessforservice', 'createview', 'deleteindex', 'deleteresourceexplorersetup', 'deleteresourcepolicy', 'deletestreamingaccessforservice', 'deleteview', 'disassociatedefaultview', 'getaccountlevelserviceconfiguration', 'getdefaultview', 'getindex', 'getmanagedview', 'getresourceexplorersetup', 'getresourcepolicy', 'getserviceindex', 'getserviceview', 'getview', 'listindexes', 'listindexesformembers', 'listmanagedviews', 'listserviceindexes', 'listserviceviews', 'liststreamingaccessforservices', 'listsupportedresourcetypes', 'listtagsforresource', 'listviews', 'putresourcepolicy', 'search', 'tagresource', 'untagresource', 'updateindextype', 'updateview']"
+ ],
+ "template_bytes": {
+  "cloudmap-readonly-stackset.json": 6557,
+  "cloudmap-mgmt-readonly.json": 7652,
+  "cloudmap-hub.json": 3067,
+  "cloudmap-hub-alarm.json": 1735
+ },
+ "deterministic_member_template": true,
+ "hub_deployed": "arn:aws:iam::833415551327:role/cloudmap-hub",
+ "stackset_instances": [
+  [
+   "019155889940",
+   "CURRENT"
+  ],
+  [
+   "123456789012",
+   "CURRENT"
+  ],
+  [
+   "210855531149",
+   "CURRENT"
+  ],
+  [
+   "618789500146",
+   "CURRENT"
+  ],
+  [
+   "633353489060",
+   "CURRENT"
+  ],
+  [
+   "833415551327",
+   "CURRENT"
+  ],
+  [
+   "897985096925",
+   "CURRENT"
+  ],
+  [
+   "969863890097",
+   "CURRENT"
+  ]
+ ],
+ "member_roles_via_plain_stack_fallback": [],
+ "prod_trust_matches_generated": true,
+ "prod_attached": [],
+ "access_plan": {
+  "accounts": 8,
+  "ok": 8,
+  "methods": [
+   "hub_self",
+   "member_role",
+   "mgmt_role"
+  ],
+  "assume_calls_initial": 9,
+  "assume_calls_after_46min": 11,
+  "source_identity": "cloudmap-jane.doe-01a1f5db"
+ },
+ "prod_us_east_1_still_allowed": [
+  "access-analyzer:ListAnalyzers",
+  "cloudtrail:LookupEvents",
+  "config:DescribeConfigurationRecorderStatus",
+  "config:DescribeConfigurationRecorders"
+ ],
+ "prod_us_east_1_deny_evidence": [
+  [
+   "p-8gyeff3z",
+   "RegionDeny"
+  ]
+ ],
+ "scp_region_matrix": {
+  "prod": {
+   "us-east-1": [
+    "PARTIAL",
+    65,
+    17
+   ],
+   "us-west-2": [
+    "PARTIAL",
+    65,
+    17
+   ],
+   "eu-west-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "eu-central-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "ap-southeast-1": [
+    "PARTIAL",
+    65,
+    17
+   ],
+   "sa-east-1": [
+    "PARTIAL",
+    65,
+    17
+   ]
+  },
+  "audit": {
+   "us-east-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "us-west-2": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "eu-west-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "eu-central-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "ap-southeast-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "sa-east-1": [
+    "ALLOW",
+    0,
+    82
+   ]
+  },
+  "under-root": {
+   "us-east-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "us-west-2": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "eu-west-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "eu-central-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "ap-southeast-1": [
+    "ALLOW",
+    0,
+    82
+   ],
+   "sa-east-1": [
+    "ALLOW",
+    0,
+    82
+   ]
+  }
+ },
+ "prod_with_exemption": {
+  "us-east-1": "ALLOW",
+  "us-west-2": "ALLOW",
+  "eu-west-1": "ALLOW",
+  "eu-central-1": "ALLOW",
+  "ap-southeast-1": "ALLOW",
+  "sa-east-1": "ALLOW"
+ },
+ "classify": [
+  [
+   "no_role_or_trust_mismatch",
+   null,
+   null
+  ],
+  [
+   "hub_scp_blocks_assume",
+   "service control",
+   "arn:aws:organizations::1:policy/o-abc/service_control_policy/p-123"
+  ],
+  [
+   "member_rcp_blocks_assume",
+   "resource control",
+   null
+  ],
+  [
+   "hub_policy_missing_target",
+   "identity-based",
+   null
+  ],
+  [
+   "source_credentials_expired",
+   null,
+   null
+  ]
+ ]
+}

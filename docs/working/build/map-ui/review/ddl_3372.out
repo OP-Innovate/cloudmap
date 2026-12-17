@@ -1,0 +1,4 @@
+ok build rows|1
+copyable|22
+Error: near line 2: stepping, CHECK constraint failed: payload_format LIKE 'cmap-ui/%' (19)
+Error: near line 3: stepping, CHECK constraint failed: json_valid(input_digest) (19)

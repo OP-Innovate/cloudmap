@@ -1,0 +1,4 @@
+3.53.4 stored DDL: CREATE TABLE recon_x (a TEXT NOT NULL PRIMARY KEY) STRICT, WITHOUT ROWID
+3.53.4 secure_delete default: 1 | USE_URI compiled in: True | SECURE_DELETE compiled in: True
+3.37.2 stored DDL: CREATE TABLE recon_x (a TEXT NOT NULL PRIMARY KEY) STRICT, WITHOUT ROWID
+3.37.2 secure_delete default: 1 | USE_URI compiled in: False | SECURE_DELETE compiled in: True

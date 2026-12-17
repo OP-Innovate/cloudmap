@@ -1,0 +1,86 @@
+{
+ "run": "r9399e5",
+ "preflight": {
+  "caller_account": "222222222222",
+  "marker": "true",
+  "allowlisted": true,
+  "target_not_in_source": true,
+  "typed_confirmation": true
+ },
+ "plan_sha256": "d4c9d65842951e53ab5bc6f1c741eae60aacb7b3035c40aa005418e9a1d15f3e",
+ "ledger": [
+  {
+   "uid": "AWS::EC2::SecurityGroup|aws|111111111111|us-east-1|sg-48ecd3e617e79ad03",
+   "pointer": "/",
+   "gap_class": "default_adoption",
+   "fill": "terraform",
+   "severity": "security",
+   "expressibility": "expressible",
+   "status": "unverifiable",
+   "reason": "default SG: adopted with aws_default_security_group (inline rules) in the target"
+  },
+  {
+   "uid": "AWS::EC2::SecurityGroup|aws|111111111111|us-east-1|sg-a6e02389c9b574598",
+   "pointer": "/",
+   "gap_class": "default_adoption",
+   "fill": "terraform",
+   "severity": "security",
+   "expressibility": "expressible",
+   "status": "unverifiable",
+   "reason": "default SG: adopted with aws_default_security_group (inline rules) in the target"
+  },
+  {
+   "uid": "AWS::EC2::SecurityGroup|aws|111111111111|us-east-1|sg-de4fd7c2334b57b0b",
+   "pointer": "/configuration/SecurityGroupRules/in_tcp_22_0.0.0.0/0",
+   "gap_class": "intentional_deviation",
+   "fill": "not_reproduced",
+   "severity": "security",
+   "expressibility": "partial",
+   "status": "confirmed",
+   "reason": "safety transform: public ingress is not rebuilt in the sandbox"
+  },
+  {
+   "uid": "AWS::EC2::VPC|aws|111111111111|us-east-1|vpc-f5e7654d08afc7763",
+   "pointer": "/",
+   "gap_class": "default_adoption",
+   "fill": "terraform",
+   "severity": "cosmetic",
+   "expressibility": "expressible",
+   "status": "unverifiable",
+   "reason": "default VPC: adopted in the target with aws_default_vpc, not created"
+  },
+  {
+   "uid": "AWS::IAM::Role|aws|111111111111|global|AROARTXV5AHD7OYXI7SDT",
+   "pointer": "/configuration/AssumeRolePolicyDocument/Statement/c426a67b",
+   "gap_class": "intentional_deviation",
+   "fill": "not_reproduced",
+   "severity": "security",
+   "expressibility": "partial",
+   "status": "confirmed",
+   "reason": "safety transform: trust of outside account 999999999999 is neutralised"
+  },
+  {
+   "uid": "AWS::S3::Bucket|aws|111111111111|us-east-1|acme-prod-logs",
+   "pointer": "/configuration/Name",
+   "gap_class": "global_name",
+   "fill": "rewrite",
+   "severity": "cosmetic",
+   "expressibility": "partial",
+   "status": "confirmed",
+   "reason": "bucket names are global: renamed to acme-prod-logs-r9399e5 (on AWS: account-regional namespace)"
+  }
+ ],
+ "unexplained": [],
+ "fidelity": {
+  "resource_coverage": [
+   5,
+   5
+  ],
+  "field": [
+   72,
+   87
+  ],
+  "security_weighted": 0.7734
+ },
+ "second_plan_exit": 2
+}

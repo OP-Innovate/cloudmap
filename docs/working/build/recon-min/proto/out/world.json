@@ -1,0 +1,774 @@
+{
+ "coverage": [
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "ec2",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "s3",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "route53",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "route53domains",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "elasticbeanstalk",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "iam",
+   "status": "ok"
+  },
+  {
+   "account_id": "111100001111",
+   "region": "us-east-1",
+   "service": "cloudtrail",
+   "status": "ok"
+  }
+ ],
+ "my_ip": "127.5.230.248",
+ "org": {
+  "Id": "o-abc123def4",
+  "accounts": [
+   {
+    "Id": "111100001111",
+    "scanned": true
+   }
+  ]
+ },
+ "rows": [
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Description": "web",
+    "GroupId": "sg-6812f4a4fd1bfbb73",
+    "GroupName": "web",
+    "IpPermissions": [
+     {
+      "FromPort": 22,
+      "IpProtocol": "tcp",
+      "IpRanges": [
+       {
+        "CidrIp": "52.0.0.0/12"
+       },
+       {
+        "CidrIp": "127.5.230.248/32"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": [],
+      "ToPort": 22,
+      "UserIdGroupPairs": []
+     },
+     {
+      "FromPort": 443,
+      "IpProtocol": "tcp",
+      "IpRanges": [
+       {
+        "CidrIp": "34.64.0.0/16"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": [
+       {
+        "PrefixListId": "pl-c219954748e1889c3"
+       }
+      ],
+      "ToPort": 443,
+      "UserIdGroupPairs": []
+     },
+     {
+      "FromPort": 5432,
+      "IpProtocol": "tcp",
+      "IpRanges": [
+       {
+        "CidrIp": "52.1.2.3/32"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": [],
+      "ToPort": 5432,
+      "UserIdGroupPairs": []
+     },
+     {
+      "FromPort": 3389,
+      "IpProtocol": "tcp",
+      "IpRanges": [
+       {
+        "CidrIp": "198.51.100.0/24"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": [],
+      "ToPort": 3389,
+      "UserIdGroupPairs": []
+     },
+     {
+      "FromPort": 8080,
+      "IpProtocol": "tcp",
+      "ToPort": 8080,
+      "UserIdGroupPairs": [
+       {
+        "GroupId": "sg-0f00f00f00f00f00f",
+        "UserId": "999988887777"
+       }
+      ]
+     }
+    ],
+    "IpPermissionsEgress": [
+     {
+      "IpProtocol": "-1",
+      "IpRanges": [
+       {
+        "CidrIp": "0.0.0.0/0"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": [],
+      "UserIdGroupPairs": []
+     }
+    ],
+    "OwnerId": "111100001111",
+    "SecurityGroupArn": "arn:aws:ec2:us-east-1:111100001111:security-group/sg-6812f4a4fd1bfbb73",
+    "Tags": [],
+    "VpcId": "vpc-911705ca8c5903dc1"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::SecurityGroup",
+   "supplementary": {},
+   "uid": "AWS::EC2::SecurityGroup|aws|111100001111|us-east-1|sg-6812f4a4fd1bfbb73"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Associations": [],
+    "Entries": [
+     {
+      "CidrBlock": "52.0.0.0/13",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "deny",
+      "RuleNumber": 90
+     },
+     {
+      "CidrBlock": "52.0.0.0/11",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "allow",
+      "RuleNumber": 100
+     }
+    ],
+    "IsDefault": false,
+    "NetworkAclId": "acl-f7965f617584ea2cd",
+    "OwnerId": "111100001111",
+    "Tags": [],
+    "VpcId": "vpc-911705ca8c5903dc1"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::NetworkAcl",
+   "supplementary": {},
+   "uid": "AWS::EC2::NetworkAcl|aws|111100001111|us-east-1|acl-f7965f617584ea2cd"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CidrBlock": "10.20.0.0/16",
+    "CidrBlockAssociationSet": [
+     {
+      "AssociationId": "vpc-cidr-assoc-98496e87a0b6b24f8",
+      "CidrBlock": "10.20.0.0/16",
+      "CidrBlockState": {
+       "State": "associated"
+      }
+     }
+    ],
+    "DhcpOptionsId": "default",
+    "InstanceTenancy": "default",
+    "Ipv6CidrBlockAssociationSet": [],
+    "IsDefault": false,
+    "OwnerId": "111100001111",
+    "State": "available",
+    "Tags": [],
+    "VpcId": "vpc-911705ca8c5903dc1"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::VPC",
+   "supplementary": {},
+   "uid": "AWS::EC2::VPC|aws|111100001111|us-east-1|vpc-911705ca8c5903dc1"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "AllocationId": "eipalloc-bb1283d7de75e59bb",
+    "Domain": "vpc",
+    "InstanceId": "",
+    "NetworkInterfaceId": "",
+    "PublicIp": "127.5.230.248",
+    "Tags": []
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::EIP",
+   "supplementary": {},
+   "uid": "AWS::EC2::EIP|aws|111100001111|us-east-1|eipalloc-bb1283d7de75e59bb"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Entries": [
+     {
+      "Cidr": "130.176.0.0/18",
+      "Description": "copied CloudFront origin-facing"
+     }
+    ],
+    "PrefixListId": "pl-c219954748e1889c3"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::PrefixList",
+   "supplementary": {},
+   "uid": "AWS::EC2::PrefixList|aws|111100001111|us-east-1|pl-c219954748e1889c3"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "BgpAsn": "65000",
+    "CustomerGatewayId": "cgw-b6f939ec24b710d15",
+    "IpAddress": "34.65.1.1",
+    "State": "available",
+    "Tags": [],
+    "Type": "ipsec.1"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::CustomerGateway",
+   "supplementary": {},
+   "uid": "AWS::EC2::CustomerGateway|aws|111100001111|us-east-1|cgw-b6f939ec24b710d15"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CreationTimestamp": "2026-11-19 22:12:51+00:00",
+    "DnsEntries": [],
+    "Groups": [],
+    "NetworkInterfaceIds": [],
+    "OwnerId": "111100001111",
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "StringEquals": {
+         "aws:ResourceAccount": [
+          "111100001111",
+          "555566667777"
+         ]
+        }
+       },
+       "Effect": "Allow",
+       "Principal": "*",
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PrivateDnsEnabled": true,
+    "RouteTableIds": [],
+    "ServiceName": "com.amazonaws.us-east-1.s3",
+    "State": "available",
+    "SubnetIds": [],
+    "Tags": [],
+    "VpcEndpointId": "vpce-29507c6b4fff4c12e",
+    "VpcEndpointType": "Gateway",
+    "VpcId": "vpc-911705ca8c5903dc1"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::EC2::VPCEndpoint",
+   "supplementary": {},
+   "uid": "AWS::EC2::VPCEndpoint|aws|111100001111|us-east-1|vpce-29507c6b4fff4c12e"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Name": "assets.example.com"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::S3::Bucket",
+   "supplementary": {
+    "BucketPolicy": {
+     "Policy": {
+      "Statement": [
+       {
+        "Action": "s3:GetObject",
+        "Condition": {
+         "IpAddress": {
+          "aws:SourceIp": [
+           "34.64.0.0/12",
+           "198.51.100.7"
+          ]
+         }
+        },
+        "Effect": "Allow",
+        "Principal": "*",
+        "Resource": "arn:aws:s3:::assets.example.com/*"
+       },
+       {
+        "Action": "s3:*",
+        "Condition": {
+         "NotIpAddress": {
+          "aws:SourceIp": [
+           "203.0.113.0/24",
+           "20.36.0.0/14"
+          ]
+         }
+        },
+        "Effect": "Deny",
+        "Principal": "*",
+        "Resource": "arn:aws:s3:::assets.example.com/*"
+       },
+       {
+        "Action": "s3:PutObject",
+        "Effect": "Allow",
+        "Principal": {
+         "AWS": "arn:aws:iam::127311923021:root"
+        },
+        "Resource": "arn:aws:s3:::assets.example.com/AWSLogs/*"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "status": "ok"
+    }
+   },
+   "uid": "AWS::S3::Bucket|aws|111100001111|us-east-1|assets.example.com"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Arn": "arn:aws:iam::111100001111:role/vendor-access",
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": [
+         "arn:aws:iam::999988887777:root",
+         "123456789012",
+         "arn:aws:iam::111100001111:root"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "CreateDate": "2026-11-19 22:12:51.816985+00:00",
+    "MaxSessionDuration": 3600,
+    "Path": "/",
+    "RoleId": "AROARTXQTPNLY4CHJEDDF",
+    "RoleLastUsed": {},
+    "RoleName": "vendor-access"
+   },
+   "region": "global",
+   "resource_type": "AWS::IAM::Role",
+   "supplementary": {},
+   "uid": "AWS::IAM::Role|aws|111100001111|global|vendor-access"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CallerReference": "c1",
+    "Config": {
+     "PrivateZone": false
+    },
+    "DelegationSet": {
+     "CallerReference": "DelSet_example.com.",
+     "Id": "",
+     "NameServers": [
+      "ns-2048.awsdns-64.com",
+      "ns-2049.awsdns-65.net",
+      "ns-2050.awsdns-66.org",
+      "ns-2051.awsdns-67.co.uk"
+     ]
+    },
+    "Id": "/hostedzone/YVCHFJW7R81KFUD2HGSMY9",
+    "Name": "example.com.",
+    "ResourceRecordSetCount": 14
+   },
+   "region": "global",
+   "resource_type": "AWS::Route53::HostedZone",
+   "supplementary": {
+    "ResourceRecordSets": [
+     {
+      "Name": "example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "ns-2048.awsdns-64.com"
+       },
+       {
+        "Value": "ns-2049.awsdns-65.net"
+       },
+       {
+        "Value": "ns-2050.awsdns-66.org"
+       },
+       {
+        "Value": "ns-2051.awsdns-67.co.uk"
+       }
+      ],
+      "TTL": 172800,
+      "Type": "NS"
+     },
+     {
+      "Name": "example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "{'Value': 'ns-2048.awsdns-64.com. hostmaster.example.com. 1 7200 900 1209600 86400'}"
+       }
+      ],
+      "TTL": 900,
+      "Type": "SOA"
+     },
+     {
+      "Name": "api.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "ns-100.awsdns-12.com."
+       },
+       {
+        "Value": "ns-600.awsdns-13.net."
+       },
+       {
+        "Value": "ns-1100.awsdns-14.org."
+       },
+       {
+        "Value": "ns-1600.awsdns-15.co.uk."
+       }
+      ],
+      "TTL": 300,
+      "Type": "NS"
+     },
+     {
+      "Name": "assets.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "assets.example.com.s3.us-east-1.amazonaws.com."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "Name": "cdn.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "d111111abcdef8.cloudfront.net."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "Name": "dev.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "ns-1.awsdns-01.com."
+       },
+       {
+        "Value": "ns-512.awsdns-02.net."
+       },
+       {
+        "Value": "ns-1024.awsdns-03.org."
+       },
+       {
+        "Value": "ns-1536.awsdns-04.co.uk."
+       }
+      ],
+      "TTL": 300,
+      "Type": "NS"
+     },
+     {
+      "Name": "intranet.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "10.20.1.5"
+       }
+      ],
+      "TTL": 300,
+      "Type": "A"
+     },
+     {
+      "Name": "legacy.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "52.1.2.3"
+       }
+      ],
+      "TTL": 300,
+      "Type": "A"
+     },
+     {
+      "Name": "live.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "liveapp.us-east-1.elasticbeanstalk.com."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "Name": "old.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "oldapp.us-east-1.elasticbeanstalk.com."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "Name": "partner.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "app.partnersaas.io."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "Name": "\\052.preview.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "preview-env.us-east-1.elasticbeanstalk.com."
+       }
+      ],
+      "TTL": 300,
+      "Type": "CNAME"
+     },
+     {
+      "AliasTarget": {
+       "DNSName": "s3-website-us-east-1.amazonaws.com.",
+       "EvaluateTargetHealth": false,
+       "HostedZoneId": "Z3AQBSTGFYJSTF"
+      },
+      "Name": "static.example.com.",
+      "Type": "A"
+     },
+     {
+      "Name": "www.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "127.5.230.248"
+       }
+      ],
+      "TTL": 300,
+      "Type": "A"
+     }
+    ]
+   },
+   "uid": "AWS::Route53::HostedZone|aws|111100001111|global|YVCHFJW7R81KFUD2HGSMY9"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CallerReference": "c2",
+    "Config": {
+     "PrivateZone": false
+    },
+    "DelegationSet": {
+     "CallerReference": "DelSet_api.example.com.",
+     "Id": "",
+     "NameServers": [
+      "ns-2048.awsdns-64.com",
+      "ns-2049.awsdns-65.net",
+      "ns-2050.awsdns-66.org",
+      "ns-2051.awsdns-67.co.uk"
+     ]
+    },
+    "Id": "/hostedzone/9SKBCHLBAMGLGIT09YE2O2",
+    "Name": "api.example.com.",
+    "ResourceRecordSetCount": 2
+   },
+   "region": "global",
+   "resource_type": "AWS::Route53::HostedZone",
+   "supplementary": {
+    "ResourceRecordSets": [
+     {
+      "Name": "api.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "ns-2048.awsdns-64.com"
+       },
+       {
+        "Value": "ns-2049.awsdns-65.net"
+       },
+       {
+        "Value": "ns-2050.awsdns-66.org"
+       },
+       {
+        "Value": "ns-2051.awsdns-67.co.uk"
+       }
+      ],
+      "TTL": 172800,
+      "Type": "NS"
+     },
+     {
+      "Name": "api.example.com.",
+      "ResourceRecords": [
+       {
+        "Value": "{'Value': 'ns-2048.awsdns-64.com. hostmaster.example.com. 1 7200 900 1209600 86400'}"
+       }
+      ],
+      "TTL": 900,
+      "Type": "SOA"
+     }
+    ]
+   },
+   "uid": "AWS::Route53::HostedZone|aws|111100001111|global|9SKBCHLBAMGLGIT09YE2O2"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CallerReference": "c3",
+    "Config": {
+     "PrivateZone": true
+    },
+    "DelegationSet": {
+     "NameServers": []
+    },
+    "Id": "/hostedzone/FI7GXGRFX58W5WQFAL5SWM",
+    "Name": "corp.internal.",
+    "ResourceRecordSetCount": 2
+   },
+   "region": "global",
+   "resource_type": "AWS::Route53::HostedZone",
+   "supplementary": {
+    "ResourceRecordSets": [
+     {
+      "Name": "corp.internal.",
+      "ResourceRecords": [
+       {
+        "Value": "ns-2048.awsdns-64.com"
+       },
+       {
+        "Value": "ns-2049.awsdns-65.net"
+       },
+       {
+        "Value": "ns-2050.awsdns-66.org"
+       },
+       {
+        "Value": "ns-2051.awsdns-67.co.uk"
+       }
+      ],
+      "TTL": 172800,
+      "Type": "NS"
+     },
+     {
+      "Name": "corp.internal.",
+      "ResourceRecords": [
+       {
+        "Value": "{'Value': 'ns-2048.awsdns-64.com. hostmaster.example.com. 1 7200 900 1209600 86400'}"
+       }
+      ],
+      "TTL": 900,
+      "Type": "SOA"
+     }
+    ]
+   },
+   "uid": "AWS::Route53::HostedZone|aws|111100001111|global|FI7GXGRFX58W5WQFAL5SWM"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "CNAME": "liveapp.us-east-1.elasticbeanstalk.com",
+    "EnvironmentName": "live"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::ElasticBeanstalk::Environment",
+   "supplementary": {},
+   "uid": "AWS::ElasticBeanstalk::Environment|aws|111100001111|us-east-1|e-live"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "Name": "org-trail",
+    "S3BucketName": "old-trail-bucket-deleted"
+   },
+   "region": "us-east-1",
+   "resource_type": "AWS::CloudTrail::Trail",
+   "supplementary": {},
+   "uid": "AWS::CloudTrail::Trail|aws|111100001111|us-east-1|org-trail"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "DomainName": "example.com",
+    "Nameservers": [
+     {
+      "GlueIps": [],
+      "Name": "ns-2048.awsdns-64.com"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-2049.awsdns-65.net"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-2050.awsdns-66.org"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-2051.awsdns-67.co.uk"
+     }
+    ]
+   },
+   "region": "global",
+   "resource_type": "AWS::Route53Domains::Domain",
+   "supplementary": {},
+   "uid": "AWS::Route53Domains::Domain|aws|111100001111|global|example.com"
+  },
+  {
+   "account_id": "111100001111",
+   "configuration": {
+    "DomainName": "examplecorp.net",
+    "Nameservers": [
+     {
+      "GlueIps": [],
+      "Name": "ns-7.awsdns-20.com"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-520.awsdns-21.com"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-1030.awsdns-22.com"
+     },
+     {
+      "GlueIps": [],
+      "Name": "ns-1540.awsdns-23.com"
+     }
+    ]
+   },
+   "region": "global",
+   "resource_type": "AWS::Route53Domains::Domain",
+   "supplementary": {},
+   "uid": "AWS::Route53Domains::Domain|aws|111100001111|global|examplecorp.net"
+  }
+ ]
+}

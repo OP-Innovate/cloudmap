@@ -1,0 +1,147 @@
+# DRAFT (quality-release part, revised in review 2026-11-20). Every job calls a Makefile target,
+# so `make ci` on a WSL2/ext4 laptop runs the same commands. Action refs are placeholders: pin each
+# to a full 40-character commit SHA with a version comment (tools/ci/pin_actions.py), and onboard
+# the workflows into .github/workflows/actions.lock (`gh actions-lock`) where available.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions: {}                      # nothing by default; each job asks for what it needs
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  UV_LOCKED: "1"                     # uv.lock must be current; no silent re-resolution
+  UV_PYTHON_DOWNLOADS: "manual"
+  PYTHONHASHSEED: "random"           # determinism tests must not depend on hash order
+  CLOUDMAP_HERMETIC: "1"
+  CLOUDMAP_FORBID_REAL_AWS: "1"      # the real_aws plugin aborts at configure time when this is set
+  CLOUDMAP_REQUIRE_NETNS: "1"        # in CI a missing network namespace fails the run instead of skipping
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA   # vX
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA # vX
+        with: { enable-cache: false }
+      - run: make lint                   # ruff (+ per-package banned-api), ruff format --check, mypy --strict,
+                                         # sqlite-floor lint, addrclass lint, vendor --verify, uv lock --check,
+                                         # zizmor .github/, threat-trace --static, docs-check
+
+  test:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - name: allow unprivileged user namespaces (Ubuntu 24.04 AppArmor restriction)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: uv python install "$PY"
+        env: { PY: "${{ matrix.python }}" }
+      - run: make test PY="$PY"          # pytest inside `unshare -rn` with lo up; unit, contract, golden,
+        env: { PY: "${{ matrix.python }}" }   # moto, replay, property(ci), security, docs
+      - run: make determinism-artifact PY="$PY"
+        env: { PY: "${{ matrix.python }}" }
+      - uses: actions/upload-artifact@PIN_SHA
+        with: { name: "det-${{ matrix.python }}", path: build/determinism.json, retention-days: 7 }
+
+  sqlite-floor:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      # ubuntu:22.04 pinned by digest; CPython 3.12.x built from the python.org tarball (sha256 pinned)
+      # against the system libsqlite3 3.37.2. uv-managed Pythons bundle their own SQLite, so they cannot
+      # serve as the floor. The wheelhouse is downloaded with hashes before the container starts.
+      - run: make floor-image floor-wheelhouse
+      - run: make test-floor              # docker run --network none ...; asserts sqlite_version == 3.37.2
+      - run: make determinism-artifact-floor
+      - uses: actions/upload-artifact@PIN_SHA
+        with: { name: det-floor, path: build/determinism.json, retention-days: 7 }
+
+  determinism-fan-in:
+    needs: [test, sqlite-floor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@PIN_SHA
+        with: { pattern: "det-*", path: build/det }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make determinism-compare DIR=build/det  # content hash + JSONL/HCL/HTML bytes equal everywhere;
+                                                     # .cmap.sqlite bytes compared only within one sqlite_version
+
+  macos:
+    needs: lint
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make test PY=3.14 MARKERS="not browser and not scale" NETNS=0   # no netns on macOS: audit hook,
+                                                                             # pytest-socket, dispatcher guard
+
+  browser:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    container:
+      image: mcr.microsoft.com/playwright/python:PIN_TAG@sha256:PIN_DIGEST   # browsers and fonts pinned
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - run: make test-browser   # 3 engines: zero requests (set_offline + routing + CSP), CSP grammar whitelist,
+                                 # Trusted Types (one named policy for the blob: worker), XSS corpus, aria
+                                 # snapshots, axe; chromium only: pixel goldens
+
+  package:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make dist-check   # double build (same SOURCE_DATE_EPOCH) -> identical sha256; wheel content allowlist;
+                               # no cloudmap_repro in the core wheel; deterministic CycloneDX under
+                               # .dist-info/sboms/ (hatchling sbom-files); hashed install with --only-binary :all:
+                               # into clean 3.12 and 3.15 venvs; `cloudmap demo --check`; `cloudmap doctor --json`
+
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make audit        # pip-audit/osv on uv.lock, licence policy, gitleaks on the PR diff,
+                               # leakscan on tests/ and the built wheel/sdist (needs network: not under netns)

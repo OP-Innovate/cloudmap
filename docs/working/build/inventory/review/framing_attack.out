@@ -1,0 +1,6 @@
+original : rows 136 digest 8dbcb2f7f0caf7eb | access_denied rows: 1
+forged   : rows 135 digest 8dbcb2f7f0caf7eb | access_denied rows: 0
+SAME TABLE DIGEST WITH ONE ROW REMOVED: True
+caught by json_valid on JSON columns: 1 row(s)
+caught by 'no control characters in spliced text': 1 row(s)
+foreign_key_check rows: 0

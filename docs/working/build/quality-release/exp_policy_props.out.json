@@ -1,0 +1,29 @@
+{
+ "seed": 20261119,
+ "P-GLOB regex vs reference DP disagreements": 0,
+ "P-GLOB fnmatch vs reference disagreements": 6,
+ "P-GLOB first fnmatch counterexample (pattern, value, iam, fnmatch)": [
+  "[/[\\-b]*",
+  "b:[][x:",
+  false,
+  true
+ ],
+ "P-GLOB literal bracket": {
+  "pattern": "s3:Get[Object]",
+  "value": "s3:Get[Object]",
+  "iam": true,
+  "fnmatch": false
+ },
+ "P-GLOB action names are case-insensitive": true,
+ "P-ARN star cannot cross a colon": {
+  "StringLike": true,
+  "ArnLike": false
+ },
+ "P-ARN resource part keeps its colons": true,
+ "P-JCS": {
+  "wire": "9007199254740993",
+  "python_json_roundtrip": "9007199254740993",
+  "via_ieee754_double": "9007199254740992.0",
+  "exact_after_double": false
+ }
+}

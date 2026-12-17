@@ -1,0 +1,53 @@
+# DRAFT (quality-release part, added in review 2026-11-20). Weekly suites that are too slow for nightly.
+name: weekly
+on:
+  schedule: [{ cron: "23 5 * * 6" }]
+  workflow_dispatch:
+permissions: {}
+env:
+  UV_LOCKED: "1"
+  CLOUDMAP_HERMETIC: "1"
+  CLOUDMAP_FORBID_REAL_AWS: "1"
+  CLOUDMAP_REQUIRE_NETNS: "1"
+
+jobs:
+  mutation:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make mutation-gate            # mutmut on guard, redact, seal, open, policy core; >= 80 % killed
+
+  terraform-oracle:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make tofu-fetch               # OpenTofu release zip + provider zips, sha256 pinned in tools/ci/tofu.lock;
+                                           # network only in this step
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make terraform-oracle         # inside the netns with lo up: tofu init -plugin-dir (filesystem mirror),
+                                           # validate, fmt -check idempotence, plan against a loopback moto server
+                                           # (provider endpoint overrides, fake creds) -> second plan has zero changes
+
+  free-threaded:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    timeout-minutes: 45
+    continue-on-error: true              # informational only in 1.0
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make test-ft PY=3.14t         # pyrage abi3 wheels do not load on free-threaded builds: age tests
+                                           # deselected unless pyrage is built from its sdist with a pinned Rust toolchain

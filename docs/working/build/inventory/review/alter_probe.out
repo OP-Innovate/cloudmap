@@ -1,0 +1,10 @@
+3.53.4 OK    ALTER TABLE api_call ADD COLUMN _order_key TEXT NOT NULL
+3.53.4 ERROR ALTER TABLE api_call ADD COLUMN _order_key TEXT NOT NULL DEFAULT '' CHECK (_order_key <> '') -> duplicate column name: _order_key
+3.53.4 OK    ALTER TABLE api_call ADD COLUMN _scope_id INTEGER NOT NULL DEFAULT 0
+3.53.4 OK    CREATE UNIQUE INDEX w_api_call_order ON api_call(account_id, region, collector, _order_key)
+  insert without _order_key refused: NOT NULL constraint failed: api_call._order_key
+3.37.2 OK    ALTER TABLE api_call ADD COLUMN _order_key TEXT NOT NULL
+3.37.2 ERROR ALTER TABLE api_call ADD COLUMN _order_key TEXT NOT NULL DEFAULT '' CHECK (_order_key <> '') -> duplicate column name: _order_key
+3.37.2 OK    ALTER TABLE api_call ADD COLUMN _scope_id INTEGER NOT NULL DEFAULT 0
+3.37.2 OK    CREATE UNIQUE INDEX w_api_call_order ON api_call(account_id, region, collector, _order_key)
+  insert without _order_key refused: NOT NULL constraint failed: api_call._order_key

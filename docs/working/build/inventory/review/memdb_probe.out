@@ -1,0 +1,20 @@
+3.53.4 c1 rows: 1000
+3.53.4 memdb sharing failed: no such table: t
+3.37.2 c1 rows: 1000
+3.37.2 memdb sharing failed: no such table: t
+3.53.4 shared via backup, reader rows: 1000
+  mode=ro reader write refused: attempt to write a readonly database
+  threads: [499500, 499500, 499500, 499500]
+  after last close, tables left: 0
+3.37.2 shared via backup, reader rows: 1000
+  mode=ro reader write refused: attempt to write a readonly database
+  threads: [499500, 499500, 499500, 499500]
+  after last close, tables left: 0
+3.53.4 attached rows: 1 | database_list: [('main', ''), ('inv', '')]
+  refused without authorizer: INSERT -> attempt to write a readonly database
+  refused without authorizer: DELETE -> attempt to write a readonly database
+  refused without authorizer: CREATE -> attempt to write a readonly database
+3.37.2 attached rows: 1 | database_list: [('main', ''), ('inv', '/cmap-47ab521a3eaf8213')]
+  refused without authorizer: INSERT -> attempt to write a readonly database
+  refused without authorizer: DELETE -> attempt to write a readonly database
+  refused without authorizer: CREATE -> attempt to write a readonly database

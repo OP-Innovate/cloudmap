@@ -1,0 +1,5 @@
+{"gen_s": 1.56, "calls": 592, "bodies": 303, "resources": 6824, "edges": 6499, "attrs": 13540, "bytes": 29081600, "copy_s": 0.107, "index_s": 0.03, "hash_s": 0.388, "sqlite": "3.53.4"}
+verify quick_check+hash: 0.42 s ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] | integrity_check+hash: 0.44 s
+largest objects MB: [('resource', 13.19), ('body', 2.62), ('sqlite_autoindex_attr_1', 1.93), ('attr', 1.7), ('edge_evidence', 1.16), ('edge', 1.16)]
+avg/max configuration bytes: [1039, 1454] | file bytes per resource: 4262
+sample json_extract+attr join query: 26 groups in 8.7 ms

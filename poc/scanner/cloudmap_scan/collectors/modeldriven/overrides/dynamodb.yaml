@@ -1,0 +1,8 @@
+service: dynamodb
+skip: [DescribeEndpoints]   # service endpoint discovery, not a resource
+detail_of:
+  ListTagsOfResource: [Table]
+  GetResourcePolicy: [Table]
+kinds:
+  Table:
+    arn_template: "arn:{partition}:dynamodb:{region}:{account}:table/{id}"

@@ -1,0 +1,7 @@
+== JSON1 build: 3.37.2 2022-01-06 13:
+prod|us-east-1|launch-wizard-1|tcp
+111122223333|us-east-1|ec2|AWS::EC2::Instance|access_denied|
+exit=0
+== stock build without JSON1: 3.37.2 2022-01-06 13:
+Error: near line 3: in prepare, no such table: json_each (1)
+exit=1

@@ -1,0 +1,305 @@
+{
+ "topic": "Fact-check of 'identity-center-cross-account' research for the future cloudmap effective-policy-resolver (Identity Center permission sets, account access manager, cross-account evaluation, SCP/RCP, simulator and Access Analyzer), checked against official AWS docs fetched on 2026-11-19",
+ "checks": [
+  {
+   "claim": "Each permission set assigned to an account becomes a role AWSReservedSSO_<name>_<suffix> at role/aws-reserved/sso.amazonaws.com/<region>/...; no Region segment when the identity source is hosted in us-east-1; permission set name 1-32 chars [\\w+=,.@-].",
+   "verdict": "confirmed",
+   "correction": "Exact match. Note that AWS's own example ArnLike pattern is Region-specific (sso.amazonaws.com/eu-west-2/AWSReservedSSO_AdministratorAccess_*).",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_PermissionSet.html"
+  },
+  {
+   "claim": "Deleting every assignment of a permission set in an account deletes the role; re-assignment creates a role with a new suffix; role ARNs saved in a Principal element become the unique principal ID and break silently; Identity Center principals in resource policies must be the account principal with the role ARN in a Condition.",
+   "verdict": "confirmed",
+   "correction": "The IAM page states the ID transformation explicitly for role trust policies (the ID then shows up in resource-based policies). AWS also notes that aws:PrincipalArn conditions are not converted to IDs, so they survive delete/recreate.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html"
+  },
+  {
+   "claim": "A permission set holds AWS managed (incl. job-function) policies, CMP references, one inline policy and one boundary (AWS managed or CMP). A CMP must already exist with the same name and path in each account, the name match is not case sensitive, assignment fails if it is missing, and the content may differ per account.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/howtocmp.html"
+  },
+  {
+   "claim": "Quotas: 3,500 permission sets; 500 provisioned per account; 1 inline policy of at most 32,768 bytes and 10,240 non-whitespace bytes; 25 managed policies (IAM's 10 per role must be raised first); 100 groups per permission set per account; 7,000 accounts; 6 Regions; 1 instance per account; ProvisionPermissionSet ALL_PROVISIONED_ACCOUNTS reaches at most 3,500 accounts, with 3 concurrent calls.",
+   "verdict": "confirmed",
+   "correction": "The 7,000 limit applies separately to accounts and to applications. Also documented: only 1 permission-set role per account can be updated at a time, and CreateAccountAssignment allows at most 15 outstanding async calls.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/limits.html"
+  },
+  {
+   "claim": "Session duration is 1-12 h (default 1 h, ISO-8601). Identity Center sets role MaxSessionDuration to 12 h and enforces the permission-set value because only Identity Center users can assume the role. Editing the duration reprovisions automatically. RelayState is at most 240 chars. The access portal session defaults to 8 h, maximum 90 days.",
+   "verdict": "confirmed",
+   "correction": "The docs say these roles 'by default' can only be assumed by Identity Center users. Automatic reprovisioning is documented for the console edit flow.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/howtosessionduration.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_PermissionSet.html"
+  },
+  {
+   "claim": "The provisioned role trust policy uses Federated saml-provider/AWSSSO_<16hex>_DO_NOT_DELETE, sts:AssumeRoleWithSAML plus sts:TagSession, and SAML:aud=https://signin.aws.amazon.com/saml.",
+   "verdict": "unclear",
+   "correction": "No official docs page I could open publishes this text; the AWS re:Post Knowledge Center article returned 403. Indirect support: the STS docs say roles connected to an IdP that passes session tags must allow sts:TagSession, or AssumeRole* fails. Parsing the real AssumeRolePolicyDocument remains the right approach.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html"
+  },
+  {
+   "claim": "Permission-set roles cannot be edited in IAM (no AWSRevokeOlderSessions, trust edits, role tags or paths). AWS points to account access manager for custom trust policies, role tags and paths, and describes permission-set roles as immutable.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/account-access-manager.html"
+  },
+  {
+   "claim": "AWSServiceRoleForSSO/AWSSSOServiceRolePolicy provisions roles under /aws-reserved/sso.amazonaws.com/ and AWSSSO_* SAML providers. Its create statements carry StringNotEquals aws:PrincipalOrgMasterAccountId=${aws:PrincipalAccount}. In the management account the admin's own credentials are used, and IAMFullAccess or equivalent is needed.",
+   "verdict": "confirmed",
+   "correction": "The condition covers the whole IAMRoleProvisioningActions statement (CreateRole, PutRolePolicy, AttachRolePolicy, UpdateRole, UpdateAssumeRolePolicy, boundary actions) plus CreateSAMLProvider, not only creates. The cleanup statements (DeleteRole etc.) and UpdateSAMLProvider carry no such condition. The JSON resource is any role under aws-reserved/sso.amazonaws.com/*, even though the prose mentions an AWSReservedSSO_ prefix.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/using-service-linked-roles.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/useraccess.html"
+  },
+  {
+   "claim": "CreateAccountAssignment provisions automatically; later permission-set edits need ProvisionPermissionSet; stale accounts show ProvisioningStatus LATEST_PERMISSION_SET_NOT_PROVISIONED.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_CreateAccountAssignment.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_ListAccountsForProvisionedPermissionSet.html"
+  },
+  {
+   "claim": "Drift sources: roles remain when trusted access is disabled; Identity Center cleans up its SLR and resources when an account leaves the org; CMP content may legitimately differ per account.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-sso.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/using-service-linked-roles.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/howtocmp.html"
+  },
+  {
+   "claim": "ListAccountAssignmentsForPrincipal must be called from the management account, is invalid for account instances, and its docs are silent on group-inherited assignments; the per-account loop is complete and works from the delegated admin.",
+   "verdict": "unclear",
+   "correction": "The first three points are confirmed. 'Works from the delegated admin' is not established for permission sets provisioned in the management account: the delegated admin cannot manage those, and read access to them is not documented. Treat that slice as a possible coverage gap.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_ListAccountAssignmentsForPrincipal.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html"
+  },
+  {
+   "claim": "Throttling: sso-admin APIs share a collective 20 TPS (read limits can be raised); Identity Store allows 20 TPS per API per identity store; both apply per enabled Region when multi-Region is on.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/limits.html"
+  },
+  {
+   "claim": "Identity store model: UserName unique, at most 128 chars; UserStatus ENABLED|DISABLED; Extensions aws:identitystore:enterprise; filtering ListUsers by UserName is deprecated in favour of GetUserId.",
+   "verdict": "confirmed",
+   "correction": "The whole ListUsers Filters parameter is marked deprecated, not only the UserName filter.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_User.html ; https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_ListUsers.html"
+  },
+  {
+   "claim": "Any member account can read users, groups and memberships (identitystore and sso-directory read actions) unless an SCP denies it; groups cannot be nested; membership changes grant or remove access dynamically.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/users-groups-provisioning.html"
+  },
+  {
+   "claim": "A disabled user with a live portal session can keep assuming roles until assignments are removed; keep the Deny for at least 12 h; identitystore:userId is reliable while aws:userId can change with username or email.",
+   "verdict": "confirmed",
+   "correction": "The revoke procedure now also covers account access manager: remove the user's AAM role assignments, with the same live-portal-session caveat.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/prereqs-revoking-user-permissions.html"
+  },
+  {
+   "claim": "The revocation Deny on identitystore:userId shows that permission-set (AssumeRoleWithSAML) sessions carry identitystore:UserId, so the session profile can treat it as known per person.",
+   "verdict": "unclear",
+   "correction": "The context-key reference documents identitystore:UserId only 'after a context assertion issued by IAM Identity Center is set' on AssumeRole, which means identity-enhanced sessions. Presence in permission-set sessions is implied by the revocation guide but never stated. Model it as 'implied' and test it.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/condition-context-keys-sts-idc.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/prereqs-revoking-user-permissions.html"
+  },
+  {
+   "claim": "Identity Center STS context keys (identitystore:UserId, IdentityStoreArn, identitycenter:InstanceArn, ApplicationArn, CredentialId) are set via ProvidedContexts (arn:aws:iam::aws:contextProvider/IdentityCenter); STS auto-attaches AWSIAMIdentityCenterAllowListForIdentityContext; CloudTrail shows onBehalfOf.userId and identityStoreArn; userName and principalId are no longer emitted.",
+   "verdict": "confirmed",
+   "correction": "The 'userName/principalId no longer available' statement applies to Identity Center user-initiated events (userIdentity type IdentityCenterUser or Unknown), not to every event from role sessions. Not all services log onBehalfOf.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/condition-context-keys-sts-idc.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/security-iam-awsmanpol.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/trustedidentitypropagation-identity-enhanced-iam-role-sessions.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/sso-cloudtrail-use-cases.html"
+  },
+  {
+   "claim": "ABAC: mapped attributes become aws:PrincipalTag/<Key>; an IdP can send AccessControl:<TagKey>; the identity-store mapping wins on conflict; SAML-only attributes are invisible; multi-value attributes are unsupported; ABAC must be enabled first.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/configure-abac.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/configure-abac-attributes.html"
+  },
+  {
+   "claim": "Closed-world vs open-world principal-tag rule: under an external IdP a mapped key is closed (identity-store value, possibly absent) and an unmapped key is open.",
+   "verdict": "unclear",
+   "correction": "The docs say the directory mapping 'replaces the value sent by your IdP' but do not say what happens when the mapped directory attribute is empty: absent tag, or IdP value passed through. Treat mapped-but-empty keys as UNKNOWN until tested.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html"
+  },
+  {
+   "claim": "Missing-key semantics: StringEquals/StringLike never match; negated operators match; ...IfExists is true when the key is absent; an empty variable in Resource matches nothing; default-value syntax ${key, 'x'}; variables only with string and ARN operators.",
+   "verdict": "confirmed",
+   "correction": "Two more rules belong in the evaluator: ForAllValues:* returns true when the key is missing or empty, and a Deny with StringNotEqualsIfExists still denies when the key is absent.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html"
+  },
+  {
+   "claim": "aws:MultiFactorAuthPresent and aws:MultiFactorAuthAge are not present for federated identities, including Identity Center; AWS suggests passing the authentication method as an ABAC attribute.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "SAML-federated sessions: aws:userid = role-id:RoleSessionName; aws:username absent; aws:PrincipalType AssumedRole; aws:PrincipalArn is the role ARN (with path), not the session ARN.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "The permission-set role session name is the user's Identity Center UserName.",
+   "verdict": "unclear",
+   "correction": "No official page states this. The docs only show the portal label 'PowerUser/john_stiles' and recommend userId and identityStoreArn rather than session-derived fields.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/sso-cloudtrail-use-cases.html"
+  },
+  {
+   "claim": "Only organization instances support permission sets/account access, delegated admin, CMK and multi-Region. Account instances: one per account across Regions, no permission sets. For org instances created after 2023-11-15, member accounts may create account instances unless an SCP blocks it. DescribeInstance returns OwnerAccountId, IdentityStoreArn, PermissionSetsEnabled, PrimaryRegion, Regions and NetworkConfigurationDetails.",
+   "verdict": "confirmed",
+   "correction": "For post-2023-11-15 org instances the instance administrator must also permit account-instance creation. NetworkConfigurationDetails is present only after a network configuration has been set.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/identity-center-instances.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/account-instances-identity-center.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_DescribeInstance.html"
+  },
+  {
+   "claim": "Multi-Region launched 2026-02. It replicates identities, permission sets, assignments and configuration with identical identifiers; provisioned roles are unaffected; it requires an org instance, a multi-Region CMK and a non-AD identity source; the primary Region cannot be changed.",
+   "verdict": "confirmed",
+   "correction": "Announced Feb 3, 2026 for the 17 enabled-by-default commercial Regions. The KMS key must be in the Identity Center account. Sessions and trusted token issuers are also replicated. The IdP must support multiple ACS URLs for full benefit. Only tokens created after enabling work across Regions. A Region cannot be promoted to or demoted from primary.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/replicate-to-additional-region.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/multi-region-iam-identity-center.html ; https://aws.amazon.com/about-aws/whats-new/2026/02/aws-iam-identity-center-multi-region-aws-account-access-and-application-deployment"
+  },
+  {
+   "claim": "Delegated admin cannot manage permission sets provisioned in the management account, enable or delete Identity Center, or register a delegated admin; AWS recommends assigning users, not groups, to management-account permission sets; SCPs apply to delegated-admin accounts.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/delegated-admin.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+  },
+  {
+   "claim": "Account access manager launched 2026-08-10. It is an IAM feature limited to org instances, uses the account-access namespace, models entitlements as principal+account+role, requires a filter on ListEntitlements (max 100 per page), stores only user and group IDs, can have a delegated admin via account-access.amazonaws.com, and logs to CloudTrail.",
+   "verdict": "confirmed",
+   "correction": "Also documented: no additional cost; available in all commercial Regions enabled by default; ListEntitlements also requires applicationArn.",
+   "source": "https://aws.amazon.com/about-aws/whats-new/2026/08/aws-iam-aam/ ; https://docs.aws.amazon.com/IAM/latest/UserGuide/account-access-manager.html ; https://docs.aws.amazon.com/account-access/latest/APIReference/API_ListEntitlements.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-security.html"
+  },
+  {
+   "claim": "The AAM role trust needs Service account-access.amazonaws.com, sts:AssumeRole and sts:SetContext, and StringEquals on aws:SourceAccount and aws:SourceArn (application ARN in the Identity Center primary Region). sts:TagSession is optional: without it assumption succeeds and tags are suppressed.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html"
+  },
+  {
+   "claim": "A 2026-08-13 field test needed sts:TagSession, sts:SetSourceIdentity and sts:SetContext, so AAM sessions may carry a source identity.",
+   "verdict": "unclear",
+   "correction": "This conflicts with the official template: only AssumeRole+SetContext are required, TagSession is optional, and SetSourceIdentity is not mentioned. It rests on a secondary source; parse the real trust policies.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html"
+  },
+  {
+   "claim": "AAM sessions carry the Identity Center identity context, and removing an entitlement does not end issued sessions.",
+   "verdict": "unclear",
+   "correction": "Not documented. Official facts: AAM-issued IAM role sessions have a default duration of 1 h, and revocation follows the Identity Center revoke procedure (Deny on identitystore:userId plus removing AAM assignments), which implies issued sessions survive until they expire.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-sessions-access-control.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html"
+  },
+  {
+   "claim": "Cross-account requests are evaluated in both accounts: the trusted account checks identity policy plus limiting policies (SCPs, boundary, session); the trusting account checks the resource policy plus limiting policies (RCPs); both must Allow. An account principal delegates to that account's admins. No cross-partition delegation.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html"
+  },
+  {
+   "claim": "Same-account exceptions: role trust and KMS key policies must allow explicitly; grants to an IAM user or role-session ARN bypass implicit denies; grants to a role ARN (Principal or aws:PrincipalArn) are limited by boundary and session-policy implicit denies; wildcard Principal plus aws:PrincipalArn is not, unless identity policies explicitly deny.",
+   "verdict": "confirmed",
+   "correction": "AWS adds that resource-based policies of services other than IAM and KMS may also require an explicit Allow within the same account, so the exception list is open-ended. For IAM users the doc lists identity-policy and boundary implicit denies only.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+  },
+  {
+   "claim": "Evaluation order: explicit Deny anywhere, then RCPs (RCPFullAWSAccess cannot be detached), then SCPs (explicit Allow at every level root to OU to account; Deny at any level), then resource-based, identity, boundary, session. SCPs apply to member accounts including root users and delegated admins, but not to the management account or SLRs.",
+   "verdict": "confirmed",
+   "correction": "SCP Allow statements can now include Condition and NotAction (the doc still says Allow Resource must be '*'), so the every-level Allow test can itself be CONDITIONAL.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html"
+  },
+  {
+   "claim": "RCP-supported prefixes include s3, sts, kms, sqs, sns, secretsmanager, dynamodb, ecr, logs, cognito-identity, cognito-idp, events, aoss, opensearch, codebuild, signin, rolesanywhere and others.",
+   "verdict": "confirmed",
+   "correction": "All named prefixes are listed, but the list has roughly 90 prefixes (e.g. cloudfront, cloudwatch, ebs, elasticfilesystem, firehose, dax, ecr-public, kinesisvideo, workspaces, wafv2, xray, transfer, support). It does not include iam, lambda, ec2 or rds. Ship the full list as versioned data.",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+  },
+  {
+   "claim": "RCPs do not apply to management-account resources, service-linked roles, AWS managed KMS keys or kms:RetireGrant; they apply to principals inside or outside the org, including root users.",
+   "verdict": "confirmed",
+   "correction": "Also: RCPs apply only to resources in the action's 'Resource type' column; SLR trust policies are unaffected; customer RCPs must be Deny with Principal '*' and cannot use NotPrincipal or NotAction.",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_syntax.html"
+  },
+  {
+   "claim": "Because sts is RCP-covered, the role account's RCPs restrict every AssumeRole* into its roles, including AssumeRoleWithSAML into permission-set roles.",
+   "verdict": "confirmed",
+   "correction": "AWS's example RCP denies sts:AssumeRoleWithSAML across all roles in target accounts.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sts_vpc_condition_keys_federated.html"
+  },
+  {
+   "claim": "Role chaining caps sessions at 1 h and DurationSeconds > 3600 fails; console Switch Role authorizes with the original credentials; assuming a role gives up the caller's permissions.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_permissions-to-switch.html"
+  },
+  {
+   "claim": "Session tags: at most 50, keys up to 128 and values up to 256 chars, single-valued; they override same-key tags regardless of case; sts:TagSession is required; transitive tags persist and replace matching ResourceTag after trust evaluation; role tags cannot be transitive; SessionTokenUtilization replaces the deprecated PackedPolicySize.",
+   "verdict": "confirmed",
+   "correction": "The quoted 'Sun = 2 ... fails' sentence concerns a non-transitive role tag in AWS's example, so it does not cleanly support 'transitive tags cannot be overridden'. Verify that rule empirically.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html"
+  },
+  {
+   "claim": "Source identity: set via the SourceIdentity parameter, SAML attribute or OIDC claim; needs sts:SetSourceIdentity on both sides for chaining or cross-account; immutable and persists through chains; sts:SourceIdentity vs aws:SourceIdentity; 2-256 chars, no 'aws:' prefix.",
+   "verdict": "confirmed",
+   "correction": "CloudTrail does not capture it when a service or SLR acts on the user's behalf; roles requiring it cannot be used via console Switch Role; IdP-connected roles must allow SetSourceIdentity or AssumeRole* fails.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html"
+  },
+  {
+   "claim": "External ID: checked with sts:ExternalId; 2-1,224 chars of alphanumerics and +=,.@:/-; not a secret; generated by the third party, unique per customer; console Switch Role cannot pass it.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_permissions-to-switch.html"
+  },
+  {
+   "claim": "AssumeRole authorizes sts:AssumeRole plus SetContext, SetSourceIdentity and TagSession on role; SetContext also covers self-session; relevant keys include sts:ExternalId, RoleSessionName, SourceIdentity, TransitiveTagKeys, saml:*, sts:RequestContext/*, sts:RequestContextProviders and sts:RoleAuthorizedByIdp.",
+   "verdict": "confirmed",
+   "correction": "sts:RoleAuthorizedByIdp exists only on AssumeRoleWithWebIdentity (the OIDC roles claim), and sts:ExternalId only on AssumeRole. Scope keys per action.",
+   "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecuritytokenservice.html"
+  },
+  {
+   "claim": "Federated AssumeRole* through an STS VPC endpoint gets aws:SourceVpc, SourceVpcArn, SourceVpce and VpcSourceIp but not aws:SourceIp; over the internet only aws:SourceIp; AWS's RCP example adds a Null check.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sts_vpc_condition_keys_federated.html"
+  },
+  {
+   "claim": "Because permission-set trust policies are immutable, an RCP on sts:AssumeRoleWithSAML is the only organization-level way to add network conditions to Identity Center federation.",
+   "verdict": "refuted",
+   "correction": "Identity Center has its own organization-level network access controls (VpceAccessRequired, RestrictSourceVpcs limited to VPCs in the org, AllowSourceIps, ExcludeApplicationArns) on access to the instance, portal and applications. SCPs can also impose network conditions on what permission-set sessions do afterwards. Which network context the AssumeRoleWithSAML call presents in portal and CLI credential flows is undocumented.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_NetworkConfigurationInfo.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_DescribeInstance.html"
+  },
+  {
+   "claim": "Instance network controls (VpceAccessRequired, RestrictSourceVpcs, up to 50 org VPC ARNs; AllowSourceIps, up to 50 CIDRs; ExcludeApplicationArns) and identity-store NetworkConfiguration (ApiAllowSourceIps, ApiRestrictSourceVpcs, ScimAllowSourceIps, VpceAccessRequired) are readable via DescribeInstance and DescribeIdentityStore.",
+   "verdict": "confirmed",
+   "correction": "The DescribeInstance field is NetworkConfigurationDetails, of type NetworkConfigurationInfo. VpceAccessRequired=true alone allows any VPC in the org; false clears the other fields. These controls gate access to the instance, apps, Identity Store API and SCIM, not where issued AWS credentials are used.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_NetworkConfigurationInfo.html ; https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_DescribeIdentityStore.html"
+  },
+  {
+   "claim": "The aws-samples identity-perimeter RCP (EnforceOrgIdentities) denies sts:AssumeRole, SetContext, GetSessionToken, GetFederationToken, DecodeAuthorizationMessage, GetAccessKeyInfo and GetServiceBearerToken unless org or account checks pass, exempts aws:PrincipalIsAWSService, and does not cover AssumeRoleWithSAML; AAM depends on that exemption.",
+   "verdict": "confirmed",
+   "correction": "The same file's EnforceConfusedDeputyProtection statement denies sts:* (and other services) for service principals when aws:SourceAccount is present and aws:SourceOrgID is not the org. AAM's AssumeRole is evaluated against it too.",
+   "source": "https://raw.githubusercontent.com/aws-samples/data-perimeter-policy-examples/main/resource_control_policies/identity_perimeter_rcp.json"
+  },
+  {
+   "claim": "Access Analyzer's internal-access analyzer (2025) reports IAM_ROLE/IAM_USER principals with INTRA_ACCOUNT/INTRA_ORG access and an SCP/RCP restriction status (APPLIED, APPLICABLE, NOT_APPLICABLE, FAILED_TO_EVALUATE); it stops at roles.",
+   "verdict": "confirmed",
+   "correction": "The enum values are FAILED_TO_EVALUATE_SCP and FAILED_TO_EVALUATE_RCP. APPLIED happens only with the organization as zone of trust; with an account zone of trust SCPs and RCPs are APPLICABLE, meaning not included in effective permissions. Launched Jun 17, 2025. Covers only 6 resource types, caps at 70,000 principals, allows one org-level analyzer, is per Region, and is billed per resource monitored ($9.00 per resource per month in the us-east-1 example).",
+   "source": "https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_InternalAccessDetails.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-create-internal.html ; https://aws.amazon.com/iam/access-analyzer/pricing/ ; https://aws.amazon.com/about-aws/whats-new/2025/06/iam-access-analyzer-aws-organization-access-resources"
+  },
+  {
+   "claim": "ArnLike patterns with 'sso.amazonaws.com/*/AWSReservedSSO_<Name>_*' miss us-east-1-hosted roles, and dropping the '_' before '*' over-matches other permission sets.",
+   "verdict": "confirmed",
+   "correction": "The local experiment could not be inspected, but the conclusion follows from the documented ARN forms and from ArnLike matching each colon-delimited component separately with * wildcards.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html"
+  },
+  {
+   "claim": "Tamper signal: the SLR can call UpdateSAMLProvider on AWSSSO_* providers, and protection of those providers from account admins is undocumented.",
+   "verdict": "unclear",
+   "correction": "Confirmed that the SLR policy grants iam:UpdateSAMLProvider on saml-provider/AWSSSO_* without the management-account condition (extended to the management account on Oct 20, 2022). No official statement on whether account admins can modify these providers.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/using-service-linked-roles.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/security-iam-awsmanpol.html"
+  },
+  {
+   "claim": "Unresolved: whether customers can create roles under /aws-reserved/, and whether Identity Center ABAC session tags are transitive.",
+   "verdict": "unclear",
+   "correction": "No official statement found for either point.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html"
+  },
+  {
+   "claim": "Collection needs both AWSSSOReadOnly (no users or groups) and AWSSSODirectoryReadOnly (no assignments or permission sets); the AAM read-only managed policy name was unconfirmed.",
+   "verdict": "confirmed",
+   "correction": "The AAM read-only policy is AWSAccountAccessManagerReadOnlyAccess. AWSAccountAccessManagerAdministrator and AWSAccountAccessManagerEntitlementManager also exist.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/security-iam-awsmanpol.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-security-iam-awsmanpol.html"
+  }
+ ],
+ "missed": [
+  "IAM policy simulator, which the research never covers: it evaluates identity policies, one boundary, SCPs (including conditions and resource scoping in denies) and caller-supplied resource policies, but it does NOT support RCPs. Results differ from live behaviour for role chaining, VPC endpoint policies and multiple resource policies. It auto-populates only principal and organization context keys and never returns matched SCP statements. Usable only as a partial cross-check. https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html",
+  "Access Analyzer scope and pricing: internal access covers only S3 buckets, S3 directory buckets, RDS DB snapshots, RDS DB cluster snapshots and DynamoDB tables and streams. It scans daily, is per Region, and is billed per resource monitored ($9.00 per resource per month in the us-east-1 example). Unused access costs $0.20 per role or user per month and custom policy checks $0.0020 per call; external access findings, policy validation and policy generation are free. https://aws.amazon.com/iam/access-analyzer/pricing/ ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-resources.html",
+  "RCP syntax limits that simplify the RCP layer: customer RCPs are Deny-only with Principal '*', have no NotPrincipal or NotAction, and Action cannot be a bare '*'. RCPs apply only to resources in the action's Resource type column, so actions without a resource type are not RCP-restricted. https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_syntax.html",
+  "SCP Allow statements now support Condition and NotAction, and SCPs have no Principal element. The 'explicit Allow at every level' test therefore needs three-valued handling, not a simple service and action match. https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html",
+  "Account access manager facts the research omits: the service-linked role AWSServiceRoleForAccountAccessManager (SLRs are exempt from SCPs and RCPs); AAM-issued IAM role sessions default to 1 h; a separate 'account access portal' and an 'aws login' CLI flow; no additional cost. Revocation means removing AAM entitlements under the Identity Center revoke procedure. https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-sessions-access-control.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-security-iam-awsmanpol.html",
+  "New network-perimeter condition keys are missing from the binding catalog: aws:VpceAccount, aws:VpceOrgPaths and aws:VpceOrgID (Aug 29, 2025), plus aws:SourceVpcArn (Nov 19, 2025). Each is supported only by a subset of services, so availability must be tracked per service; an absent key makes negated operators and IfExists true. Bind them to VPC endpoint owner account, OU path, org and VPC ARN. https://aws.amazon.com/about-aws/whats-new/2025/08/aws-iam-new-vpc-endpoint-condition-keys ; https://aws.amazon.com/about-aws/whats-new/2025/11/aws-sourcevpcarn-condition-key-region-control",
+  "For calls a service makes on the user's behalf, aws:SourceIp reflects the calling service, not the user. Workload-to-network correlation must special-case aws:ViaAWSService and aws:CalledVia paths before mapping conditions to NAT EIPs, endpoints or CIDRs. https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html",
+  "The Identity Center instance and identity-store network controls gate the portal, applications, Identity Store API and SCIM, not where issued permission-set credentials are later used. Binding human aws:SourceIp or aws:SourceVpc conditions to those lists is a heuristic and should be labelled as such on the map. https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_NetworkConfigurationInfo.html",
+  "Provisioning failure causes for the drift ledger: the default IAM limit of 1,000 roles per account can break provisioning; only one permission-set role per account can be updated at a time; CreateAccountAssignment allows at most 15 outstanding async calls. https://docs.aws.amazon.com/singlesignon/latest/userguide/identity-center-and-iam-roles.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/limits.html",
+  "General STS rule: roles connected to an IdP that passes session tags or source identity must allow sts:TagSession or sts:SetSourceIdentity, or AssumeRole* fails. AAM is documented as an exception for TagSession (assumption succeeds and tags are suppressed). The resolver should model both behaviours. https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html",
+  "Multi-Region operational details: 17 Regions supported at launch; the KMS key must live in the Identity Center account; the IdP needs multiple ACS URLs; only tokens created after enablement work across Regions; sessions replicate between Regions. https://docs.aws.amazon.com/singlesignon/latest/userguide/replicate-to-additional-region.html",
+  "CloudTrail correlation: Identity Center user events may have userIdentity type IdentityCenterUser or Unknown; credentialId correlates actions within one portal session; SID-in-principalId cases are being phased out. https://docs.aws.amazon.com/singlesignon/latest/userguide/sso-cloudtrail-use-cases.html",
+  "Delegated-admin collection risk: the delegated admin cannot manage permission sets provisioned in the management account, and read access to those assignments is undocumented. Plan a management-account fallback or emit a coverage gap. https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html"
+ ]
+}

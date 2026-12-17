@@ -1,0 +1,366 @@
+Prior art and UX for effective-permission analysis: what existing tools resolve or miss across SCPs, RCPs, boundaries, session policies, permission sets, resource policies and conditions, with view and query specs for cloudmap's future effective-policy-resolver, including condition-key correlation to the map
+#0 [verified] The 'permission stack' view should follow AWS's documented evaluation order. Step 1 sweeps every layer (SCPs, RCPs, resource-based, identity-based, boundaries, session policies) for an explicit deny. Then come, in order: RCPs (RCPFullAWSAccess is always attached), SCPs, resource-based policies, identity-based policies, permissions boundaries and session policies. Within one account, identity-based and resource-based permissions combine as a union. With no resource policy, the result is identity ∩ SCP ∩ RCP. Same-account principal-type rule: a resource policy that grants directly to an IAM user ARN or a role-session/federated-user ARN is not limited by an implicit deny in the identity policy, boundary or session policy. A grant to a role ARN is limited by an implicit deny in the boundary or session policy.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+#1 [verified] SCP and RCP inheritance differ, so an OU view must show them as two separate chains. An SCP Allow must exist at every level from root through each OU to the account, and a Deny at any level wins. FullAWSAccess is attached by default. RCPs only restrict: RCPFullAWSAccess is attached everywhere and cannot be detached, and a Deny at any level wins. Neither SCPs nor RCPs affect the management account or service-linked roles. RCPs cover a listed subset of services, do not apply to AWS managed KMS keys and do not affect kms:RetireGrant. Delegated-admin member accounts remain governed.
+   SRC: https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
+#2 [verified] Since 2025-09-19, SCPs support the full IAM policy language: conditions, individual resource ARNs, NotAction with Allow, NotResource, and wildcards at the start or middle of action names. As a result, an SCP chain level can itself be CONDITIONAL. Tools built on the old SCP grammar (PMapper, last released 2022) or that ignore NotResource (Prisma Cloud) are now structurally incomplete.
+   SRC: https://aws.amazon.com/about-aws/whats-new/2025/09/aws-organizations-iam-language-service-control-policies ; https://docs.prismacloud.io/content-collections/administration/configure-iam-security/context-used-to-calculate-effective-permissions
+#3 [verified] AWS Organizations 'effective policies' (DescribeEffectivePolicy) cover management policies only and never SCPs or RCPs. The 13 supported types are DECLARATIVE_POLICY_EC2, BACKUP_POLICY, TAG_POLICY, CHATBOT_POLICY, AISERVICES_OPT_OUT_POLICY, SECURITYHUB_POLICY, SECURITYHUB_CSPM_POLICY, UPGRADE_ROLLOUT_POLICY, INSPECTOR_POLICY, BEDROCK_POLICY, S3_POLICY, NETWORK_SECURITY_DIRECTOR_POLICY and GUARDDUTY_POLICY. The target must be an account; a root or OU is not supported.
+   SRC: https://docs.aws.amazon.com/organizations/latest/APIReference/API_DescribeEffectivePolicy.html
+#4 [verified] AWS has no native view that computes an account's effective SCP or RCP chain. ListPoliciesForTarget returns only directly attached policies, so tools must walk ListParents and compose the chain themselves. The IAM docs send member-account users to their Organizations admin to find out whether an SCP or RCP denied them. This is the gap that an org-aware resolver with an OU-chain view fills.
+   SRC: https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_info-operations.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+#5 [verified] IAM policy simulator (2026). It moved into the IAM console on 2026-07-30; policysim.aws.amazon.com is no longer maintained. Results are binary per action and resource (allowed, implicitly denied, explicitly denied). It evaluates identity policies, one permissions boundary, SCPs (including their condition keys and resource scoping) and a resource policy you supply; the console auto-loads resource policies only for S3, SQS, SNS and Glacier. It does NOT support RCPs. It cannot simulate session ('scope-down') policies. CallerArn cannot be an assumed-role, federated-user or service principal, and resource policies on IAM roles (trust policies) cannot be simulated. AWS warns results can differ for VPC endpoint policies, role chaining and multiple resource-based policies. New API levers: OrderedOrganizationPolicyInputList (an SCP hierarchy from root to account, max 7 elements) and PolicyExclusionList ('what if I remove this policy').
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/policies_policy-simulator-how-to.html ; https://docs.aws.amazon.com/IAM/latest/APIReference/API_SimulateCustomPolicy.html ; https://aws.amazon.com/about-aws/whats-new/2026/07/iam-policy-simulator-iam-console/
+#6 [verified] How the simulator handles conditions is a negative example for honest CONDITIONAL output. It auto-populates principal and org keys (aws:PrincipalAccount, aws:PrincipalId, aws:PrincipalType, aws:UserId, aws:UserName, aws:PrincipalOrgID, aws:PrincipalOrgMasterAccountId, aws:PrincipalOrgPaths). Any other missing key produces an implicit deny plus a missingContextValues list. For SCPs it hides matched statements and does not return missing SCP-only keys 'for security reasons', and the console cannot set keys that only an SCP references.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/policies_policy-simulator-how-to.html
+#7 [verified] IAM Access Analyzer policy validation and custom checks work on one policy at a time and never compose the stack. ValidatePolicy (free) accepts IDENTITY_POLICY, RESOURCE_POLICY, SERVICE_CONTROL_POLICY and RESOURCE_CONTROL_POLICY. It returns findings typed ERROR, SECURITY_WARNING, SUGGESTION or WARNING, with line and column spans. The custom checks are CheckNoNewAccess, CheckAccessNotGranted and CheckNoPublicAccess, at $0.0020 per call. CheckNoNewAccess and CheckAccessNotGranted accept only IDENTITY_POLICY or RESOURCE_POLICY and return PASS or FAIL with reasons by statementId and statementIndex. FAIL means the policy 'might allow'.
+   SRC: https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_ValidatePolicy.html ; https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_CheckNoNewAccess.html ; https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_CheckAccessNotGranted.html ; https://aws.amazon.com/iam/access-analyzer/pricing/
+#8 [verified] Access Analyzer external access (free) analyzes only resource-based policies, on 15 resource types, using Zelkova. It does not model the external account's users, roles or SCPs. It considers only condition keys that outsiders cannot influence; the filterable set includes aws:SourceIp, aws:SourceVpc, aws:SourceVpcArn, aws:VpceAccount, aws:VpceOrgID, aws:VpceOrgPaths, aws:PrincipalOrgID, aws:PrincipalOrgPaths, aws:PrincipalArn, aws:UserId, kms:CallerAccount and federation audience keys. When unsure it errs toward false positives. Access previews label changes NEW, CHANGED or UNCHANGED, which is a useful precedent for diff labels.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-filter-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-resources.html
+#9 [verified] Access Analyzer internal access, launched 2025-06-17, is AWS's closest native 'who can' feature, but its scope is narrow. It evaluates resource-based, identity-based, SCP, RCP and permissions-boundary policies; session policies are not listed. It covers only 6 resource types: S3 buckets, S3 directory buckets, RDS DB snapshots, RDS DB cluster snapshots, DynamoDB tables and DynamoDB streams. Principals are IAM_ROLE or IAM_USER, and access is typed INTRA_ACCOUNT or INTRA_ORG. It is limited to organizations of ≤70,000 principals, scans daily, and returns findings only via ListFindingsV2. Cost is about $9 per monitored resource per Region per month.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-resources.html ; https://aws.amazon.com/about-aws/whats-new/2025/06/iam-access-analyzer-aws-organization-access-resources ; https://aws.amazon.com/iam/access-analyzer/pricing/ ; https://dev.to/kazuya_dev/aws-reinvent-2025-iam-access-analyzer-deep-dive-from-configuration-to-remediation-sec340-4dmk
+#10 [verified] The internal-access finding schema is a ready-made shape for honest org-layer reporting: action[], condition (map), principal, principalOwnerAccount, principalType, accessType, sources[], serviceControlPolicyRestriction and resourceControlPolicyRestriction. The restriction fields take APPLIED, APPLICABLE, NOT_APPLICABLE or FAILED_TO_EVALUATE_SCP/RCP. APPLICABLE means the policy exists but was not included in the evaluation (account zone of trust), so the listed actions may already be blocked.
+   SRC: https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_InternalAccessDetails.html
+#11 [verified] Access Analyzer unused access flags unused roles, unused access keys, unused passwords and unused permissions, based on last-accessed data, and skips service-linked roles. It costs $0.20 per IAM role or user per month. It shows usage but does not evaluate effective permissions.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html ; https://aws.amazon.com/iam/access-analyzer/pricing/
+#12 [verified] Primary-source precedent for presenting residuals: Access Analyzer's engine (stratified predicate abstraction, CAV 2020) summarizes a policy as a minimal set of irreducible findings. Each finding maps condition keys to predicates, for example 'SrcVpc is vpc-a', 'OrgId is o-2', or 'SrcVpc is vpc-b AND OrgId is o-1'. The set is sound (covers all allowed access) and as precise as possible. This is exactly the OR-of-AND residual form that can be correlated to map entities.
+   SRC: https://pmc.ncbi.nlm.nih.gov/articles/PMC7363185/ ; https://cs.utexas.edu/~hunt/FMCAD/FMCAD18/papers/paper3.pdf
+#13 [verified] AWS AccessDenied messages give a starting point for 'why denied', but not the whole answer. Since 2026-01-21 they include the policy ARN for SCPs, RCPs, identity-based policies, session policies and permission boundaries, only in same-account and same-org scenarios and with gradual rollout. Implicit denies say 'because no <type> policy allows'. Explicit denies say 'with an explicit deny in a <type> policy[: ARN]'. No ARN is given for inline policies. When several policy types deny, AWS names only one. Message types also cover VPC endpoint, resource-based and role trust policies.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html ; https://aws.amazon.com/about-aws/whats-new/2026/01/additional-policy-details-access-denied-error
+#14 [verified] Encoded authorization failures, such as EC2 Client.UnauthorizedOperation, decode via sts:DecodeAuthorizationMessage into a structured record. The record holds allowed, explicitDeny, matchedStatements, failures and context (principal, action, resource, and condition key values from the real request). A user can decode outside cloudmap and paste the result into the 'why' view, which turns residual atoms into concrete values.
+   SRC: https://docs.aws.amazon.com/STS/latest/APIReference/API_DecodeAuthorizationMessage.html
+#15 [verified] Usage evidence for impact analysis has documented blind spots. Last-accessed data counts all attempts, including denied ones. Action-level data covers only management actions, never the data plane, and iam:PassRole is not tracked. Activity takes about 4 hours to appear, and service data is retained at least 400 days. The Organizations access report (GenerateOrganizationsAccessReport) covers only services allowed by SCPs and requires management-account credentials. Reports are visible only to the principal that generated them, within the same session for temporary credentials. AWS's own SCP and RCP testing advice is to use last-accessed data and CloudTrail AccessDenied events and to roll out incrementally.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
+#16 [verified] CloudTrail records can supply observed request context for 'why' and impact overlays: sourceIPAddress, vpcEndpointId, vpcEndpointAccountId, errorCode and errorMessage (VpceAccessDenied plus a fixed message for endpoint-policy denials in network activity events), userIdentity.sessionContext.mfaAuthenticated, and sharedEventID for cross-account calls. Enriched events add eventContext.requestContext, a subset of global keys such as aws:MultiFactorAuthPresent, aws:PrincipalOrgID, aws:PrincipalTag, aws:RequestedRegion and aws:ViaAWSService; network keys are not in that list. Enriched events exist only in CloudTrail Lake event data stores, not trails or Event history.
+   SRC: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html ; https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-context-events.html
+#17 [verified] Identity Center provenance must be resolved per account. A permission set becomes role AWSReservedSSO_<name>_<suffix> under path /aws-reserved/sso.amazonaws.com/[<region>/]. The suffix changes when all assignments are deleted and later re-created, which breaks policies that pin the ARN. Customer-managed-policy and boundary references resolve by name and path in each account, and the policy content may differ between accounts. ListPermissionSetsProvisionedToAccount can filter on ProvisioningStatus LATEST_PERMISSION_SET_PROVISIONED or LATEST_PERMISSION_SET_NOT_PROVISIONED, which reveals live roles that lag the permission-set definition.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/howtocmp.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_ListPermissionSetsProvisionedToAccount.html
+#18 [verified] The presence rules of network condition keys decide what the map can correlate. aws:SourceIp is absent when the request uses a VPC endpoint; use aws:VpcSourceIp there, which must be paired with aws:SourceVpc, aws:SourceVpce or aws:SourceVpcArn because CIDRs overlap. aws:SourceVpc and aws:SourceVpce are present only via a VPC endpoint. aws:SourceVpcArn, aws:VpceAccount and aws:VpceOrgID are present via endpoints for supported services, and aws:VpceOrgPaths when the endpoint owner is in an organization. aws:Ec2InstanceSourceVpc and aws:Ec2InstanceSourcePrivateIPv4 are present when a request is signed with EC2 role credentials. aws:MultiFactorAuthPresent exists only with temporary credentials. Forward access sessions do not preserve the original network context, so policies need aws:ViaAWSService or aws:CalledVia exemptions.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+#19 [verified] PMapper (NCC Group, AGPL-3.0) is still the reference for pivot-aware graph queries but is stale: last release 1.1.5 on 2022-01-13 and last master commit 2022-02. It resolves SCPs (org data collected from the management account; edges respect SCPs unless --ignore-orgs; --scps at query time) and permissions boundaries. Session policies apply only through --session-policy and only to the starting principal, not to principals reached via edges. Resource policies come from cache for IAM, KMS, S3, SNS and SQS, or from --resource-policy-text. It has no RCPs (it predates RCPs, launched 2024-11-13) and no Identity Center model. UX: a query language ('can X do A with R when k=v', 'who can do A with R'), presets (privesc, connected, clusters, endgame, serviceaccess, wrongadmin), visualize to svg/png/dot/graphml, and analysis reports in Markdown or JSON.
+   SRC: https://github.com/nccgroup/PMapper ; https://github.com/nccgroup/PMapper/wiki/CLI-Reference ; https://github.com/nccgroup/PMapper/wiki/Query-Reference ; https://pypi.org/project/principalmapper/
+#20 [verified] PMapper silently fills in condition context, which produces both false positives and false negatives. It sets aws:CurrentTime and aws:EpochTime to 'now', aws:SecureTransport='true', plus aws:userid, aws:username, aws:PrincipalAccount, aws:PrincipalArn and aws:PrincipalTag/*. A missing aws:SourceIp makes IpAddress return false and NotIpAddress return true ('treat absence as approval'). So a 'deny unless corporate IP' guardrail denies everything, and an 'allow only from a VPC' grant never matches. For IAM users it re-runs the check with MFA keys set to true and returns an 'MFA required' flag: a two-valued workaround for what is really a CONDITIONAL result.
+   SRC: https://raw.githubusercontent.com/nccgroup/PMapper/master/principalmapper/querying/query_interface.py ; https://raw.githubusercontent.com/nccgroup/PMapper/master/principalmapper/querying/local_policy_simulation.py
+#21 [verified] Cloudsplaining (Salesforce; v0.9.1, 2026-06-14; active) is a per-policy least-privilege linter over GetAccountAuthorizationDetails, not an effective-permission engine. Its risk categories are privilege escalation (now based on pathfinding.cloud), data exfiltration, resource exposure, infrastructure modification and credentials exposure. It outputs an HTML report plus JSON and supports an exclusions YAML. It does not evaluate SCPs, RCPs, boundaries, session policies or resource policies. It scans only attached policies and default versions. Any statement with a Condition counts as 'constrained' and is skipped unless flag_conditional_statements is set.
+   SRC: https://github.com/salesforce/cloudsplaining ; https://raw.githubusercontent.com/salesforce/cloudsplaining/master/cloudsplaining/scan/statement_detail.py ; https://pypi.org/project/cloudsplaining/
+#22 [verified] Parliament (Duo Labs; v1.6.4, 2025-04-25) is an IAM linter: malformed policies, bad action prefixes or names, resources and conditions that don't fit the action, type mismatches, and community or private auditors. Its IAM data is scraped from AWS docs. It does no cross-policy composition and evaluates no SCPs, boundaries or conditions.
+   SRC: https://github.com/duo-labs/parliament ; https://pypi.org/pypi/parliament/json
+#23 [verified] Policy Sentry (Salesforce; v0.15.2, 2026-04-14) generates least-privilege policies from CRUD or actions templates, using access levels Read, Write, List, Tagging and Permissions management. It ships a SQLite database built from the Service Authorization Reference (actions, ARN formats, condition keys), queryable via query action-table, arn-table and condition-table. It does not evaluate anything. It is the model for the action, access-level and condition-key metadata the resolver needs for what-can grouping and key validation.
+   SRC: https://github.com/salesforce/policy_sentry ; https://pypi.org/pypi/policy-sentry/json
+#24 [verified] iam-lens with iam-collect and iam-simulate (Cloud Copilot, moved to ACT Security Labs in 2026-09; AGPL-3.0; v0.1.204 on 2026-11-15) is the closest open-source prior art. Commands: simulate (Allowed, ImplicitlyDenied, ExplicitlyDenied; --expect gives an exit code for CI), who-can, and principal-can (a synthesized 'effective policy' document). It evaluates identity, resource, RAM shares, SCPs (per the principal's OU path), RCPs (per the resource owner's path), boundaries, S3 Block Public Access RestrictPublicBuckets, VPC endpoint policies, and a session policy if supplied. It auto-fills org, principal, resource and VPCE context keys. iam-collect gathers Identity Center instances, permission sets (including boundaries and customer-managed policy references) and Identity Store users, groups and memberships. Its README says to 'make their assumptions explicit' for anonymous, external-principal and external-resource modes.
+   SRC: https://github.com/cloud-copilot/iam-lens ; https://raw.githubusercontent.com/cloud-copilot/iam-lens/main/docs/Simulate.md ; https://raw.githubusercontent.com/cloud-copilot/iam-lens/main/CHANGELOG.md ; https://github.com/cloud-copilot/iam-collect
+#25 [verified] iam-simulate already supports residual-style answers. Its simulationMode is 'Strict' or 'Discovery'. Discovery 'discovers under what conditions it would be allowed', producing per-layer analyses (session, identity, permission boundary, SCP, RCP, resource, VPC endpoint). It builds AllowedConditionExpressions tagged with their policy source, and turns conditional denies into 'escape expressions' by inverting their conditions. iam-lens who-can returns a structured 'conditions' field, added 2026-08, plus 'ignoredConditions'. Explains list actionMatch, resourceMatch, principalMatch and conditionMatch for each statement.
+   SRC: https://raw.githubusercontent.com/cloud-copilot/iam-simulate/main/src/core_engine/CoreSimulatorEngine.ts ; https://raw.githubusercontent.com/cloud-copilot/iam-simulate/main/src/analysis/allowedConditions.ts ; https://raw.githubusercontent.com/cloud-copilot/iam-lens/main/docs/WhoCan.md
+#26 [verified] iam-lens correlates network conditions with inventory only within the endpoint layer. Setting aws:SourceVpc or aws:SourceVpcArn makes it look up the service's VPC endpoint in that VPC and include that endpoint's policy. Setting aws:SourceVpce fills in the VPC plus aws:VpceAccount, aws:VpceOrgID and aws:VpceOrgPaths. iam-collect gathers only VPC endpoints (id, type, vpc, policy): no subnets, route tables, NAT gateways, EIPs or workloads. So it cannot answer which workloads satisfy a condition or which egress IP a workload presents. That workload-level answer is the gap cloudmap's map can fill.
+   SRC: https://raw.githubusercontent.com/cloud-copilot/iam-lens/main/docs/Simulate.md ; https://github.com/cloud-copilot/iam-collect
+#27 [verified] AWSHound (SpecterOps, 2026-08-19) runs read-only collection and offline evaluation into a BloodHound CE OpenGraph. Its evaluation covers identity policies, boundaries, SCPs intersected root to OU to account, RCPs and service-specific resource-policy composition. Conditions use three-valued logic resolved in the attacker's favour: 'keep the allows we cannot disprove and drop the denies we cannot confirm'. Conditions stay on edges as properties. It has 156 edge kinds, 36 of them traversable. It explicitly lacks networking (security groups, route tables, ENIs) and Identity Center, and does not address session policies. Scale: 500+ accounts gave about 160k nodes and 10.5M edges in about 15 minutes.
+   SRC: https://specterops.io/blog/2026/08/19/awshound-opensource-aws-opengraph-collector/
+#28 [verified] Cartography (CNCF) maps AWS permissions only for relationships declared in a YAML file (for example CAN_READ, CAN_QUERY, CAN_START_SESSION). Conditions are annotated on edges, not evaluated: has_condition, condition_keys and a raw conditions JSON. A conditional Deny is treated as an absolute deny. This is the 'show the condition but don't resolve it' baseline.
+   SRC: https://docs.cartography.dev/modules/aws/permissions-mapping.html
+#29 [verified] scp-preflight (2026) is a CI precedent for pre-rollout SCP impact. A YAML spec lists a hierarchy of up to 7 levels, principals and expected outcomes. It calls SimulateCustomPolicy with OrderedOrganizationPolicyInputList and adds FullAWSAccess at each level, because the simulator does not. Each check reports PASS, FAIL or INCONCLUSIVE; INCONCLUSIVE means an SCP condition key was not supplied. Exit codes: 0 passed, 1 failed, 2 bad spec, 3 AWS error. It has no RCPs and no wildcard actions, and its own README warns: 'a model of the evaluation engine, not the engine'.
+   SRC: https://github.com/amrutp24/scp-preflight
+#30 [verified] pathfinding.cloud (Datadog Security Labs, 2025-12-17) is an open YAML catalog of 65 AWS IAM privilege-escalation paths. Each path records required and additional permissions with resourceConstraints, prerequisites, exploitation steps, recommendation and detectionTools. 27 of the 65 paths (42%) were not detected by any open-source tool the author evaluated. Cloudsplaining now bases its privilege-escalation checks on it, which makes it the natural source for what-can risk tags.
+   SRC: https://securitylabs.datadoghq.com/articles/introducing-pathfinding.cloud/ ; https://github.com/salesforce/cloudsplaining
+#31 [likely] Older graph and offensive tools are not viable baselines for RCPs, the new SCP grammar or the new VPC keys. awspx (WithSecure) has had no push since 2022-10. CloudFox's iam-simulator relies on the AWS policy simulator and does not follow transitive privilege escalation; its own docs point users to PMapper.
+   SRC: https://github.com/WithSecureLabs/awspx ; https://github.com/BishopFox/CloudFox
+#32 [verified] Wiz CIEM publicly claims an effective-access map between human and non-human identities and resources that takes boundaries, ACLs, SCPs and RCPs into account. It offers 'CIEM Explorer' queries by identity, access type and resource, and identity attack paths on the Security Graph. Public pages do not say how conditions or session policies are evaluated. A Wiz Academy explainer wrongly says resource-based policies allow actions 'even if identity-based policies deny them'; that holds only for implicit denies in same-account cases.
+   SRC: https://wiz.io/solutions/ciem ; https://www.wiz.io/academy/cloud-security/effective-permissions ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+#33 [verified] Tenable Cloud Security (documented under Tenable 'Cloud Exposure') uses a 3-column permission map: originator identity, then granted permissions, then accessible resources. Its listed AWS mechanisms are identity-based policies, SCPs, RCPs, permission boundaries, resource-based policies and conditions. It filters 'excessive' versus 'used' permissions and exports to CSV. Permissions fall into 7 categories (Data Read, Data Write, Infrastructure Write, Access Management, Impersonation, Infrastructure Read, Infrastructure Invocation) with Critical, High, Medium or Low severity. Session policies and Identity Center permission sets are not listed, and the docs do not explain how conditions are displayed.
+   SRC: https://docs.tenable.com/cloud-exposure/Content/console/explore/iam/visualize-permission-mapping.htm ; https://docs.tenable.com/cloud-exposure/Content/core-concepts/iam/permission-analysis-and-risk-levels.htm
+#34 [verified] Sonrai's Cloud Permissions Firewall is a precedent for usage-driven guardrail rollout, not for effective-permission computation. It generates org-level deny SCPs for about 1,300 'sensitive' permissions after 90+ days of non-use. Identities that currently use a permission are exempted before the policy is generated. Changes are staged as a CloudFormation template on a 'pending changes' page. It claims 'Nothing breaks' and offers RCPs for S3, KMS, STS, Secrets Manager and SQS. How it computes effective permissions, boundaries or conditions is not publicly documented.
+   SRC: https://sonraisecurity.com/cloud-permissions-firewall-aws/ ; https://docs.sonraisecurity.com/cpf-public/overview/permissions-firewall-intro/
+#35 [likely] Orca's public CIEM material describes comparing IAM policies with the last 90 days of usage, plus attack-path graphs. It says nothing public about SCP, RCP, boundary, session-policy or condition modelling.
+   SRC: https://orca.security/platform/cloud-infrastructure-entitlement-management-ciem/
+#36 [verified] Prisma Cloud and Cortex Cloud (Palo Alto) publish their 'net effective permissions' inputs. They use IAM roles, policies and groups, SCPs, role trust, permission boundaries, NotAction and wildcards, plus resource-based policies for named services only: Lambda, S3, SQS, SNS, ECS task definitions, Secrets Manager, KMS and Lambda layers (Cortex adds ECR). They ignore IAM variables, service-linked roles and NotResource. RCPs, session policies and Identity Center are not mentioned. Conditions appear only as a presence filter (grantedby.cloud.policy.condition('aws:sourceIP','IpAddress') exists / does not exist), not as an evaluated residual.
+   SRC: https://docs.prismacloud.io/content-collections/administration/configure-iam-security/context-used-to-calculate-effective-permissions ; https://cortex-docs.paloaltonetworks.com/cortex-xsiam/cloud-security/cortex-cloud-identity-security/how-does-effective-permission-calculation-work ; https://docs.prismacloud.io/content-collections/search-and-investigate/permissions-queries/permissions-query-conditions
+#37 [verified] Prisma's RQL 'config from iam where ...' is a mature query UX to emulate. It filters on source.* (identity, account group, IdP user or group, MFAenabled, public, isvendor), grantedby.* (policy id, name or type, isExcessive, granting entity, condition), dest.* (service, resource type or id, tag, wildcardscope) and action.* (name, lastaccess.days, access.level, isAdministrative). The query is source, then granted-by, then destination, then action, with usage folded in.
+   SRC: https://docs.prismacloud.io/content-collections/search-and-investigate/permissions-queries/permissions-query-attributes
+#38 [verified] Microsoft Entra Permissions Management, the CIEM known for its 'Permission Creep Index', was retired on 2025-10-01; the plan was announced 2025-04-01 and existing customers kept access through 2025-09-30. Microsoft named Delinea as preferred partner and keeps 'essential CIEM features' for Defender for Cloud customers. It is no longer viable prior art beyond its UX ideas: a PCI-style risk score and multi-cloud entitlement inventory.
+   SRC: https://techcommunity.microsoft.com/blog/microsoft-entra-blog/-/4400198
+#39 [verified] Google Cloud Policy Analyzer is the UX template for 'who can' and 'what can'. It answers who can access a resource, what a principal can access, what access a principal has on a resource, and which principals hold given roles. It always reports conditions, marking bindings TRUE when a condition is analyzable and true, or CONDITIONAL when it cannot be analyzed. Group and resource expansion are capped at 1,000 (100,000 for long-running queries). Results export to BigQuery or Cloud Storage. Deny policies and ACLs are explicitly out of scope.
+   SRC: https://docs.cloud.google.com/policy-intelligence/docs/policy-analyzer-overview
+#40 [verified] Google Cloud Policy Troubleshooter (v3) is the template for 'can X do A on R, and why'. overallAccessState is CAN_ACCESS, CANNOT_ACCESS, UNKNOWN_INFO (caller lacks visibility) or UNKNOWN_CONDITIONAL (cannot fully evaluate). The allow and deny explanations rank each data point HIGH or NORMAL relevance. Condition explanations give per-subexpression evaluationStates with character spans and null for unknown. Memberships can be MATCHED, NOT_MATCHED, UNKNOWN_INFO or UNKNOWN_UNSUPPORTED. Callers can supply conditionContext: destination ip and port, request receiveTime, and the resource.
+   SRC: https://docs.cloud.google.com/policy-intelligence/docs/reference/policytroubleshooter/rest/v3/iam/troubleshoot
+#41 [verified] Google Cloud Policy Simulator is the template for impact analysis before rollout. It replays the last 90 days of access logs (at most 5,000) under both the current and the proposed policy. Results are classified as access revoked, potentially revoked, gained, potentially gained, unknown, or error. It does not evaluate conditional bindings, which it marks unknown. Deny, Organization Policy and Principal Access Boundary policies each have a separate simulator.
+   SRC: https://docs.cloud.google.com/iam/docs/understanding-simulator
+#42 [likely] Cedar, AWS's newer authorization language (not IAM), has an experimental partial evaluation that returns residual policies: residual permits and forbids, satisfied forbids and false forbids. It is a modern precedent for representing 'ALLOW if ...' symbolically, which is what the v1 Phase 3 residual already is.
+   SRC: https://docs.rs/cedar-policy ; https://docs.rs/crate/cedar-policy-core/4.11.0/source/src/tpe/residual.rs
+#43 [likely] AWS IAM Policy Autopilot (open-source MCP server and CLI, 2025-11-30; a Kiro Power since 2026-02) generates identity-based policies from application code (Python, TypeScript, Go). Third parties describe a fix-access-denied helper. It neither computes effective permissions nor knows about SCPs, RCPs or conditions.
+   SRC: https://aws.amazon.com/about-aws/whats-new/2025/11/iam-policy-autopilot-generate-iam-policies-code ; https://aws.amazon.com/blogs/aws/simplify-iam-policy-creation-with-iam-policy-autopilot-a-new-open-source-mcp-server-for-builders
+#44 [likely] Synthesis of the gap. No reviewed tool combines the full layer stack, honest three-valued residuals and correlation of those residuals to network placement. PMapper, simulators and Cloudsplaining give booleans. Cartography and Prisma annotate conditions. AWSHound and iam-simulate produce residuals, but AWSHound has no networking and iam-lens stops at the VPC-to-endpoint level. No public vendor documentation (Wiz, Tenable, Sonrai, Orca, Prisma) says that conditions such as aws:SourceVpce or aws:SourceIp are resolved to subnets, route tables, NAT EIPs or workloads. AWS's internal access findings include a raw condition map with no topology. Correlating residuals with the map, and adding Identity Center provenance, is cloudmap's differentiator.
+   SRC: https://specterops.io/blog/2026/08/19/awshound-opensource-aws-opengraph-collector/ ; https://github.com/cloud-copilot/iam-collect ; https://docs.cartography.dev/modules/aws/permissions-mapping.html ; https://docs.prismacloud.io/content-collections/search-and-investigate/permissions-queries/permissions-query-conditions
+#45 [likely] A local toy experiment shows why the workload-centric 'from here' view is necessary. Two instances share role/web. One subnet's route table carries the S3 gateway-endpoint route, giving origin aws:SourceVpce=vpce-s3gw with aws:SourceIp absent. The other egresses through NAT EIP 203.0.113.10, with aws:SourceVpc and aws:SourceVpce absent. Under a common perimeter (bucket policy allowing via the endpoints or from an HQ CIDR, plus a NotIpAddressIfExists / StringNotEqualsIfExists perimeter deny), the first is ALLOW and the second DENY. With no origin bound, the same request is CONDITIONAL. A principal-centric answer is therefore wrong for half the fleet; the right unit is (principal, origin signature).
+   SRC: /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/epr/prior-art-ux/correlate_demo.py ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+=== RECOMMENDATIONS
+R0 POSITIONING vs v1 PHASE 3.
+- What v1 already owns: the semantics. decide(principal, action, resource, context) returns ALLOW, DENY or CONDITIONAL with a residual and a per-layer trace. It is org-aware via step-zero discovery and feeds attack paths.
+- What the resolver is: a product layer around that same engine, never a second evaluator. PMapper, iam-simulate/iam-lens and AWSHound each embed their own evaluator; drift between a UI engine and the attack-path engine would destroy trust.
+- Five wrappers the resolver adds:
+  - Context binding: turn an origin (workload, VPC, VPCE, CIDR, internet) or an ingested event (AccessDenied text, CloudTrail record, decoded authorization message) into concrete keys before calling decide().
+  - Inventory binding: substitute knowable keys from the sealed scan (aws:PrincipalOrgID/OrgPaths/Account/Tag, aws:ResourceTag/Account/OrgID, aws:RequestedRegion for regional ARNs) and record each substitution in the trace.
+  - Residual correlation: map the remaining residual atoms to satisfier sets in the inventory.
+  - Change overlay: copy-on-write deltas over the sealed scan for what-if and impact, then diff the three-valued results.
+  - Provenance: Identity Center user/group, then assignment, then permission set, then the per-account AWSReservedSSO role, with customer-managed-policy and boundary references resolved per account.
+- Product surface: queries Q1-Q8, views V1-V10, JSON/CSV exports, CI assertions.
+- Every query carries a stance flag:
+  - exact (default);
+  - may: attacker-favoring, residual satisfiable. Attack paths use this, as AWSHound does.
+  - must: defender-favoring, residual valid under known facts.
+R1 CONDITIONAL HONESTY CONTRACT (applies to both UI and exports):
+- Counts: never collapse to a boolean. Every count is an ALLOW / CONDITIONAL / DENY triple. Show May (ALLOW+CONDITIONAL) and Must (ALLOW) side by side.
+- Residual kinds: every CONDITIONAL carries residual_kind, a subset of:
+  - context.network
+  - context.session (MFA, token age, source identity)
+  - context.request (RequestedRegion, RequestTag/TagKeys, service request keys)
+  - context.time
+  - context.service_path (ViaAWSService, CalledVia*, SourceArn/SourceAccount/SourceOrgID)
+  - principal_attr, resource_attr
+  - data_gap (with gap-ledger id)
+  - unsupported (operator, key or policy variable not modeled)
+  This mirrors GCP's UNKNOWN_CONDITIONAL vs UNKNOWN_INFO split and Access Analyzer's FAILED_TO_EVALUATE_SCP/RCP.
+- Residual text: show the residual as a minimal OR-of-AND list of sentences, e.g. 'allowed if the request arrives via vpce-0abc OR comes from 198.51.100.0/24'. This follows Access Analyzer's minimal irreducible findings. Conditional explicit denies appear as escape clauses ('AND NOT outside vpc-app'), as iam-simulate does when it inverts deny conditions.
+- Assumptions: list every injected assumption with an on/off toggle. PMapper silently sets aws:SecureTransport=true and aws:CurrentTime=now.
+- Satisfiers: per cube, show the inventory satisfier count, an 'outside inventory' bucket (internet, unlabeled ranges, other orgs), and an 'unsatisfiable within inventory' state.
+- Spans: colour policy JSON spans TRUE / FALSE / UNKNOWN for the Action, Resource, Principal and Condition clauses (as GCP Troubleshooter evaluationStates do), and mark decisive statements with relevance HIGH vs NORMAL.
+- Visual grammar: solid chips for ALLOW and DENY; a hatched chip for CONDITIONAL with kind icons (network, MFA, time, tag, data gap, unsupported).
+R2 QUERY Q1 'can'.
+- CLI: cloudmap resolve can --principal <arn | sso:<user|group>/<permission-set>@<account> | workload:<id>> --action <svc:Action>[,..] --resource <arn|pattern>
+- Optional flags: --from workload:<id>|vpc:<id>|vpce:<id>|cidr:<a/b>|internet ; --ctx key=value (repeatable) ; --session-policy file.json ; --session-tags k=v ; --stance exact|may|must ; --expect ALLOW|DENY|CONDITIONAL ; --format text|json|csv
+- Steps: expand Identity Center selectors to the provisioned role(s); bind the origin to context keys (Q6 rules); call decide() per action and resource.
+- Returns: decision, deny_type (explicit|implicit), residual (DNF plus kinds), satisfiers, the ordered trace (gates G0-G7 with statement refs and spans), provenance, assumptions, and evidence (scan_id, inventory hash, engine version, gap ids).
+- CI exit codes: 0 expectation met, 1 not met, 2 inconclusive (CONDITIONAL or data gap) unless --allow-conditional, 3 input error. Patterned on iam-lens --expect and scp-preflight's PASS / FAIL / INCONCLUSIVE.
+R3 QUERY Q2 'who-can'.
+- CLI: cloudmap resolve who-can --action <a>[,..] --resource <arn|pattern> [--via-assume-depth 0..3] [--include iam,sso,service,external,anonymous] [--from ...] [--stance ...]
+- Candidate set (iam-lens starts from the resource policy, then checks candidates; GCP Policy Analyzer expands groups with caps):
+  - principals named or wildcarded in the resource policy;
+  - principals whose identity policies match the action (use an action index);
+  - Identity Center roles;
+  - external accounts and orgs named in policies;
+  - 'anonymous', when a public-capable statement exists.
+- Row fields: principal, kind, account and OU path, provenance (SSO group or user, then permission set; or an assume-role chain with hop count, like PMapper's pivot-aware queries), decision, residual sentence, satisfier count, deciding gate, policy and sid, scp_break_level, rcp_break_level, last_used (if usage data is loaded).
+- Defaults: discovery stance = may, with a Must column. Expansion caps carry visible 'truncated' markers.
+R4 QUERY Q3 'what-can'.
+- CLI: cloudmap resolve what-can --principal <...> [--service s3,kms] [--access-level List,Read,Write,'Permissions management',Tagging] [--resource-scope any|<pattern>] [--from ...] [--risk privesc,exfil,exposure]
+- Output:
+  - service x access-level grid with tri-state counts;
+  - action rows with resource scopes (all resources, ARN patterns, conditional patterns);
+  - risk tags: pathfinding.cloud path ids whose required permissions are allowed, plus Cloudsplaining-style categories (privilege escalation, data exfiltration, resource exposure, infrastructure modification, credentials exposure);
+  - optional synthesized 'effective policy' IAM JSON: allow-only where possible, with inverted deny conditions folded into allows, as iam-lens principal-can does.
+- Action metadata (access levels, resource types, condition keys) comes from the Service Authorization Reference, the same source Policy Sentry packages.
+R5 QUERY Q4 'why' (why denied / why allowed).
+- Inputs, any one of:
+  - --error '<AccessDenied text>'
+  - --cloudtrail-event file.json
+  - --decoded-message file.json: output of sts:DecodeAuthorizationMessage that the user ran themselves. cloudmap itself never calls STS.
+  - an explicit request tuple
+- Parse: principal ARN (an assumed-role/AWSReservedSSO_* ARN resolves to permission set plus session name), action, resource, and the AWS-reported policy type and ARN ('with an explicit deny in a service control policy: arn:..', 'because no permissions boundary allows', 'because no VPC endpoint policy allows').
+- Also parse: errorCode (AccessDenied, Client.UnauthorizedOperation, VpceAccessDenied), sourceIPAddress, vpcEndpointId, vpcEndpointAccountId, sessionContext.mfaAuthenticated, and eventContext.requestContext keys.
+- Bind all of that as context, run decide(), and render V1 with every blocking gate.
+- Banner: 'AWS reported 1 cause; cloudmap found N'. AWS names only one policy type, and gives an ARN only for explicit denies, same account or org, and never for inline policies.
+- Disagreement causes to flag: scan older than the event, an unmodeled layer, missing data.
+- Output smallest fix candidates per layer, each linking to an impact preview (Q5).
+R6 QUERY Q5 'impact' (before rollout).
+- CLI: cloudmap resolve impact --changes changes.yaml [--universe sensitive|observed|all|file] [--usage lastaccessed.json|orgs-access-report.json|cloudtrail-dir] [--window-days 90] [--fail-on revoked,potentially_revoked] [--format json|csv|md]
+- Change ops:
+  - scp.update / scp.attach / scp.detach; rcp.update / rcp.attach / rcp.detach
+  - account.move (to an OU)
+  - permission_set.update (managed, customer_managed_refs, inline, boundary)
+  - assignment.create / assignment.delete
+  - boundary.update, identity_policy.update, resource_policy.update
+  - session_policy.assume
+- Engine: apply the changes as a copy-on-write overlay on the sealed scan, then evaluate the universe before and after with identical bindings.
+- Classes (modeled on GCP Policy Simulator):
+  - REVOKED: ALLOW to DENY
+  - POTENTIALLY_REVOKED: ALLOW to CONDITIONAL, or CONDITIONAL to DENY
+  - GAINED: DENY to ALLOW
+  - POTENTIALLY_GAINED: DENY to CONDITIONAL, or CONDITIONAL to ALLOW
+  - RESIDUAL_CHANGED: CONDITIONAL in both, different residual
+  - UNCHANGED: hidden
+- Breakage-risk overlay: revoked rows with usage evidence inside the window. AWS's own SCP testing advice and Sonrai's exemptions both rely on usage data. Label usage as a lower bound.
+- Also emit:
+  - a reusable assertion spec (principal / action / resource / from / expect), like scp-preflight;
+  - an optional AWS cross-check pack (SimulateCustomPolicy inputs with OrderedOrganizationPolicyInputList, ≤7 levels) that users run themselves, with RCP, session and VPCE layers marked not cross-checkable.
+- Variant: scan-vs-scan diff between two sealed inventories.
+R7 QUERIES Q6 'where-from' and Q7 'from-here' (condition correlation).
+- Q6 input: (principal, action, resource) or a CONDITIONAL result id.
+- Q6 output, per residual cube: { entities[], derivation path, outside_inventory[internet | labeled-range | other-org], unsatisfiable_reason }.
+- Q7 input: a workload (EC2 instance, Lambda function, ECS task, EKS pod identity).
+- Q7 resolves: its principal, plus an origin signature per target service and region: { path: gateway_endpoint | interface_endpoint | nat | igw_public_ip | none, vpce, vpc_arn, vpce owner account/org path, source_ip, vpc_source_ip }.
+- Q7 output lists:
+  - exercisable here (ALLOW);
+  - blocked here (DENY because of the origin, naming the clause);
+  - elsewhere-only (ALLOW from other origins, with satisfiers);
+  - still conditional (non-network residual).
+- Evaluate once per (principal, origin signature) and share the result across workloads.
+- Key-to-inventory rules (AWS presence semantics are mandatory):
+  - aws:SourceVpc / aws:SourceVpcArn -> VPCs, present only via an endpoint. Prefer the ARN: VPC IDs are only regionally unique.
+  - aws:SourceVpce -> the endpoint. Gateway endpoint: subnets whose route table holds the service prefix-list route. Interface endpoint: subnets/ENIs that resolve private DNS and are allowed by security groups. Include the endpoint policy as a gate.
+  - aws:VpceAccount / aws:VpceOrgID / aws:VpceOrgPaths -> endpoints by owner account or OU.
+  - aws:SourceIp -> public egress IPs: NAT gateway EIPs, instance public IPs or EIPs on IGW paths, user-labeled office and partner ranges. Absent via endpoints.
+  - aws:VpcSourceIp -> private workload IPs. Only via endpoints, and must be paired with a VPC key.
+  - aws:Ec2InstanceSourceVpc / aws:Ec2InstanceSourcePrivateIPv4 -> instances using role credentials.
+  - aws:PrincipalOrgID / OrgPaths / Account / Arn / Tag -> principals, plus an 'outside org' bucket.
+  - aws:ResourceOrgID / OrgPaths / Account / Tag -> resources.
+  - aws:RequestedRegion -> enabled regions.
+  - aws:MultiFactorAuthPresent / Age -> session classes. Present only with temporary credentials; never provable from inventory, so it stays CONDITIONAL, optionally with observed mfaAuthenticated evidence.
+  - aws:ViaAWSService / aws:CalledVia* / aws:SourceArn / aws:SourceAccount / aws:SourceOrgID -> service paths. Forward access sessions drop network context, so VPC and IP clauses fail for service-made calls unless exempted.
+R8 QUERY Q8 'exposure', and batch runs.
+- Q8: who outside {account | org | declared trusted orgs/accounts}, or anonymous, can do anything on R. It honours RCPs, S3 Block Public Access and access points (cf. Access Analyzer external findings and iam-lens anonymous simulation). Declared vendor and partner accounts form a 'known external' class (Prisma's isvendor).
+- Batch: cloudmap resolve run queries.yaml produces JSONL plus a summary.
+- The same file format serves as the CI assertion spec, with exit codes 0/1/2/3 as in Q1.
+R9 EXPORT SPEC.
+JSON, one object per decision:
+- schema: 'cloudmap.epr.decision/1'
+- scan_id, inventory_sha256, engine_version, stance, query
+- principal: { arn, kind, account, ou_path, provenance: { sso_instance, identity_store_principal, permission_set_arn, assignment_account, provisioned_role_arn, provisioning_status } }
+- action: { name, access_level, resource_types }
+- resource: { arn, account, ou_path, tags_at_scan }
+- context: { bound: { key: { value, source: origin|inventory|user|event|assumed } }, unbound[] }
+- decision, deny_type
+- residual: { kinds[], dnf: [[ { key, op, values, negated, if_exists, kind, from: { layer, policy_arn, attachment, sid, stmt_index } } ]], text[] }
+- satisfiers: [ { cube, entities: [ { kind, id, via[] } ], outside_inventory[] } ]
+- trace: [ { gate G0..G7, layer, level, state PASS|NO_ALLOW|DENY|CONDITIONAL|N/A|UNKNOWN_DATA, na_reason, statements: [ { policy_arn, policy_kind, inherited_from, sid, index, effect, match: { action, resource, principal, condition }, spans, relevance } ] } ]
+- assumptions[], gaps[]
+
+Other formats:
+- JSONL for bulk output.
+- CSV, one row per principal x action x resource. Columns: scan_id, query_id, principal_arn, principal_kind, principal_account, ou_path, sso_permission_set, sso_assignee, via_chain, action, access_level, resource_arn, resource_account, decision, deny_type, stance, residual_kinds, residual_text, satisfier_count, satisfier_sample, deciding_gate, deciding_policy_arn, deciding_sid, scp_break_level, rcp_break_level, last_used, gap_ids, engine_version.
+- Per-principal 'effective policy' IAM JSON (Q3).
+- Markdown change summary (Q5).
+- Redacted mode: decisions only, no policy text.
+R10 VIEW V1 'Permission Stack' (explains one decision).
+- Header:
+  - request tuple with a provenance chip, e.g. Group DataEng -> PermissionSet DataAnalyst -> AWSReservedSSO_DataAnalyst_<suffix> in 111122223333;
+  - action metadata;
+  - resource with account and OU path;
+  - bound context, with a source badge per key;
+  - stance.
+- Verdict badge plus a one-line reason.
+- Gates, top to bottom in AWS order:
+  - G0 explicit-deny sweep: every matched Deny, with escape clauses for conditional ones.
+  - G1 RCP chain of the resource owner, root to OUs to account, with RCPFullAWSAccess shown.
+  - G2 SCP chain of the principal's account: FullAWSAccess per level, first breaking level pinned.
+  - G3 VPC endpoint policy: only if the bound origin traverses an endpoint; 'depends on path' when no origin is bound.
+  - G4 resource-based policy, with callouts. Same account: a grant to a user or session ARN bypasses identity, boundary and session implicit denies; a grant to a role ARN does not. Cross-account needs both sides.
+  - G5 identity-based (union). Each policy tagged AWS-managed, customer-managed, inline, permission-set inline, permission-set customer-managed reference, or group-inherited.
+  - G6 permissions boundary, including a permission-set boundary reference.
+  - G7 session policy: N/A for IAM users; 'not inventoried' for sessions unless one is supplied.
+- Gate states: PASS, NO-ALLOW, DENY, CONDITIONAL, N/A (reason: management account, service-linked role, service not RCP-supported, not a session), UNKNOWN-DATA (gap id).
+- Expanding a gate shows statement cards with coloured JSON spans and relevance.
+- Footer: minimal edits that would flip the result, 'show on map' (V5), and a cross-check pack download.
+R11 VIEW V2 'OU inheritance'.
+- Left panel: org tree (root, OUs up to 5 levels deep, accounts) with per-node SCP and RCP counts and FullAWSAccess / RCPFullAWSAccess badges. The management account is flagged exempt. Delegated admins are flagged as still governed.
+- Chain mode: for (principal account, resource account, action set), two strips, one for SCPs and one for RCPs, each root to account (≤7 entries, the same depth AWS's OrderedOrganizationPolicyInputList accepts). Each level gets a cell:
+  - ALLOW-present;
+  - NO-ALLOW = chain break, e.g. 'no SCP attached at OU Sandbox allows ec2:RunInstances';
+  - DENY, with the statement;
+  - CONDITIONAL: SCP allows may carry conditions since 2025-09.
+  The first break is pinned.
+- Heatmap mode: rows are accounts or OUs, columns are action groups (service or sensitive catalog), cells are tri-state after SCP and RCP only; the tooltip shows the break level.
+- Policy mode: select one SCP or RCP to see its targets, inherited blast radius, action coverage, and a 'simulate change' button that opens Q5.
+R12 VIEWS V3 'Who-can' and V4 'What-can'.
+- V3 table columns: principal (icon for IAM user, IAM role, SSO role, service principal, external account, anonymous), provenance or path with hop count, decision chip, residual sentence, satisfier count (click opens V5), deciding gate, break levels, last used, risk tags.
+- V3 controls: group by account, OU, permission set or path depth; May / Must toggle; client-side JSON/CSV download of the current filter.
+- V4: service x access-level grid with tri-state counts, drilling into action rows with resource scope and residual.
+- V4 extras: risk lens (pathfinding.cloud ids, Cloudsplaining-style categories), 'effective policy' JSON tab, and compare against another principal or the previous scan.
+R13 VIEWS V5 'Map overlay' and V6 'Workload panel'.
+- V5 opens from any CONDITIONAL row or cube, or from a statement with network, org or tag keys. It highlights:
+  - satisfying VPCs and endpoints (solid);
+  - subnets and workloads that reach those endpoints (derived), with route/DNS path arrows;
+  - NAT gateways, EIPs and public IPs inside aws:SourceIp CIDRs;
+  - off-map nodes for labeled on-prem and partner ranges and for 'internet';
+  - principals that satisfy org or tag keys (identity layer), resources that satisfy ResourceTag keys, and regions.
+- V5 legend: the key-to-entity mappings, plus path-dependence warnings, e.g. '8 workloads reach S3 via gateway endpoint vpce-0abc, so aws:SourceIp is absent and the IpAddress clause cannot match from them'.
+- V6 opens on a workload click. It shows the identity, the origin signature per service, and the four lists (exercisable here / blocked here / elsewhere-only / still conditional). Each row links to V1 with the origin bound, and the panel says how many other workloads share the same (principal, origin) class.
+R14 VIEWS V7 'Why-denied' and V8 'Impact'.
+- V7 flow: paste box (error text, CloudTrail JSON or decoded message JSON), then the parsed tuple and AWS-reported cause, then V1 with every blocking gate, the 'AWS reported 1, cloudmap found N' banner, a freshness check (event time vs scan time), and fix candidates with impact preview.
+- V8 flow: a change-set editor (attach, detach, move, or edit SCP, RCP, permission set, assignment, boundary or resource-policy JSON), then run.
+- V8 results:
+  - summary bar with REVOKED / POTENTIALLY_REVOKED / GAINED / POTENTIALLY_GAINED / RESIDUAL_CHANGED and breakage-risk sub-counts;
+  - account and OU delta heatmap;
+  - row drill-down with before and after stacks side by side;
+  - export of the assertion spec, a Markdown summary and CSV.
+R15 VIEWS V9 'Permission-set lens' and V10 'CISO summary'.
+- V9 is a permission sets x accounts matrix. Each cell shows the tri-state result for the sensitive catalog plus flags:
+  - SCP-cut count;
+  - customer-managed-policy content drift (same name and path, different document per account);
+  - boundary present;
+  - provisioning status: LATEST_PERMISSION_SET_NOT_PROVISIONED means the live role lags the definition, so evaluate the live role and show the pending diff;
+  - role-suffix churn risk where resource policies pin exact AWSReservedSSO ARNs.
+- V9 side graph: users and groups -> permission set -> accounts.
+- V10 shows tri-state KPIs only:
+  - admin-equivalent principals per OU;
+  - who-can on crown-jewel resources;
+  - external and anonymous exposure;
+  - share of sensitive access that depends on network conditions, and how many satisfiers lie outside the inventory;
+  - guardrail coverage (OUs without an RCP perimeter or SCP region limits);
+  - scan-over-scan GAINED / REVOKED.
+  Every number drills down to rows and traces.
+R16 REUSE AND VALIDATION.
+- Data to reuse:
+  - Service Authorization Reference (actions, resource types, condition keys, access levels), as packaged by Policy Sentry and Parliament, for metadata and key validation;
+  - pathfinding.cloud YAML for privilege-escalation tags;
+  - Cloudsplaining's risk taxonomy for what-can lenses.
+- Oracles (run offline on user-provided data, never by cloudmap against AWS):
+  - iam-simulate and iam-lens as a differential oracle for identity, resource, SCP, RCP, boundary and VPCE semantics. They are AGPL-3.0: run them as external tools in CI and do not vendor their code.
+  - The AWS policy simulator, via the exported cross-check packs (SCP chains with conditions; no RCP or session policies).
+  - Imported Access Analyzer internal-access findings (ListFindingsV2 JSON) to diff who-can on S3, S3 directory buckets, DynamoDB and RDS snapshots. Exclude findings whose SCP or RCP restriction is APPLICABLE.
+  - Decoded authorization messages and CloudTrail AccessDenied records as ground-truth corpora.
+- Publish per-layer agreement rates.
+R17 PRECOMPUTE STRATEGY FOR THE OFFLINE SINGLE-FILE MAP.
+- Python decide() stays authoritative; do not port evaluation to JS.
+- At map build, precompute:
+  - who-can for crown-jewel resources x the sensitive action catalog;
+  - what-can summaries per principal equivalence class (same policy set and same OU chain);
+  - from-here per (principal, origin signature) class;
+  - SCP/RCP chain matrices per account x action group;
+  - traces for decisive gates and residual atoms only.
+- Full traces and ad-hoc questions go through the CLI.
+- Cap expansions with visible 'truncated: run cloudmap resolve ...' markers (GCP caps at 1,000 per group or parent).
+- Plan for scale: AWSHound reports about 10.5M edges for 500+ accounts.
+=== PITFALLS
+P0 Boolean tools misrepresent conditions; copying any of them yields silent false allows and false denies:
+- the IAM simulator returns allowed/denied and treats a missing key as an implicit deny;
+- PMapper injects aws:SecureTransport=true and aws:CurrentTime=now, and treats a missing aws:SourceIp as no match for IpAddress but a match for NotIpAddress;
+- Cloudsplaining skips any statement that has a Condition;
+- Cartography treats a conditional Deny as an absolute deny.
+P1 Stance confusion. Attacker-favoring resolution (AWSHound: keep the allows you cannot disprove, drop the denies you cannot confirm) inflates attack paths. Defender-favoring resolution hides real access. Label the stance on every number and export.
+P2 Treating the AWS AccessDenied message as the full story:
+- it names only one policy type even when several deny;
+- the policy ARN appears only for explicit denies, only in same-account or same-org scenarios, never for inline policies, and has been rolling out gradually since 2026-01-21.
+P3 Using the AWS simulator to validate SCP traces. It hides SCP statements and SCP-only missing keys. It has no RCPs or session policies. It rejects assumed-role, federated or service caller ARNs and cannot simulate IAM role (trust) resource policies. Its console cannot set SCP-only keys or run cross-account simulations.
+P4 Mistaking Organizations DescribeEffectivePolicy for an effective SCP or RCP. It covers management policy types only, and the target must be an account.
+P5 Importing Access Analyzer internal-access findings as ground truth:
+- they cover only 6 resource types and orgs of ≤70,000 principals, at about $9 per resource per Region per month;
+- session policies are not listed among the evaluated types;
+- account-scoped analyzers mark SCPs and RCPs as APPLICABLE without applying them, which overstates access.
+P6 Ignoring condition-key presence rules:
+- aws:SourceIp is absent via VPC endpoints;
+- aws:SourceVpc and aws:SourceVpce exist only via endpoints;
+- aws:VpcSourceIp must be paired with a VPC key because CIDRs overlap;
+- VPC IDs are only regionally unique, so prefer aws:SourceVpcArn;
+- forward access sessions drop network context;
+- aws:MultiFactorAuthPresent exists only with temporary credentials.
+A correlation layer that ignores these will highlight the wrong workloads.
+P7 Answering Identity Center questions per permission set instead of per account:
+- customer-managed-policy and boundary references resolve by name and path in each account, and their content may differ;
+- the live role can lag the definition (LATEST_PERMISSION_SET_NOT_PROVISIONED);
+- AWSReservedSSO role suffixes change on re-creation, which breaks policies that pin the ARN.
+P8 Old SCP grammar assumptions. Since 2025-09-19, SCPs can use conditions in allows, NotResource, specific resource ARNs and mid-string action wildcards. PMapper-era logic, and CIEMs that ignore NotResource (Prisma documents this), are wrong for modern SCPs.
+P9 Over-trusting usage evidence in impact analysis:
+- last-accessed data counts denied attempts too;
+- action-level data covers management events only, not the data plane, and iam:PassRole is not tracked;
+- there is about a 4-hour lag, and the Organizations report needs the management account;
+- infrequent jobs make breakage estimates lower bounds.
+P10 Expecting enriched CloudTrail context everywhere. eventContext exists only in CloudTrail Lake event data stores (not trails or Event history), includes only a subset of global keys and no network keys, and tags may arrive late.
+P11 Assuming log replay solves conditions. GCP's Policy Simulator itself does not evaluate conditional bindings and marks them unknown. Impact diffs must carry CONDITIONAL on both the before and after side (the POTENTIALLY_* classes).
+P12 Relying on vendor marketing for semantics:
+- CIEM docs are mostly gated or high-level;
+- a Wiz Academy article wrongly says resource policies can allow actions 'even if identity-based policies deny them';
+- Sonrai's 'Nothing breaks' claim and its permission counts are internally inconsistent.
+P13 Map sensitivity. AWS hides SCP statements in its simulator 'for security reasons'. A single-file map with full SCP/RCP text, residuals and satisfiers is a roadmap of guardrail gaps, so it needs scoped and redacted export modes.
+P14 Scale blow-up. Org-wide who-can over all principals and actions explodes (AWSHound: about 10.5M edges for 500+ accounts). Precompute bounded universes, dedupe workloads by (principal, origin signature), and show truncation markers.
+P15 Licensing. PMapper, iam-lens and iam-simulate are AGPL-3.0. Use them only as external test oracles unless cloudmap's license is compatible.
+P16 Session policies and session tags cannot be inventoried. Make them explicit what-if inputs and never assume 'none' silently in the 'must' stance.
+P17 Strictly read-only scanning vs usage APIs. GenerateServiceLastAccessedDetails and GenerateOrganizationsAccessReport start asynchronous jobs: they change no configuration, but they are not List/Get/Describe calls, and only the principal that generated a report can read it. Decide and document whether the scanner may call them.
+P18 Stale baselines. PMapper (2022) and awspx (2022) know nothing about RCPs, aws:SourceVpcArn, the VPCE org keys or the full SCP grammar. Do not benchmark coverage claims against them alone.

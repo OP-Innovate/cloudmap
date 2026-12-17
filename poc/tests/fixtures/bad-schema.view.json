@@ -1,0 +1,426 @@
+{
+ "schema": "cmap-view/1",
+ "scan": {
+  "org_id": "o-fixture01",
+  "scan_id": "scan-fx-1",
+  "scanned_at": "2026-11-01T10:00:00Z",
+  "inventory_sha256": "abababababababababababababababababababababababababababababababab",
+  "partition": "aws",
+  "regions_read": [
+   "eu-central-1",
+   "us-east-1"
+  ],
+  "regions_unknown": [
+   "ap-south-2"
+  ],
+  "accounts_scanned": 2,
+  "accounts_total": 3,
+  "recon": {
+   "tier": "0a",
+   "non_aws_requests": 0,
+   "datasets": [
+    {
+     "name": "ip-ranges.json",
+     "date": "2026-10-30"
+    }
+   ]
+  },
+  "fallback_roles": [
+   {
+    "account_id": "222222222222",
+    "role": "OrganizationAccountAccessRole",
+    "session_policy": "ReadOnlyAccess"
+   }
+  ],
+  "edge_ops": [
+   "iam:SimulatePrincipalPolicy"
+  ]
+ },
+ "org": {
+  "root": {
+   "id": "r-root",
+   "policies": [
+    {
+     "name": "FullAWSAccess",
+     "kind": "scp",
+     "effect": "allow"
+    }
+   ]
+  },
+  "ous": [
+   {
+    "id": "ou-prod",
+    "name": "Prod",
+    "parent": "r-root",
+    "policies": [
+     {
+      "name": "DenyLeaveOrg",
+      "kind": "scp",
+      "effect": "deny",
+      "summary": "blocks organizations:LeaveOrganization"
+     }
+    ],
+    "missing": [
+     "region-lock"
+    ]
+   }
+  ],
+  "accounts": [
+   {
+    "id": "111111111111",
+    "name": "management",
+    "ou": "r-root",
+    "is_management": true,
+    "tags": {}
+   },
+   {
+    "id": "222222222222",
+    "name": "prod",
+    "ou": "ou-prod",
+    "tags": {
+     "env": "prod"
+    }
+   }
+  ]
+ },
+ "planes": [
+  {
+   "id": "identity",
+   "name": "Identity",
+   "order": 1
+  },
+  {
+   "id": "network",
+   "name": "Network",
+   "order": 2
+  },
+  {
+   "id": "accounts",
+   "name": "Accounts",
+   "order": 3
+  },
+  {
+   "id": "data",
+   "name": "Data",
+   "order": 4
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n-role",
+   "type": "iam_role",
+   "icon": "iam-role",
+   "name": "ci-deploy \u00b7 prod",
+   "account": "222222222222",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "trust": "github oidc"
+   },
+   "evidence": {
+    "table": "iam_roles",
+    "rowid": 1
+   }
+  },
+  {
+   "id": "n-vpc",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "prod-vpc",
+   "plane": "network",
+   "account": "222222222222",
+   "region": "eu-central-1",
+   "cidr": "10.1.0.0/16",
+   "layers": [
+    "network"
+   ]
+  },
+  {
+   "id": "n-igw",
+   "type": "igw",
+   "icon": "igw",
+   "name": "prod-igw",
+   "plane": "network",
+   "account": "222222222222",
+   "region": "eu-central-1",
+   "vpc": "n-vpc",
+   "layers": [
+    "network"
+   ]
+  },
+  {
+   "id": "n-bucket",
+   "type": "s3_bucket",
+   "icon": "s3-bucket",
+   "name": "artifacts",
+   "plane": "data",
+   "account": "222222222222",
+   "region": "eu-central-1",
+   "layers": [
+    "data"
+   ],
+   "attrs": {
+    "public": false
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-gh",
+   "kind": "trust",
+   "from": "rg-github",
+   "to": "n-role",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "OIDC trust"
+  },
+  {
+   "id": "e-inet",
+   "kind": "internet",
+   "from": "rg-inet",
+   "to": "n-igw",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ]
+  },
+  {
+   "id": "e-data",
+   "kind": "data_access",
+   "from": "n-role",
+   "to": "n-bucket",
+   "directed": true,
+   "layers": [
+    "identity",
+    "data"
+   ],
+   "gate": {
+    "state": "pass",
+    "text": "s3:GetObject"
+   }
+  },
+  {
+   "id": "e-vpn",
+   "kind": "vpn",
+   "from": "onprem-hq",
+   "to": "n-vpc",
+   "directed": false,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "routes": [
+    {
+     "dest": "10.1.0.0/16",
+     "target": "vgw-1"
+    }
+   ]
+  }
+ ],
+ "globe": {
+  "regions": [
+   {
+    "id": "rg-github",
+    "party": "GitHub",
+    "label": "GitHub Actions",
+    "kind": "identity",
+    "recon_class": "VENDOR",
+    "footprint": 3,
+    "icon": "githubactions",
+    "connector": "later",
+    "layers": [
+     "outside"
+    ]
+   },
+   {
+    "id": "rg-inet",
+    "party": "Internet",
+    "label": "Internet",
+    "kind": "network",
+    "recon_class": "UNIDENTIFIED",
+    "footprint": 1,
+    "icon": "internet",
+    "connector": "none",
+    "layers": [
+     "outside"
+    ]
+   }
+  ]
+ },
+ "onprem": {
+  "id": "onprem-hq",
+  "name": "hq-datacenter",
+  "cidrs": [
+   "192.168.0.0/16"
+  ],
+  "icon": "datacenter-group",
+  "vpn": [
+   {
+    "id": "vpn-1",
+    "tunnels": 2,
+    "to_node": "n-vpc"
+   }
+  ],
+  "future": true
+ },
+ "findings": [
+  {
+   "id": "f-1",
+   "check": "iam.oidc_wildcard_sub",
+   "severity": "urgent",
+   "title": "OIDC trust allows any repo",
+   "node": "n-role",
+   "detail": "sub: repo:*"
+  },
+  {
+   "id": "f-2",
+   "check": "vpc.igw_direct",
+   "severity": "medium",
+   "title": "Prod has its own IGW",
+   "node": "n-igw"
+  }
+ ],
+ "paths": [
+  {
+   "id": "p-1",
+   "severity": "critical",
+   "title": "GitHub \u2192 artifacts",
+   "steps": [
+    "rg-github",
+    "n-role",
+    "n-bucket"
+   ],
+   "edges": [
+    "e-gh",
+    "e-data"
+   ],
+   "story": "Any GitHub repo can assume ci-deploy and read artifacts."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "d-1",
+   "question": "Can ci-deploy read artifacts?",
+   "principal": "n-role",
+   "action": "s3:GetObject",
+   "resource": "n-bucket",
+   "verdict": "CONDITIONAL",
+   "layers": [
+    {
+     "order": 1,
+     "name": "SCP",
+     "level": "ou-prod",
+     "effect": "allow"
+    },
+    {
+     "order": 2,
+     "name": "identity policy",
+     "level": "role",
+     "effect": "allow"
+    }
+   ],
+   "condition": "aws:SourceVpce == vpce-0a1b",
+   "sets": {
+    "satisfies": [
+     "n-vpc"
+    ],
+    "does_not": [
+     "rg-inet"
+    ],
+    "unknown": [
+     "onprem-hq"
+    ],
+    "not_bound": [],
+    "involved": [
+     "n-role",
+     "n-bucket",
+     "e-data"
+    ]
+   },
+   "explanation": "Allowed only via the endpoint."
+  }
+ ],
+ "matrix": {
+  "rows": [
+   {
+    "id": "r-gh",
+    "label": "GitHub",
+    "kind": "party",
+    "ref": "rg-github",
+    "recon_class": "VENDOR"
+   },
+   {
+    "id": "r-role",
+    "label": "ci-deploy",
+    "kind": "principal",
+    "ref": "n-role"
+   }
+  ],
+  "cols": [
+   {
+    "id": "c-prod",
+    "label": "prod",
+    "kind": "account",
+    "ref": "222222222222",
+    "ou": "ou-prod"
+   },
+   {
+    "id": "c-art",
+    "label": "artifacts",
+    "kind": "jewel",
+    "ref": "n-bucket"
+   }
+  ],
+  "cells": [
+   {
+    "row": "r-gh",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "p-1"
+    ]
+   },
+   {
+    "row": "r-gh",
+    "col": "c-art",
+    "verdict": "allow",
+    "paths": [
+     "p-1"
+    ],
+    "note": "via ci-deploy"
+   },
+   {
+    "row": "r-role",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": []
+   },
+   {
+    "row": "r-role",
+    "col": "c-prod",
+    "verdict": "none"
+   }
+  ]
+ },
+ "coverage": [
+  {
+   "scope": "222222222222/eu-central-1",
+   "status": "partial",
+   "reason": "fallback role",
+   "detail": "ReadOnlyAccess session policy"
+  },
+  {
+   "scope": "111111111111",
+   "status": "ok"
+  }
+ ],
+ "layout_hints": {
+  "globe_side": "right",
+  "onprem_side": "left"
+ }
+}

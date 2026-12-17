@@ -1,0 +1,40 @@
+{
+ "accounts": [
+  {
+   "account_id": "127311923021",
+   "kind": "aws_service",
+   "name": "Elastic Load Balancing log delivery (us-east-1, legacy policy)",
+   "source": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html",
+   "strength": "documented"
+  },
+  {
+   "account_id": "033677994240",
+   "kind": "aws_service",
+   "name": "Elastic Load Balancing log delivery (us-east-2, legacy policy)",
+   "source": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html",
+   "strength": "documented"
+  },
+  {
+   "account_id": "156460612806",
+   "kind": "aws_service",
+   "name": "Elastic Load Balancing log delivery (eu-west-1, legacy policy)",
+   "source": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html",
+   "strength": "documented"
+  },
+  {
+   "account_id": "464622532012",
+   "kind": "vendor",
+   "name": "Example vendor (community list, synthetic test entry)",
+   "source": "synthetic",
+   "strength": "community_claimed"
+  }
+ ],
+ "doc_example_ids": [
+  "123456789012",
+  "111122223333",
+  "444455556666",
+  "777788889999",
+  "012345678901"
+ ],
+ "schema": 1
+}

@@ -1,0 +1,30 @@
+{
+ "0": {
+  "focus": "pr-admin",
+  "focus_items": [
+   {"text": "Okta signs members of contractors in to Identity Center", "ids": ["ex-okta"]},
+   {"text": "Identity Center assigns AdministratorAccess in prod (and in dev and sandbox-1)", "ids": ["mg-idc", "pr-admin"]},
+   {"text": "Workloads OU: no deny-leave-org SCP on prod's chain", "ids": ["ouwork"]},
+   {"text": "The organization's SCPs, managed in the management account", "ids": ["mg-org"]}
+  ]
+ },
+ "1": {
+  "focus": "pr-ci",
+  "focus_items": [
+   {"text": "GitHub Actions obtains a ci-deploy session (aud only, any repository)", "ids": ["ex-gh", "pr-ci"]},
+   {"text": "region-deny SCP at the root, managed in the management account", "ids": ["mg-org"]}
+  ]
+ },
+ "2": {
+  "focus": "pr-vpc",
+  "focus_items": [
+   {"text": "artifacts bucket: OrgRead Allow plus the network-perimeter Deny", "ids": ["ss-art"]}
+  ],
+  "unknown_items": [
+   {"text": "hq-datacenter 10.50.0.0/16: its own internet egress is not declared in cloudmap.toml, so this path stays unknown, neither allowed nor blocked", "ids": ["ex-onprem"]}
+  ],
+  "replace": [
+   ["and the perimeter binds 999988887777's grant in the same way.", "The same perimeter binds the grant to 999988887777. v1 flags that grant (CM-EXT-001), and the resolver adds that nothing on the map lets an outside account satisfy the condition. The grant is dormant today and one policy edit away from live (CM-EPR-013)."]
+  ]
+ }
+}

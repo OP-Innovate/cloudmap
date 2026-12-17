@@ -1,0 +1,36 @@
+'Q1 badge rollup'
+Q1 badge rollup
+uid|owner|computed_badge|stored_badge
+U1|aws|full|full
+U2|aws|partial|partial
+U3|cfn_stack|procedural|procedural
+U4|excluded|manual|manual
+U5|aws|partial|partial
+U6|aws|irreproducible|irreproducible
+U7|reference_only|not_applicable|not_applicable
+U8|manual|manual|manual
+'Q2 IaC-reproducible % (badge full / in-scope objects)'
+Q2 IaC-reproducible % (badge full / in-scope objects)
+iac_reproducible_pct|in_scope
+16.7|6
+'Q3 ledger diff g1 -> g2 by stable entry_id'
+Q3 ledger diff g1 -> g2 by stable entry_id
+change|entry_id|uid|gap_class
+closed|e3|U3|provider_lag
+'Q4 json_extract (3.37-safe)'|json_extract(options_json,'$.previous_generation_id')
+Q4 json_extract (3.37-safe)|g1
+'Q5 foreign_key_check rows:'|COUNT(*)
+Q5 foreign_key_check rows:|0
+'Q6 accepted without acceptance_id must fail:'
+Q6 accepted without acceptance_id must fail:
+Error: near line 57: stepping, CHECK constraint failed: status <> 'accepted' OR (acceptance_id IS NOT NULL AND approver IS NOT NULL AND approver <> '' AND accepted_until IS NOT NULL) (19)
+'Q7 accepted with acceptance row:'
+Q7 accepted with acceptance row:
+status|acceptance_id
+accepted|acc-1
+'Q8 preview on a secret must fail:'
+Q8 preview on a secret must fail:
+Error: near line 62: stepping, CHECK constraint failed: value_preview IS NULL OR gap_class NOT IN ('secret','write_only','data','kms_key_material') (19)
+'Q9 unknown owner value must fail:'
+Q9 unknown owner value must fail:
+Error: near line 64: stepping, CHECK constraint failed: owner IN ('aws','awscc','cfn_stack','sdk_step','manual','excluded','reference_only','data_source') (19)

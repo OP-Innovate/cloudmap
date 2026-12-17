@@ -1,0 +1,6 @@
+service: ec2
+params:                     # never enumerate the public catalog
+  DescribeImages: {Owners: [self]}
+  DescribeSnapshots: {OwnerIds: [self]}
+  DescribeFpgaImages: {Owners: [self]}
+allow: [DescribeImages, DescribeSnapshots]

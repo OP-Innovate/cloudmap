@@ -1,0 +1,620 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="cloudmap access metro, resolver with condition lens on the network map (sample data)">
+<title>cloudmap access metro, resolver with condition lens on the network map (sample data)</title>
+<style>
+.metro-frame{fill:var(--surface);stroke:var(--rule)}
+.metro-rule{fill:none;stroke:var(--rule);stroke-width:1}
+.metro-title{fill:var(--ink);font:700 15px var(--font-display);letter-spacing:.14em}
+.metro-h{fill:var(--ink);font:600 11px var(--font-display);letter-spacing:.12em}
+.metro-hm{fill:var(--muted);font:600 11px var(--font-display);letter-spacing:.12em}
+.metro-m{fill:var(--muted);font:400 11px var(--font-mono)}
+.metro-mi{fill:var(--ink);font:500 11px var(--font-mono)}
+.metro-ma{fill:var(--accent);font:500 11px var(--font-mono)}
+.metro-mc{fill:var(--crit);font:500 11px var(--font-mono)}
+.metro-mh{fill:var(--high);font:500 11px var(--font-mono)}
+.metro-mo{fill:var(--ok);font:500 11px var(--font-mono)}
+.metro-mmed{fill:var(--med);font:500 11px var(--font-mono)}
+.metro-b{fill:var(--ink);font:400 12px var(--font-body)}
+.metro-bm{fill:var(--muted);font:400 12px var(--font-body)}
+.metro-bs{fill:var(--ink);font:600 12px var(--font-body)}
+.metro-bl{fill:var(--ink);font:600 13px var(--font-body)}
+.metro-tab{fill:var(--ink);font:500 12px var(--font-body)}
+.metro-tabon{fill:var(--surface);font:600 12px var(--font-body)}
+.metro-tabbg{fill:var(--ink)}
+.metro-tabbox{fill:none;stroke:var(--rule)}
+.metro-stamp{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}
+.metro-stamp2{fill:none;stroke:var(--ink);stroke-width:.7}
+.metro-outside{fill:var(--zone);stroke:var(--overprint);stroke-width:1;stroke-dasharray:1.5 3}
+.metro-org{fill:none;stroke:var(--ink);stroke-width:1.6}
+.metro-bandA{fill:var(--paper)}
+.metro-bandB{fill:var(--surface)}
+.metro-ou{fill:none;stroke:var(--ink);stroke-width:1}
+.metro-oubar{fill:var(--ink)}
+.metro-acct{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}
+.metro-l{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.metro-bead1{stroke:var(--surface);stroke-width:1.4;stroke-dasharray:0 12;stroke-linecap:round}
+.metro-bead2{stroke:var(--surface);stroke-width:2.2;stroke-dasharray:0 12;stroke-linecap:round}
+.metro-bead3{stroke:var(--surface);stroke-width:3.4;stroke-dasharray:0 13;stroke-linecap:round}
+.metro-rail{stroke-dasharray:6 4;stroke-linecap:butt}
+.metro-cD{stroke:var(--ok)}.metro-cO{stroke:var(--accent)}.metro-cG{stroke:var(--ink)}.metro-cI{stroke:var(--muted)}
+.metro-cP{stroke:var(--med)}.metro-cC{stroke:var(--muted)}.metro-cM{stroke:var(--high)}.metro-cV{stroke:var(--low)}
+.metro-cU{stroke:var(--med)}.metro-cS{stroke:var(--ok)}.metro-cL{stroke:var(--high)}.metro-cX{stroke:var(--muted)}
+.metro-fD{fill:var(--ok)}.metro-fO{fill:var(--accent)}.metro-fG{fill:var(--ink)}.metro-fI{fill:var(--muted)}
+.metro-fP{fill:var(--med)}.metro-fC{fill:var(--muted)}.metro-fM{fill:var(--high)}.metro-fV{fill:var(--low)}
+.metro-fU{fill:var(--med)}.metro-fS{fill:var(--ok)}.metro-fL{fill:var(--high)}.metro-fX{fill:var(--muted)}
+.metro-w1{stroke-width:3}.metro-w2{stroke-width:5}.metro-w3{stroke-width:8}
+.metro-n1{stroke-width:5}.metro-n2{stroke-width:7}.metro-n3{stroke-width:10}
+.metro-ni1{stroke:var(--surface);stroke-width:1.6}.metro-ni2{stroke:var(--surface);stroke-width:2.4}.metro-ni3{stroke:var(--surface);stroke-width:3.6}
+.metro-lat{stroke-width:6;stroke-dasharray:7 5;stroke-linecap:butt}
+.metro-lati{stroke:var(--surface);stroke-width:2.6}
+.metro-bridgeA{stroke:var(--paper)}.metro-bridgeB{stroke:var(--surface)}.metro-bridgeZ{stroke:var(--zone)}
+.metro-stop{fill:var(--surface);stroke:var(--ink);stroke-width:2}
+.metro-xch{fill:var(--surface);stroke:var(--ink);stroke-width:2.2}
+.metro-jewel{fill:var(--surface);stroke:var(--ink);stroke-width:2.6}
+.metro-jewelc{fill:var(--ink)}
+.metro-closed{fill:var(--surface);stroke:var(--muted);stroke-width:1.6;stroke-dasharray:3 2}
+.metro-closedx{fill:none;stroke:var(--muted);stroke-width:1.6}
+.metro-ghost{fill:var(--surface);stroke:var(--overprint);stroke-width:1.8;stroke-dasharray:3 2.5}
+.metro-ghostl{fill:none;stroke:var(--overprint);stroke-width:1.4;stroke-dasharray:2 3}
+.metro-tgw{fill:var(--ink)}
+.metro-tgwt{fill:var(--surface);font:700 11px var(--font-mono)}
+.metro-gate{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:butt}
+.metro-gatez{fill:none;stroke:var(--overprint);stroke-width:2.6;stroke-linecap:butt}
+.metro-dzc{fill:var(--crit);stroke:var(--crit);stroke-width:1}
+.metro-dzh{fill:var(--surface);stroke:var(--high);stroke-width:1.6}
+.metro-dzct{fill:var(--surface);font:700 11px var(--font-body)}
+.metro-dzht{fill:var(--high);font:700 11px var(--font-body)}
+.metro-halo{stroke:var(--overprint);stroke-width:1}
+.metro-haloU{fill:none;stroke:var(--overprint);stroke-width:1.4;stroke-dasharray:2.5 2.5}
+.metro-hatchl{stroke:var(--overprint);stroke-width:1.1;opacity:.55}
+.metro-fogl{fill:var(--muted);opacity:.55}
+.metro-fogbox{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.metro-bul{stroke:var(--surface);stroke-width:1.6}
+.metro-bult{fill:var(--surface);font:700 11px var(--font-body)}
+.metro-bulh{fill:var(--surface);stroke-width:2;stroke-dasharray:3 2}
+.metro-bulht{fill:var(--muted);font:700 11px var(--font-body)}
+.metro-chip{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.metro-chipOURS{fill:var(--ink);stroke:var(--ink);stroke-width:1}
+.metro-chipVENDOR{fill:var(--surface);stroke:var(--accent);stroke-width:1}
+.metro-chipNAMED{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.metro-chipCLOUD{fill:var(--surface);stroke:var(--muted);stroke-width:1;stroke-dasharray:3 2}
+.metro-chipSPECIAL{fill:var(--paper);stroke:var(--muted);stroke-width:1}
+.metro-chipUNID{fill:var(--zone);stroke:var(--overprint);stroke-width:1.2;stroke-dasharray:3 2}
+.metro-chipCRIT{fill:var(--surface);stroke:var(--crit);stroke-width:1.2}
+.metro-chipHIGH{fill:var(--surface);stroke:var(--high);stroke-width:1.2}
+.metro-chipINH{fill:var(--paper);stroke:var(--muted);stroke-width:1}
+.metro-chipATT{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.metro-chipMISS{fill:var(--surface);stroke:var(--high);stroke-width:1.2;stroke-dasharray:3 2}
+.metro-ctOURS{fill:var(--surface);font:600 11px var(--font-mono)}
+.metro-ctVENDOR{fill:var(--accent);font:600 11px var(--font-mono)}
+.metro-ctNAMED{fill:var(--ink);font:600 11px var(--font-mono)}
+.metro-ctCLOUD{fill:var(--ink);font:600 11px var(--font-mono)}
+.metro-ctSPECIAL{fill:var(--muted);font:600 11px var(--font-mono)}
+.metro-ctUNID{fill:var(--overprint);font:600 11px var(--font-mono)}
+.metro-ctCRIT{fill:var(--crit);font:600 11px var(--font-mono)}
+.metro-ctHIGH{fill:var(--high);font:600 11px var(--font-mono)}
+.metro-ctINH{fill:var(--muted);font:500 11px var(--font-mono)}
+.metro-ctATT{fill:var(--ink);font:500 11px var(--font-mono)}
+.metro-ctMISS{fill:var(--high);font:500 11px var(--font-mono)}
+.metro-leader{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.metro-panel{fill:none;stroke:var(--rule)}
+.metro-drawer{fill:var(--surface);stroke:var(--rule)}
+.metro-fade{opacity:.26}
+.metro-lsat{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.metro-lfail{fill:none;stroke:var(--muted);stroke-width:2.5;stroke-dasharray:5 4;stroke-linecap:butt;stroke-linejoin:round}
+.metro-lnb{fill:none;stroke:var(--overprint);stroke-width:3;stroke-dasharray:1.5 4;stroke-linecap:round;stroke-linejoin:round}
+.metro-lgap{fill:none;stroke:var(--paper);stroke-linecap:butt}
+.metro-msat{fill:var(--accent)}
+.metro-msatk{fill:none;stroke:var(--surface);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.metro-mfail{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}
+.metro-mfailx{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+.metro-mres{fill:var(--surface);stroke:var(--med);stroke-width:1.6;stroke-dasharray:2.5 1.8}
+.metro-mrest{fill:var(--med);font:700 11px var(--font-body)}
+.metro-mnb{fill:var(--surface);stroke:var(--overprint);stroke-width:1.6}
+.metro-mnbl{fill:none;stroke:var(--overprint);stroke-width:1.8;stroke-linecap:round}
+.metro-post{fill:var(--ink)}
+.metro-postna{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 1.5}
+.metro-postz{fill:var(--overprint)}
+.metro-gopen{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.metro-gbar{fill:none;stroke:var(--crit);stroke-width:3.2;stroke-linecap:butt}
+.metro-gcond{fill:none;stroke:var(--med);stroke-width:3.2;stroke-dasharray:3 2.2;stroke-linecap:butt}
+.metro-chipALLOW{fill:var(--surface);stroke:var(--ink);stroke-width:1.2}
+.metro-chipDENY{fill:var(--surface);stroke:var(--crit);stroke-width:1.4}
+.metro-chipCOND{fill:var(--surface);stroke:var(--med);stroke-width:1.4;stroke-dasharray:4 2}
+.metro-chipNA{fill:var(--surface);stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.metro-ctALLOW{fill:var(--ink);font:600 11px var(--font-mono)}
+.metro-ctDENY{fill:var(--crit);font:600 11px var(--font-mono)}
+.metro-ctCOND{fill:var(--med);font:600 11px var(--font-mono)}
+.metro-ctNA{fill:var(--muted);font:600 11px var(--font-mono)}
+.metro-verdict{fill:var(--surface);stroke:var(--med);stroke-width:1.8;stroke-dasharray:6 3}
+.metro-verdictt{fill:var(--med);font:700 14px var(--font-body);letter-spacing:.06em}
+.metro-qbox{fill:var(--paper);stroke:var(--rule)}
+.metro-hl{fill:var(--accent-soft)}
+.metro-chk{fill:var(--surface);stroke:var(--ink);stroke-width:1.2}
+.metro-chkt{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.metro-strike{fill:none;stroke:var(--crit);stroke-width:2;stroke-linecap:round}
+</style>
+<defs><pattern id="metro-hatch-e" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="metro-hatchl"/></pattern><pattern id="metro-fog-e" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r="0.9" class="metro-fogl"/></pattern></defs>
+<rect class="metro-frame" x="0.5" y="0.5" width="1199" height="899" rx="10"/>
+<text class="metro-title" x="18" y="25">ACCESS METRO</text>
+<text class="metro-m" x="181.2" y="25">o-a1b2c3d4e5 · 8 accounts (management + 7 members) · us-east-1, eu-west-1 · scan 2026-11-19</text>
+<rect class="metro-stamp" x="825" y="9" width="269" height="22" rx="3"/>
+<rect class="metro-stamp2" x="827.5" y="11.5" width="264" height="17" rx="2"/>
+<text class="metro-mi" x="834" y="24">0 non-AWS requests</text>
+<text class="metro-m" x="966" y="24">· local data only</text>
+<text class="metro-m" x="1182" y="25" text-anchor="end">sample data</text>
+<rect class="metro-tabbox" x="18" y="34" width="71" height="22" rx="4"/>
+<text class="metro-tab" x="53.5" y="49" text-anchor="middle">Network</text>
+<rect class="metro-tabbox" x="93" y="34" width="73" height="22" rx="4"/>
+<text class="metro-tab" x="129.5" y="49" text-anchor="middle">Journeys</text>
+<rect class="metro-tabbg" x="170" y="34" width="72" height="22" rx="4"/>
+<text class="metro-tabon" x="206" y="49" text-anchor="middle">Resolver</text>
+<rect class="metro-tabbox" x="246" y="34" width="71" height="22" rx="4"/>
+<text class="metro-tab" x="281.5" y="49" text-anchor="middle">Topology</text>
+<rect class="metro-tabbox" x="321" y="34" width="57" height="22" rx="4"/>
+<text class="metro-tab" x="349.5" y="49" text-anchor="middle">Recon</text>
+<rect class="metro-tabbox" x="382" y="34" width="85" height="22" rx="4"/>
+<text class="metro-tab" x="424.5" y="49" text-anchor="middle">Findings 12</text>
+<rect class="metro-tabbox" x="471" y="34" width="75" height="22" rx="4"/>
+<text class="metro-tab" x="508.5" y="49" text-anchor="middle">Coverage</text>
+<text class="metro-hm" x="866" y="49">ORIGINS</text>
+<rect class="metro-chk" x="932.2" y="41" width="10" height="10" rx="1.5"/>
+<path class="metro-chkt" d="M934.2 46 L936.5 48.4 L940.5 43.4"/>
+<text class="metro-m" x="948.2" y="49">outside 10</text>
+<rect class="metro-chk" x="1030.2" y="41" width="10" height="10" rx="1.5"/>
+<path class="metro-chkt" d="M1032.2 46 L1034.5 48.4 L1038.5 43.4"/>
+<text class="metro-m" x="1046.2" y="49">internal 1</text>
+<path class="metro-rule" d="M0 60 L1200 60"/>
+<g class="metro-fade">
+<rect class="metro-outside" x="10" y="64" width="222" height="648" rx="8"/>
+<rect class="metro-bandA" x="241" y="65" width="946" height="108" rx="0"/>
+<rect class="metro-bandB" x="241" y="174" width="946" height="240" rx="0"/>
+<rect class="metro-bandA" x="241" y="416" width="946" height="236" rx="0"/>
+<rect class="metro-bandB" x="241" y="654" width="946" height="57" rx="0"/>
+<path class="metro-rule" d="M653 658 L653 708"/>
+<rect class="metro-org" x="240" y="64" width="948" height="648" rx="0"/>
+<path class="metro-ou" d="M251 178 L245 178 L245 410 L251 410"/>
+<path class="metro-ou" d="M251 420 L245 420 L245 648 L251 648"/>
+<path class="metro-ou" d="M251 658 L245 658 L245 708 L251 708"/>
+<path class="metro-ou" d="M667 658 L661 658 L661 708 L667 708"/>
+<text class="metro-h" x="254" y="188">WORKLOADS OU</text>
+<text class="metro-h" x="254" y="430">INFRASTRUCTURE OU</text>
+<text class="metro-h" x="254" y="668">SECURITY OU</text>
+<text class="metro-h" x="670" y="668">SANDBOX OU</text>
+<rect class="metro-acct" x="250" y="86" width="928" height="84" rx="6"/>
+<rect class="metro-acct" x="250" y="194" width="928" height="106" rx="6"/>
+<rect class="metro-acct" x="250" y="304" width="928" height="106" rx="6"/>
+<rect class="metro-acct" x="250" y="436" width="928" height="92" rx="6"/>
+<rect class="metro-acct" x="250" y="532" width="928" height="116" rx="6"/>
+<text class="metro-h" x="260" y="208">PROD · 222200000005</text>
+<text class="metro-h" x="260" y="318">DEV · 222200000006</text>
+<text class="metro-h" x="260" y="450">NETWORK · 222200000003</text>
+<text class="metro-h" x="260" y="546">SHARED-SERVICES · 222200000004</text>
+<rect class="metro-acct" x="254" y="678" width="184" height="20" rx="4"/>
+<text class="metro-mi" x="262" y="692">log-archive 222200000001</text>
+<rect class="metro-acct" x="444" y="678" width="142" height="20" rx="4"/>
+<text class="metro-mi" x="452" y="692">audit 222200000002</text>
+<rect class="metro-acct" x="666" y="678" width="192.7" height="20" rx="4"/>
+<circle class="metro-haloU" cx="640" cy="468" r="27"/>
+<path class="metro-l metro-cD metro-w1" d="M227 116 L620 116"/>
+<path class="metro-l metro-cO metro-w3" d="M227 148 L1146 148 L1166 168 L1166 688"/>
+<path class="metro-l metro-bead3" d="M227 148 L1146 148 L1166 168 L1166 688"/>
+<path class="metro-l metro-cG metro-w3" d="M227 224 L1166 224"/>
+<path class="metro-l metro-cI metro-n2" d="M227 258 L440 258"/>
+<path class="metro-l metro-ni2" d="M227 258 L440 258"/>
+<path class="metro-l metro-cP metro-n1" d="M227 294 L238 294 L260 272 L440 272"/>
+<path class="metro-l metro-ni1 metro-rail" d="M227 294 L238 294 L260 272 L440 272"/>
+<path class="metro-l metro-cC metro-lat" d="M227 334 L760 334"/>
+<path class="metro-l metro-lati" d="M227 334 L760 334"/>
+<path class="metro-l metro-cM metro-w3" d="M227 370 L1146 370 L1146 688"/>
+<path class="metro-l metro-cU metro-w2" d="M227 558 L740 558"/>
+<path class="metro-l metro-bead2" d="M227 558 L740 558"/>
+<path class="metro-l metro-cS metro-w1" d="M227 612 L238 612 L256 594 L900 594"/>
+<path class="metro-l metro-bridgeB" d="M647 362 L647 378" style="stroke-width:36;stroke-linecap:butt"/>
+<path class="metro-l metro-bridgeB" d="M767 362 L767 378" style="stroke-width:36;stroke-linecap:butt"/>
+<path class="metro-l metro-bridgeB" d="M647 326 L647 342" style="stroke-width:36;stroke-linecap:butt"/>
+<path class="metro-l metro-bridgeA" d="M620 550 L620 566" style="stroke-width:18;stroke-linecap:butt"/>
+<path class="metro-l metro-bridgeA" d="M620 588 L620 600" style="stroke-width:18;stroke-linecap:butt"/>
+<path class="metro-l metro-cV metro-n3" d="M227 468 L640 468"/>
+<path class="metro-l metro-ni3" d="M227 468 L640 468"/>
+<path class="metro-l metro-cV metro-n3" d="M640 468 L668 496 L860 496"/>
+<path class="metro-l metro-ni3" d="M640 468 L668 496 L860 496"/>
+<path class="metro-l metro-cV metro-n3" d="M640 486 L640 505"/>
+<path class="metro-l metro-ni3" d="M640 486 L640 505"/>
+<path class="metro-l metro-cV metro-n3" d="M640 468 L620 488 L620 628"/>
+<path class="metro-l metro-ni3" d="M640 468 L620 488 L620 628"/>
+<path class="metro-l metro-cV metro-n3" d="M640 468 L660 448 L740 448 L760 428 L760 334"/>
+<path class="metro-l metro-ni3" d="M640 468 L660 448 L740 448 L760 428 L760 334"/>
+<path class="metro-l metro-cV metro-n3" d="M640 468 L640 258"/>
+<path class="metro-l metro-ni3" d="M640 468 L640 258"/>
+<path class="metro-l metro-cL metro-n1" d="M774 334 L774 433.8 L745.8 462 L654 462 L654 258"/>
+<path class="metro-l metro-ni1 metro-rail" d="M774 334 L774 433.8 L745.8 462 L654 462 L654 258"/>
+<path class="metro-ghostl" d="M293 628 L262 628 L238 652 L226 652"/>
+<path class="metro-gate" d="M272 106 L272 126 M280 106 L280 126"/>
+<path class="metro-gate" d="M272 137 L272 159 M280 137 L280 159"/>
+<path class="metro-gatez" d="M272 213 L272 235 M280 213 L280 235"/>
+<path class="metro-gatez" d="M272 359 L272 381 M280 359 L280 381"/>
+<path class="metro-gatez" d="M272 548 L272 568 M280 548 L280 568"/>
+<path class="metro-gate" d="M272 584 L272 604 M280 584 L280 604"/>
+<path class="metro-gate" d="M272 326 L272 342 M280 326 L280 342"/>
+<path class="metro-gatez" d="M1136 646 L1156 646 M1136 654 L1156 654"/>
+<circle class="metro-stop" cx="500" cy="116" r="5.5"/>
+<path class="metro-l metro-cD" d="M620 106 L620 126" style="stroke-width:4.5;stroke-linecap:butt"/>
+<circle class="metro-jewel" cx="500" cy="148" r="9.5"/>
+<circle class="metro-stop" cx="500" cy="224" r="5.5"/>
+<circle class="metro-jewel" cx="1166" cy="224" r="9"/>
+<circle class="metro-jewelc" cx="1166" cy="224" r="4"/>
+<rect class="metro-xch" x="353" y="251" width="14" height="28" rx="7"/>
+<rect class="metro-xch" x="433" y="251" width="14" height="28" rx="7"/>
+<rect class="metro-xch" x="630" y="248" width="34" height="20" rx="10"/>
+<circle class="metro-jewelc" cx="647" cy="258" r="4"/>
+<circle class="metro-l" cx="647" cy="258" r="7.5" style="stroke:var(--ink);stroke-width:1.6"/>
+<rect class="metro-xch" x="633" y="283" width="28" height="14" rx="7"/>
+<rect class="metro-xch" x="753" y="327" width="28" height="14" rx="7"/>
+<circle class="metro-stop" cx="500" cy="370" r="5.5"/>
+<rect class="metro-xch" x="1139" y="363" width="34" height="14" rx="7"/>
+<rect class="metro-xch" x="1139" y="681" width="34" height="14" rx="7"/>
+<circle class="metro-stop" cx="330" cy="468" r="5.5"/>
+<circle class="metro-tgw" cx="640" cy="468" r="19"/>
+<path class="metro-l metro-cV" d="M860 485 L860 507" style="stroke-width:4.5;stroke-linecap:butt"/>
+<rect class="metro-closed" x="634" y="505" width="12" height="12" rx="2"/>
+<path class="metro-closedx" d="M634 517 L646 505"/>
+<circle class="metro-stop" cx="620" cy="628" r="6"/>
+<circle class="metro-jewel" cx="740" cy="558" r="9"/>
+<circle class="metro-jewelc" cx="740" cy="558" r="4"/>
+<circle class="metro-stop" cx="500" cy="594" r="5.5"/>
+<circle class="metro-jewel" cx="900" cy="594" r="9"/>
+<circle class="metro-jewelc" cx="900" cy="594" r="4"/>
+<rect class="metro-stop" x="293" y="621" width="14" height="14" rx="3"/>
+<rect class="metro-stop" x="874" y="110" width="12" height="12" rx="2"/>
+<circle class="metro-bul metro-fD" cx="216" cy="116" r="11"/>
+<circle class="metro-bul metro-fO" cx="216" cy="148" r="11"/>
+<circle class="metro-bulh metro-cC" cx="216" cy="334" r="11"/>
+<text class="metro-bulht" x="216" y="338" text-anchor="middle">C</text>
+<circle class="metro-bul metro-fM" cx="216" cy="370" r="11"/>
+<text class="metro-bult" x="216" y="374" text-anchor="middle">M</text>
+<circle class="metro-haloU" cx="216" cy="558" r="16"/>
+<circle class="metro-bul metro-fS" cx="216" cy="612" r="11"/>
+<text class="metro-bult" x="216" y="616" text-anchor="middle">S</text>
+<circle class="metro-ghost" cx="216" cy="652" r="9"/>
+</g>
+<path class="metro-lfail" d="M205 224 L172 224 L172 400"/>
+<path class="metro-lfail" d="M205 258 L184 258 L184 400"/>
+<path class="metro-lfail" d="M205 294 L196 294 L196 400"/>
+<path class="metro-lfail" d="M432 265 L228 265"/>
+<path class="metro-lfail" d="M190 452 L190 584 L716 584 L732 568"/>
+<path class="metro-lnb" d="M228 558 L730 558"/>
+<path class="metro-lfail" d="M760 342 L760 428 L740 448 L660 448 L640 468"/>
+<path class="metro-lfail" d="M228 468 L621 468"/>
+<path class="metro-l" d="M596 579 L632 579 L632 589 L596 589Z" style="fill:var(--paper);stroke:none"/>
+<path class="metro-lfail" d="M626 462 L606 482.2 L606 600"/>
+<path class="metro-lsat" d="M640 297 L640 468 L620 488 L620 628"/>
+<path class="metro-lsat" d="M626 628 L712 628 L740 600 L740 567"/>
+<rect class="metro-xch" x="353" y="251" width="14" height="28" rx="7"/>
+<rect class="metro-xch" x="433" y="251" width="14" height="28" rx="7"/>
+<rect class="metro-xch" x="633" y="283" width="28" height="14" rx="7"/>
+<rect class="metro-xch" x="753" y="327" width="28" height="14" rx="7"/>
+<circle class="metro-stop" cx="330" cy="468" r="5.5"/>
+<circle class="metro-tgw" cx="640" cy="468" r="19"/>
+<text class="metro-tgwt" x="640" y="472" text-anchor="middle">TGW</text>
+<circle class="metro-stop" cx="620" cy="628" r="6"/>
+<circle class="metro-jewel" cx="740" cy="558" r="9"/>
+<circle class="metro-jewelc" cx="740" cy="558" r="4"/>
+<path class="metro-gate" d="M599 606 L627 606 M599 614 L627 614"/>
+<path class="metro-gate" d="M730 580 L750 580 M730 588 L750 588"/>
+<path class="metro-gate" d="M700 575 L700 593 M708 575 L708 593"/>
+<path class="metro-gatez" d="M272 548 L272 568 M280 548 L280 568"/>
+<rect class="metro-xch" x="30" y="400" width="170" height="52" rx="8"/>
+<circle class="metro-msat" cx="670" cy="288" r="7"/>
+<path class="metro-msatk" d="M666.8 288.2 L669.2 290.8 L673.4 285.4"/>
+<text class="metro-bs" x="682" y="284">app-a 10.1.10.0/24</text>
+<text class="metro-m" x="682" y="297">rtb 10.3/16 → tgw</text>
+<circle class="metro-mres" cx="670" cy="316" r="6"/>
+<text class="metro-mrest" x="670" y="319.8" text-anchor="middle">?</text>
+<text class="metro-mmed" x="682" y="320">DNS?</text>
+<circle class="metro-mfail" cx="460" cy="258" r="6"/>
+<path class="metro-mfailx" d="M457.6 255.6 L462.4 260.4 M462.4 255.6 L457.6 260.4"/>
+<text class="metro-bs" x="472" y="262">public-a 10.1.1.0/24</text>
+<text class="metro-m" x="472" y="278">0/0 → own IGW, no tgw</text>
+<circle class="metro-mfail" cx="790" cy="334" r="6"/>
+<path class="metro-mfailx" d="M787.6 331.6 L792.4 336.4 M792.4 331.6 L787.6 336.4"/>
+<text class="metro-bs" x="668" y="346">dev VPC</text>
+<text class="metro-m" x="668" y="360">10.2.0.0/16</text>
+<text class="metro-m" x="322" y="486">VPN · hq-datacenter</text>
+<text class="metro-m" x="598" y="502" text-anchor="end">TGW · flat route table</text>
+<circle class="metro-mfail" cx="606" cy="596" r="5.5"/>
+<path class="metro-mfailx" d="M603.8 593.8 L608.2 598.2 M608.2 593.8 L603.8 598.2"/>
+<text class="metro-m" x="594" y="612" text-anchor="end">endpoint SG admits 10.1.0.0/16 only</text>
+<text class="metro-m" x="594" y="626" text-anchor="end">dev 10.2/16, on-prem 10.50/16 dropped</text>
+<text class="metro-mi" x="634" y="620">vpce-0a1b</text>
+<text class="metro-m" x="634" y="644">interface endpoint</text>
+<circle class="metro-msat" cx="757" cy="584" r="6"/>
+<path class="metro-msatk" d="M753.8 584.2 L756.2 586.8 L760.4 581.4"/>
+<circle class="metro-mfail" cx="688" cy="584" r="5.5"/>
+<path class="metro-mfailx" d="M685.8 581.8 L690.2 586.2 M690.2 581.8 L685.8 586.2"/>
+<text class="metro-m" x="598" y="574" text-anchor="end">public path: no SourceVpce → Deny</text>
+<text class="metro-bs" x="740" y="543" text-anchor="middle">artifacts/*</text>
+<path class="metro-mnb" d="M300 551 L307 558 L300 565 L293 558Z"/>
+<path class="metro-mnbl" d="M296.8 558 L303.2 558"/>
+<text class="metro-bs" x="115" y="418" text-anchor="middle">S3 public endpoint</text>
+<text class="metro-m" x="115" y="432" text-anchor="middle">s3.us-east-1</text>
+<text class="metro-m" x="115" y="446" text-anchor="middle">no SourceVpce</text>
+<text class="metro-bs" x="18" y="222">GitHub runners</text>
+<rect class="metro-chipVENDOR" x="18" y="227" width="52" height="15" rx="2"/>
+<text class="metro-ctVENDOR" x="23" y="238">VENDOR</text>
+<circle class="metro-mfail" cx="81" cy="234" r="5"/>
+<path class="metro-mfailx" d="M79 232 L83 236 M83 232 L79 236"/>
+<text class="metro-m" x="91" y="238">public</text>
+<circle class="metro-bul metro-fG" cx="216" cy="224" r="11"/>
+<text class="metro-bult" x="216" y="228" text-anchor="middle">G</text>
+<text class="metro-bs" x="18" y="256">Internet</text>
+<rect class="metro-chipSPECIAL" x="18" y="261" width="59" height="15" rx="2"/>
+<text class="metro-ctSPECIAL" x="23" y="272">SPECIAL</text>
+<text class="metro-m" x="82" y="272">0.0.0.0/0</text>
+<circle class="metro-bul metro-fI" cx="216" cy="258" r="11"/>
+<text class="metro-bult" x="216" y="262" text-anchor="middle">I</text>
+<text class="metro-bs" x="18" y="292">partner-office</text>
+<rect class="metro-chipNAMED" x="18" y="297" width="45" height="15" rx="2"/>
+<text class="metro-ctNAMED" x="23" y="308">NAMED</text>
+<circle class="metro-mfail" cx="74" cy="304" r="5"/>
+<path class="metro-mfailx" d="M72 302 L76 306 M76 302 L72 306"/>
+<text class="metro-m" x="84" y="308">public</text>
+<circle class="metro-bul metro-fP" cx="216" cy="294" r="11"/>
+<text class="metro-bult" x="216" y="298" text-anchor="middle">P</text>
+<text class="metro-bs" x="18" y="466">hq-datacenter</text>
+<rect class="metro-chipNAMED" x="18" y="471" width="45" height="15" rx="2"/>
+<text class="metro-ctNAMED" x="23" y="482">NAMED</text>
+<text class="metro-m" x="68" y="482">10.50.0.0/16</text>
+<circle class="metro-mfail" cx="24" cy="494" r="5"/>
+<path class="metro-mfailx" d="M22 492 L26 496 M26 492 L22 496"/>
+<text class="metro-m" x="34" y="498">fails: endpoint SG</text>
+<circle class="metro-bul metro-fV" cx="216" cy="468" r="11"/>
+<text class="metro-bult" x="216" y="472" text-anchor="middle">V</text>
+<text class="metro-bs" x="18" y="556">999988887777</text>
+<rect class="metro-chipUNID" x="18" y="561" width="94" height="15" rx="2"/>
+<text class="metro-ctUNID" x="23" y="572">UNIDENTIFIED</text>
+<path class="metro-mnb" d="M24 578 L30 584 L24 590 L18 584Z"/>
+<path class="metro-mnbl" d="M20.8 584 L27.2 584"/>
+<text class="metro-m" x="34" y="588">not bound</text>
+<circle class="metro-haloU" cx="216" cy="558" r="16"/>
+<circle class="metro-bul metro-fU" cx="216" cy="558" r="11"/>
+<text class="metro-bult" x="216" y="562" text-anchor="middle">U</text>
+<rect class="metro-qbox" x="10" y="64" width="1180" height="46" rx="6"/>
+<text class="metro-hm" x="22" y="83">CAN</text>
+<text class="metro-bl" x="59" y="83">ci-deploy (prod) or prod workloads</text>
+<text class="metro-hm" x="276" y="83">DO</text>
+<text class="metro-mi" x="304.6" y="83">s3:GetObject</text>
+<text class="metro-hm" x="398.6" y="83">ON</text>
+<text class="metro-mi" x="427.2" y="83">artifacts/*</text>
+<text class="metro-m" x="512.2" y="83">in shared-services 222200000004</text>
+<text class="metro-m" x="22" y="101">demo decision 3 · principal: prod (Workloads OU) · resource: shared-services (Infrastructure OU) · us-east-1</text>
+<rect class="metro-verdict" x="990" y="70" width="190" height="34" rx="6"/>
+<rect class="metro-post" x="1002" y="77" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="1018.5" y="77" width="3.5" height="20" rx="1"/>
+<path class="metro-gcond" d="M1005.5 87 L1018.5 87"/>
+<text class="metro-verdictt" x="1034" y="92">CONDITIONAL</text>
+<rect class="metro-hl" x="10" y="114" width="790" height="44" rx="4"/>
+<text class="metro-h" x="18" y="132">CONDITION LENS</text>
+<text class="metro-mi" x="139.5" y="132">aws:SourceVpce == vpce-0a1b</text>
+<circle class="metro-msat" cx="346.5" cy="128" r="7"/>
+<path class="metro-msatk" d="M343.3 128.2 L345.7 130.8 L349.9 125.4"/>
+<text class="metro-m" x="358.5" y="132">satisfies 1</text>
+<circle class="metro-mres" cx="453.5" cy="128" r="7"/>
+<text class="metro-mrest" x="453.5" y="131.8" text-anchor="middle">?</text>
+<text class="metro-m" x="465.5" y="132">DNS residual</text>
+<circle class="metro-mfail" cx="567.5" cy="128" r="7"/>
+<path class="metro-mfailx" d="M564.7 125.2 L570.3 130.8 M570.3 125.2 L564.7 130.8"/>
+<text class="metro-m" x="579.5" y="132">fails 5</text>
+<path class="metro-mnb" d="M646.5 120 L654.5 128 L646.5 136 L638.5 128Z"/>
+<path class="metro-mnbl" d="M643.3 128 L649.7 128"/>
+<text class="metro-m" x="658.5" y="132">not bound 1</text>
+<text class="metro-m" x="18" y="150">drawn on the Network map: same station positions, lines off the paths faded</text>
+<rect class="metro-drawer" x="806" y="114" width="384" height="596" rx="6"/>
+<text class="metro-h" x="822" y="134">PERMISSION STACK</text>
+<text class="metro-m" x="960.1" y="134">ci-deploy → s3:GetObject</text>
+<text class="metro-m" x="822" y="150">evaluation order · a Deny anywhere wins</text>
+<rect class="metro-post" x="824" y="167" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="167" width="3.5" height="20" rx="1"/>
+<path class="metro-gcond" d="M827.5 177 L840.5 177"/>
+<text class="metro-bs" x="852" y="173">1  Explicit deny · every policy</text>
+<text class="metro-m" x="852" y="189">artifacts: Deny unless SourceVpce = vpce-0a1b</text>
+<rect class="metro-chipCOND" x="1140" y="162" width="38" height="15" rx="2"/>
+<text class="metro-ctCOND" x="1145" y="173">COND</text>
+<path class="metro-rule" d="M822 196 L1178 196"/>
+<rect class="metro-post" x="824" y="205" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="205" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M831 211 L835 215 L831 219"/>
+<text class="metro-bs" x="852" y="211">2  RCPs · resource account</text>
+<text class="metro-m" x="852" y="227">root › Infra OU › shared-services: default</text>
+<rect class="metro-chipALLOW" x="1133" y="200" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1138" y="211">ALLOW</text>
+<path class="metro-rule" d="M822 234 L1178 234"/>
+<rect class="metro-post" x="824" y="243" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="243" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M831 249 L835 253 L831 257"/>
+<text class="metro-bs" x="852" y="249">3  SCPs · principal account</text>
+<text class="metro-m" x="852" y="265">root › Workloads › prod: region not denied</text>
+<rect class="metro-chipALLOW" x="1133" y="238" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1138" y="249">ALLOW</text>
+<path class="metro-rule" d="M822 272 L1178 272"/>
+<rect class="metro-post" x="824" y="281" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="281" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M831 287 L835 291 L831 295"/>
+<text class="metro-bs" x="852" y="287">4  Resource policy · artifacts</text>
+<text class="metro-m" x="852" y="303">Allow if aws:PrincipalOrgID = o-a1b2c3d4e5</text>
+<rect class="metro-chipALLOW" x="1133" y="276" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1138" y="287">ALLOW</text>
+<path class="metro-rule" d="M822 310 L1178 310"/>
+<rect class="metro-post" x="824" y="319" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="319" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M831 325 L835 329 L831 333"/>
+<text class="metro-bs" x="852" y="325">5  Identity policy · ci-deploy</text>
+<text class="metro-m" x="852" y="341">PowerUserAccess: s3:* (cross-account: both)</text>
+<rect class="metro-chipALLOW" x="1133" y="314" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1138" y="325">ALLOW</text>
+<path class="metro-rule" d="M822 348 L1178 348"/>
+<rect class="metro-postna" x="824" y="357" width="3.5" height="20" rx="1"/>
+<rect class="metro-postna" x="840.5" y="357" width="3.5" height="20" rx="1"/>
+<text class="metro-bs" x="852" y="363">6  Permissions boundary</text>
+<text class="metro-m" x="852" y="379">none attached to ci-deploy</text>
+<rect class="metro-chipNA" x="1147" y="352" width="31" height="15" rx="2"/>
+<text class="metro-ctNA" x="1152" y="363">N/A</text>
+<path class="metro-rule" d="M822 386 L1178 386"/>
+<rect class="metro-postna" x="824" y="395" width="3.5" height="20" rx="1"/>
+<rect class="metro-postna" x="840.5" y="395" width="3.5" height="20" rx="1"/>
+<text class="metro-bs" x="852" y="401">7  Session policy</text>
+<text class="metro-m" x="852" y="417">not visible at scan time · can only narrow</text>
+<rect class="metro-chipNA" x="1147" y="390" width="31" height="15" rx="2"/>
+<text class="metro-ctNA" x="1152" y="401">N/A</text>
+<path class="metro-rule" d="M822 424 L1178 424"/>
+<rect class="metro-post" x="824" y="433" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="840.5" y="433" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M831 439 L835 443 L831 447"/>
+<text class="metro-bs" x="852" y="439">8  VPC endpoint policy · vpce-0a1b</text>
+<text class="metro-m" x="852" y="455">full access; applies only via the endpoint</text>
+<rect class="metro-chipALLOW" x="1133" y="428" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1138" y="439">ALLOW</text>
+<rect class="metro-verdict" x="816" y="468" width="364" height="82" rx="6"/>
+<text class="metro-verdictt" x="830" y="489">CONDITIONAL</text>
+<text class="metro-m" x="944.2" y="489">residual, resolved on the map</text>
+<text class="metro-mi" x="830" y="506">aws:SourceVpce == vpce-0a1b: only app-a routes</text>
+<text class="metro-m" x="830" y="523">and only if S3 names resolve to vpce-0a1b:</text>
+<text class="metro-m" x="830" y="540">no PHZ or Resolver rule for prod → DNS residual</text>
+<text class="metro-h" x="822" y="570">DEMOS 1 AND 2 · AS RIDES THROUGH THE GATES</text>
+<text class="metro-bs" x="822" y="588">1  any GitHub repo → ci-deploy (prod)</text>
+<text class="metro-m" x="822" y="603">iam:PassRole admin role + ec2:RunInstances</text>
+<path class="metro-l metro-cG metro-w3" d="M832 624 L1062 624"/>
+<circle class="metro-bul metro-fG" cx="832" cy="624" r="9"/>
+<text class="metro-bult" x="832" y="628" text-anchor="middle">G</text>
+<rect class="metro-postz" x="850" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-postz" x="866.5" y="614" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M857 620 L861 624 L857 628"/>
+<circle class="metro-stop" cx="884" cy="624" r="5.5"/>
+<rect class="metro-l" x="898" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-post" x="898" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="914.5" y="614" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M905 620 L909 624 L905 628"/>
+<rect class="metro-l" x="920" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-post" x="920" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="936.5" y="614" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M927 620 L931 624 L927 628"/>
+<rect class="metro-l" x="942" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-post" x="942" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="958.5" y="614" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M949 620 L953 624 L949 628"/>
+<rect class="metro-l" x="964" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-post" x="964" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="980.5" y="614" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M971 620 L975 624 L971 628"/>
+<rect class="metro-l" x="986" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-postna" x="986" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-postna" x="1002.5" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-l" x="1008" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-postna" x="1008" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-postna" x="1024.5" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-l" x="1030" y="613" width="20" height="22" rx="2" style="fill:var(--surface);stroke:none"/>
+<rect class="metro-postna" x="1030" y="614" width="3.5" height="20" rx="1"/>
+<rect class="metro-postna" x="1046.5" y="614" width="3.5" height="20" rx="1"/>
+<circle class="metro-jewel" cx="1062" cy="624" r="9"/>
+<circle class="metro-jewelc" cx="1062" cy="624" r="4"/>
+<rect class="metro-chipALLOW" x="1078" y="617" width="45" height="15" rx="2"/>
+<text class="metro-ctALLOW" x="1083" y="628">ALLOW</text>
+<path class="metro-dzc" d="M1135 615.8 L1143.2 624 L1135 632.2 L1126.8 624Z"/>
+<text class="metro-dzct" x="1135" y="627.8" text-anchor="middle">C</text>
+<text class="metro-bs" x="822" y="652">2  contractors in dev → ec2:RunInstances</text>
+<text class="metro-m" x="822" y="667">ap-southeast-2 · root SCP region-deny denies</text>
+<path class="metro-l metro-cO metro-w3" d="M832 688 L953 688"/>
+<path class="metro-l metro-bead3" d="M832 688 L953 688"/>
+<circle class="metro-bul metro-fO" cx="832" cy="688" r="9"/>
+<text class="metro-bult" x="832" y="692" text-anchor="middle">O</text>
+<circle class="metro-jewel" cx="860" cy="688" r="8"/>
+<circle class="metro-stop" cx="888" cy="688" r="5.5"/>
+<rect class="metro-post" x="906" y="678" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="922.5" y="678" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M913 684 L917 688 L913 692"/>
+<rect class="metro-post" x="953" y="678" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="969.5" y="678" width="3.5" height="20" rx="1"/>
+<path class="metro-gbar" d="M956.5 688 L969.5 688"/>
+<path class="metro-org" d="M980 675 L980 701"/>
+<path class="metro-lfail" d="M986 688 L1010 688"/>
+<circle class="metro-mfail" cx="1018" cy="688" r="6"/>
+<path class="metro-mfailx" d="M1015.6 685.6 L1020.4 690.4 M1020.4 685.6 L1015.6 690.4"/>
+<rect class="metro-chipDENY" x="1032" y="681" width="38" height="15" rx="2"/>
+<text class="metro-ctDENY" x="1037" y="692">DENY</text>
+<text class="metro-m" x="1076" y="692">at root</text>
+<path class="metro-rule" d="M0 716 L1200 716"/>
+<path class="metro-rule" d="M456 722 L456 894 M796 722 L796 894"/>
+<text class="metro-h" x="18" y="733">REVERSE LOOKUP</text>
+<text class="metro-bs" x="148.5" y="733">app-1 (EC2) · prod app-a 10.1.10.0/24</text>
+<text class="metro-m" x="18" y="750">conditioned permissions it can exercise from where it sits</text>
+<circle class="metro-mres" cx="25" cy="766" r="6"/>
+<text class="metro-mrest" x="25" y="769.8" text-anchor="middle">?</text>
+<text class="metro-mi" x="38" y="770">s3:GetObject artifacts</text>
+<text class="metro-mi" x="444" y="770" text-anchor="end">YES, if DNS</text>
+<text class="metro-m" x="38" y="784">aws:SourceVpce = vpce-0a1b · route + SG ok, DNS ?</text>
+<circle class="metro-msat" cx="25" cy="796" r="6"/>
+<path class="metro-msatk" d="M21.8 796.2 L24.2 798.8 L28.4 793.4"/>
+<text class="metro-mi" x="38" y="800">kms:Decrypt data-key</text>
+<text class="metro-mi" x="444" y="800" text-anchor="end">YES</text>
+<text class="metro-m" x="38" y="814">kms:ViaService = s3.us-east-1 · only through S3</text>
+<circle class="metro-mfail" cx="25" cy="826" r="6"/>
+<path class="metro-mfailx" d="M22.6 823.6 L27.4 828.4 M27.4 823.6 L22.6 828.4"/>
+<text class="metro-mi" x="38" y="830">s3:PutObject customer-exports</text>
+<text class="metro-mi" x="444" y="830" text-anchor="end">NO</text>
+<text class="metro-m" x="38" y="844">aws:SourceIp = 3.120.0.10 · own IGW, not NAT EIP</text>
+<circle class="metro-mfail" cx="25" cy="856" r="6"/>
+<path class="metro-mfailx" d="M22.6 853.6 L27.4 858.4 M27.4 853.6 L22.6 858.4"/>
+<text class="metro-mi" x="38" y="860">ec2:RunInstances ap-southeast-2</text>
+<text class="metro-mi" x="444" y="860" text-anchor="end">NO</text>
+<text class="metro-m" x="38" y="874">aws:RequestedRegion · root SCP region-deny</text>
+<text class="metro-m" x="18" y="892">in public-a it loses row 1 · rows 2-4 are sample policies</text>
+<text class="metro-h" x="468" y="733">SCP / RCP INHERITANCE</text>
+<text class="metro-m" x="468" y="750">Allow needed at every level; any Deny wins</text>
+<text class="metro-mi" x="468" y="776">SCP</text>
+<path class="metro-l metro-cG" d="M502 772 L784 772" style="stroke-width:3"/>
+<rect class="metro-post" x="506" y="762" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="522.5" y="762" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M513 768 L517 772 L513 776"/>
+<text class="metro-m" x="516" y="795" text-anchor="middle">root</text>
+<rect class="metro-post" x="602" y="762" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="618.5" y="762" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M609 768 L613 772 L609 776"/>
+<text class="metro-m" x="612" y="795" text-anchor="middle">Workloads OU</text>
+<rect class="metro-post" x="720" y="762" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="736.5" y="762" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M727 768 L731 772 L727 776"/>
+<text class="metro-m" x="730" y="795" text-anchor="middle">prod</text>
+<text class="metro-m" x="502" y="811">region-deny no match · OU adds none</text>
+<text class="metro-mi" x="468" y="838">RCP</text>
+<path class="metro-l metro-cG" d="M502 834 L784 834" style="stroke-width:3"/>
+<rect class="metro-post" x="506" y="824" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="522.5" y="824" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M513 830 L517 834 L513 838"/>
+<text class="metro-m" x="516" y="857" text-anchor="middle">root</text>
+<rect class="metro-post" x="602" y="824" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="618.5" y="824" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M609 830 L613 834 L609 838"/>
+<text class="metro-m" x="612" y="857" text-anchor="middle">Infra OU</text>
+<rect class="metro-post" x="720" y="824" width="3.5" height="20" rx="1"/>
+<rect class="metro-post" x="736.5" y="824" width="3.5" height="20" rx="1"/>
+<path class="metro-gopen" d="M727 830 L731 834 L727 838"/>
+<text class="metro-m" x="730" y="857" text-anchor="middle">shared-services</text>
+<text class="metro-m" x="502" y="873">RCPFullAWSAccess only: no data perimeter</text>
+<text class="metro-m" x="468" y="891">mgmt account, service-linked roles: exempt</text>
+<text class="metro-h" x="808" y="733">WHAT-IF</text>
+<text class="metro-m" x="874.2" y="733">attach RCP s3-perimeter at root</text>
+<text class="metro-mi" x="808" y="750">Deny s3:* unless aws:PrincipalOrgID = o-a1b2c3d4e5</text>
+<path class="metro-l metro-cU metro-w2" d="M826 768 L870 768"/>
+<circle class="metro-bul metro-fU" cx="818" cy="768" r="8"/>
+<text class="metro-bult" x="818" y="772" text-anchor="middle">U</text>
+<path class="metro-strike" d="M842 761 L854 775 M854 761 L842 775"/>
+<text class="metro-m" x="878" y="772">→ artifacts: ALLOW → DENY, intended</text>
+<path class="metro-l metro-cX metro-w1" d="M826 792 L870 792"/>
+<rect class="metro-stop" x="810" y="784" width="16" height="16" rx="3"/>
+<path class="metro-strike" d="M842 785 L854 799 M854 785 L842 799"/>
+<text class="metro-mh" x="878" y="796">CloudTrail → org-trail-logs: DENY</text>
+<text class="metro-m" x="808" y="814">collateral: cloudtrail.amazonaws.com has no OrgID</text>
+<text class="metro-m" x="808" y="832">fix: except aws:PrincipalIsAWSService (BoolIfExists)</text>
+<text class="metro-m" x="808" y="852">unchanged: Snowflake, Datadog (org roles), vpce path</text>
+<text class="metro-mi" x="808" y="870">2 gates move · 1 intended, 1 collateral</text>
+<text class="metro-m" x="808" y="888">precomputed delta · custom: cloudmap whatif</text>
+</svg>

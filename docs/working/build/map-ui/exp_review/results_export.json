@@ -1,0 +1,34 @@
+{
+ "t_export.html": {
+  "r": {
+   "v": []
+  },
+  "w": {
+   "literal": {
+    "px": [
+     252,
+     252,
+     251
+    ],
+    "bytes": 55950
+   },
+   "cssvar": {
+    "px": [
+     0,
+     0,
+     0
+    ],
+    "bytes": 47766
+   }
+  },
+  "after": false,
+  "scripts": 2,
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP",
+   "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+   "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+  ],
+  "logs": [],
+  "exceptions": []
+ }
+}

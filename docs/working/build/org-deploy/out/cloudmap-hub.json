@@ -1,0 +1,126 @@
+{
+ "AWSTemplateFormatVersion": "2010-09-09",
+ "Description": "cloudmap-hub 1.0.0 for the security-tooling account (generated; never deployed by cloudmap)",
+ "Resources": {
+  "HubRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "cloudmap-hub",
+    "Path": "/",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "OperatorAssumeWithSourceIdentity",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": "arn:aws:iam::833415551327:root"
+       },
+       "Action": [
+        "sts:AssumeRole",
+        "sts:SetSourceIdentity",
+        "sts:TagSession"
+       ],
+       "Condition": {
+        "ArnLike": {
+         "aws:PrincipalArn": [
+          "arn:aws:iam::833415551327:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_CloudmapOperator_*",
+          "arn:aws:iam::833415551327:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_CloudmapOperator_*"
+         ]
+        },
+        "StringEquals": {
+         "aws:PrincipalOrgID": "o-skc3ll9vov"
+        },
+        "StringLike": {
+         "sts:SourceIdentity": "cloudmap-*"
+        }
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/AWSOrganizationsReadOnlyAccess"
+     }
+    ],
+    "Policies": [
+     {
+      "PolicyName": "cloudmap-hub",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "AssumeCloudmapRolesInOrg",
+         "Effect": "Allow",
+         "Action": [
+          "sts:AssumeRole",
+          "sts:SetSourceIdentity",
+          "sts:TagSession"
+         ],
+         "Resource": [
+          "arn:aws:iam::*:role/cloudmap-readonly",
+          "arn:aws:iam::123456789012:role/cloudmap-mgmt-readonly"
+         ],
+         "Condition": {
+          "StringEquals": {
+           "aws:ResourceOrgID": "o-skc3ll9vov"
+          }
+         }
+        },
+        {
+         "Sid": "DenyEverythingElseOnSts",
+         "Effect": "Deny",
+         "Action": [
+          "sts:AssumeRole",
+          "sts:AssumeRoleWithSAML",
+          "sts:AssumeRoleWithWebIdentity",
+          "sts:GetFederationToken",
+          "sts:AssumeRoot"
+         ],
+         "NotResource": [
+          "arn:aws:iam::*:role/cloudmap-readonly",
+          "arn:aws:iam::123456789012:role/cloudmap-mgmt-readonly"
+         ]
+        },
+        {
+         "Sid": "NoWritesFromHub",
+         "Effect": "Deny",
+         "NotAction": [
+          "sts:AssumeRole",
+          "sts:SetSourceIdentity",
+          "sts:TagSession",
+          "sts:GetCallerIdentity",
+          "organizations:Describe*",
+          "organizations:List*"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "cloudmap:template-version",
+      "Value": "1.0.0"
+     },
+     {
+      "Key": "cloudmap:crown-jewel",
+      "Value": "true"
+     }
+    ]
+   }
+  }
+ },
+ "Outputs": {
+  "HubRoleArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "HubRole",
+     "Arn"
+    ]
+   }
+  }
+ }
+}

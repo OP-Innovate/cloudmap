@@ -1,0 +1,9 @@
+{
+ "race_implemented": "injected fault won (AccessDeniedException)",
+ "race_implemented_moto_handler_calls": 1,
+ "unimplemented_op_found": "describe_resource_policy",
+ "race_unimplemented": "moto NotImplementedError beat the injected fault: The describe_resource_policy action has not been implemented",
+ "dispatcher": "injected fault won (AccessDeniedException)",
+ "dispatcher_moto_handler_calls": 0,
+ "dispatcher_passthrough_moto_calls": 1
+}

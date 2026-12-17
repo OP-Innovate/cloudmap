@@ -1,0 +1,52 @@
+{
+ "_note": "EXCERPT of arn:aws:iam::aws:policy/job-function/ViewOnlyAccess v49 (edited 2026-11-13) - risky/relevant entries only",
+ "Version": "2012-10-17",
+ "Statement": [
+  {
+   "Sid": "GeneralViewOnlyAccessStatement",
+   "Effect": "Allow",
+   "Resource": "*",
+   "Action": [
+    "account:GetAccountInformation",
+    "account:GetAlternateContact",
+    "account:GetPrimaryEmail",
+    "account:GetRegionOptStatus",
+    "account:ListRegions",
+    "aws-external-anthropic:CallWithBearerToken",
+    "aws-external-anthropic:GetKey",
+    "aws-external-anthropic:GetVault",
+    "bedrock-mantle:CallWithBearerToken",
+    "bedrock:GetKnowledgeBaseDocuments",
+    "bedrock:ListSessions",
+    "bedrock:ListInvocations",
+    "cloudformation:DescribeStacks",
+    "cloudformation:GetTemplateSummary",
+    "cloudformation:List*",
+    "cloudtrail:DescribeTrails",
+    "cloudtrail:LookupEvents",
+    "cloudwatch:Get*",
+    "cloudwatch:List*",
+    "ec2:DescribeInstance*",
+    "ec2:DescribeLaunchTemplateVersions",
+    "ec2:DescribeSpot*",
+    "ec2:GetFlowLogsIntegrationTemplate",
+    "ec2:GetEbsEncryptionByDefault",
+    "glue:GetJobRuns",
+    "glue:GetTables",
+    "iam:GetAccountSummary",
+    "iam:List*",
+    "lex:GetUtterancesView",
+    "logs:Describe*",
+    "redshift:ViewQueriesInConsole",
+    "resource-explorer-2:ListIndexes",
+    "resource-explorer-2:GetIndex",
+    "s3:ListAllMyBuckets",
+    "s3:ListBucket",
+    "sns:GetEndpointAttributes",
+    "sns:List*",
+    "sqs:GetQueueAttributes",
+    "sqs:ListQueues"
+   ]
+  }
+ ]
+}

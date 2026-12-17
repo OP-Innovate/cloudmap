@@ -1,0 +1,5 @@
+body_form=parsed_xml, canonical bytes: 590 | ResponseMetadata kept: False
+evidence pointer /SecurityGroups/0/IpPermissions/0 -> {"FromPort": 22, "IpProtocol": "tcp", "IpRanges": [{"CidrIp": "0.0.0.0/0"}], "Ipv6Ranges": [], "PrefixListIds": [], "ToPort": 22, "UserIdGroupPairs": []}
+uid: AWS::EC2::SecurityGroup|aws|123456789012|us-east-1|sg-53c2aa6e789e7d210
+metric filter id parts: ['/aws/lambda/report-gen', 'errors|5xx'] -> naive uid tail: /aws/lambda/report-gen|errors|5xx | escaped: /aws/lambda/report-gen|errors%7C5xx
+JSON-protocol timestamp type from botocore: NoneType None

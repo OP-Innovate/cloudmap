@@ -1,0 +1,23 @@
+# knowledge graph (rebuild with graphify; large)
+graphify-out/
+# Python / test caches
+__pycache__/
+*.pyc
+.hypothesis/
+.pytest_cache/
+# scan outputs and work databases (sensitive: attack-surface blueprint)
+*.cmap.sqlite
+*.cmap.age
+*.db
+*.db-wal
+*.db-shm
+work.sqlite*
+# keep the frozen reference inventories the tests read
+!poc/inventory/sample.cmap.sqlite
+!poc/inventory/current.cmap.sqlite
+# generated outputs and experiments
+poc/out/
+poc/tests/out_dd/
+docs/working/build/map-ui/exp/
+docs/working/build/map-ui/vendor-dl/
+docs/working/build/recon-min/sqlite3372-src/

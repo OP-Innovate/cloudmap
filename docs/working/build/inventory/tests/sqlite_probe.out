@@ -1,0 +1,31 @@
+== compile options relevant to URI/secure_delete
+system 3.53.4 ['SECURE_DELETE', 'USE_URI']
+stock amalgamation 3.37.2 ['ENABLE_JSON1', 'SECURE_DELETE']
+== ATTACH with a file: URI on a connection opened without uri=True (stock 3.37.2 build)
+attached path: ['file:src.db?mode=ro']
+tables visible in w: 0
+write to the read-only attach succeeded; files now: ['file:src.db?mode=ro', 'main.db', 'src.db']
+uri=True: attach is read-only -> attempt to write a readonly database
+== STRICT rowid table and NULL TEXT PRIMARY KEY (3.37.2)
+Error: stepping, NOT NULL constraint failed: a.k (19)
+non-STRICT accepted NULL key rows:|1
+== SQLite 3.37.2 feature probe
+select '{"a":1}' ->> '$.a'                                     => Error: in prepare, near ">>": syntax error (1)
+select unixepoch()                                             => Error: in prepare, no such function: unixepoch (1)
+select format('%d',1)                                          => Error: in prepare, no such function: format (1)
+select 1 from (select 1 a) x right join (select 1 b) y on 1    => Error: in prepare, RIGHT and FULL OUTER JOINs are not currently supported (1)
+select 1 is distinct from 2                                    => Error: in prepare, near "distinct": syntax error (1)
+select string_agg('a',',')                                     => Error: in prepare, no such function: string_agg (1)
+select group_concat(x, ',' order by x) from (select 1 x)       => Error: in prepare, near "order": syntax error (1)
+select concat('a','b')                                         => Error: in prepare, no such function: concat (1)
+select octet_length('a')                                       => Error: in prepare, no such function: octet_length (1)
+select json_pretty('{}')                                       => Error: in prepare, no such function: json_pretty (1)
+select jsonb('{}')                                             => Error: in prepare, no such function: jsonb (1)
+select sqrt(4)                                                 => Error: in prepare, no such function: sqrt (1)
+select count(*) from json_each('[1,2]')                        => 2
+select printf('%d',7)                                          => 7
+select iif(1,2,3)                                              => 2
+select row_number() over () from (select 1)                    => 1
+create table r(a); insert into r values(1) returning a         => 1
+== WSL2 mount of /mnt/c
+129 80 0:67 / /mnt/c rw,noatime - 9p C:\134 rw,aname=drvfs;path=C:\;uid=1000;gid=1000;symlinkroot=/mnt/,cache=5,access=client,msize=65536,trans=fd,

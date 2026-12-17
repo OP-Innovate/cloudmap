@@ -1,0 +1,63 @@
+######## verify_evaluation-logic.json
+Counter({'confirmed': 53, 'refuted': 3, 'unclear': 1})
+-- refuted | identitystore:UserId is present for Identity Center users.
+   CORR: identitystore:UserId (with identitystore:IdentityStoreArn and identitycenter:*) is in the request context only after an Identity Center context assertion is set: trusted identity propagation or identity-enhanced sessions through AssumeRole ProvidedContexts or sts:SetContext. Nothing documents it for ordinary permission-set sessions. Account access manager roles must trust sts:SetContext, so those sessions plausibly carry it, but that is inferred.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/condition-context-keys-sts-idc.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html
+-- refuted | aws:ResourceAccount, like ResourceOrgID and ResourceOrgPaths, is present only when the resource owner is in an organization.
+   CORR: aws:ResourceAccount 'is always included in the request context for most service actions', with no organization requirement, apart from the listed exceptions. Only ResourceOrgID and ResourceOrgPaths require the owner to be an organization member.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+-- unclear | Whether RCPs apply to anonymous (unsigned) S3, SQS and SNS requests is not stated.
+   CORR: I found no official statement either way. The RCP page says only 'regardless of whether the principals belong to the same organizations or not. This includes root users.' Treating the guardrail as unverified is the right default.
+   SRC: https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
+-- refuted | Recommendation: an operation equals the AND over all its AuthorizedActions in the service reference JSON.
+   CORR: AuthorizedActions lists actions an operation may authorize, depending on parameters. For S3 GetObject it includes s3-object-lambda:GetObject, GetObjectVersion, GetObjectLegalHold, GetObjectRetention and GetObjectTagging. The S3 permissions page says GetObject needs 'Either s3:GetObject or s3:GetObjectVersion' (depending on versionId); tagging, legal hold, retention and kms:Decrypt are 'conditionally required'. Services without the mapping omit the property, and FAS-required permissions are excluded. Requiring all of them would produce false denies.
+   SRC: https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html ; https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-with-s3-policy-actions.html
+######## verify_identity-center-cross-account.json
+Counter({'confirmed': 40, 'unclear': 9, 'refuted': 1})
+-- unclear | The provisioned role trust policy uses Federated saml-provider/AWSSSO_<16hex>_DO_NOT_DELETE, sts:AssumeRoleWithSAML plus sts:TagSession, and SAML:aud=https://signin.aws.amazon.com/saml.
+   CORR: No official docs page I could open publishes this text; the AWS re:Post Knowledge Center article returned 403. Indirect support: the STS docs say roles connected to an IdP that passes session tags must allow sts:TagSession, or AssumeRole* fails. Parsing the real AssumeRolePolicyDocument remains the right approach.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html
+-- unclear | ListAccountAssignmentsForPrincipal must be called from the management account, is invalid for account instances, and its docs are silent on group-inherited assignments; the per-account loop is complete and works from the delegated admin.
+   CORR: The first three points are confirmed. 'Works from the delegated admin' is not established for permission sets provisioned in the management account: the delegated admin cannot manage those, and read access to them is not documented. Treat that slice as a possible coverage gap.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_ListAccountAssignmentsForPrincipal.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html
+-- unclear | The revocation Deny on identitystore:userId shows that permission-set (AssumeRoleWithSAML) sessions carry identitystore:UserId, so the session profile can treat it as known per person.
+   CORR: The context-key reference documents identitystore:UserId only 'after a context assertion issued by IAM Identity Center is set' on AssumeRole, which means identity-enhanced sessions. Presence in permission-set sessions is implied by the revocation guide but never stated. Model it as 'implied' and test it.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/condition-context-keys-sts-idc.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/prereqs-revoking-user-permissions.html
+-- unclear | Closed-world vs open-world principal-tag rule: under an external IdP a mapped key is closed (identity-store value, possibly absent) and an unmapped key is open.
+   CORR: The docs say the directory mapping 'replaces the value sent by your IdP' but do not say what happens when the mapped directory attribute is empty: absent tag, or IdP value passed through. Treat mapped-but-empty keys as UNKNOWN until tested.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html
+-- unclear | The permission-set role session name is the user's Identity Center UserName.
+   CORR: No official page states this. The docs only show the portal label 'PowerUser/john_stiles' and recommend userId and identityStoreArn rather than session-derived fields.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-accounts.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/sso-cloudtrail-use-cases.html
+-- unclear | A 2026-08-13 field test needed sts:TagSession, sts:SetSourceIdentity and sts:SetContext, so AAM sessions may carry a source identity.
+   CORR: This conflicts with the official template: only AssumeRole+SetContext are required, TagSession is optional, and SetSourceIdentity is not mentioned. It rests on a secondary source; parse the real trust policies.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html
+-- unclear | AAM sessions carry the Identity Center identity context, and removing an entitlement does not end issued sessions.
+   CORR: Not documented. Official facts: AAM-issued IAM role sessions have a default duration of 1 h, and revocation follows the Identity Center revoke procedure (Deny on identitystore:userId plus removing AAM assignments), which implies issued sessions survive until they expire.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-sessions-access-control.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html
+-- refuted | Because permission-set trust policies are immutable, an RCP on sts:AssumeRoleWithSAML is the only organization-level way to add network conditions to Identity Center federation.
+   CORR: Identity Center has its own organization-level network access controls (VpceAccessRequired, RestrictSourceVpcs limited to VPCs in the org, AllowSourceIps, ExcludeApplicationArns) on access to the instance, portal and applications. SCPs can also impose network conditions on what permission-set sessions do afterwards. Which network context the AssumeRoleWithSAML call presents in portal and CLI credential flows is undocumented.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_NetworkConfigurationInfo.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_DescribeInstance.html
+-- unclear | Tamper signal: the SLR can call UpdateSAMLProvider on AWSSSO_* providers, and protection of those providers from account admins is undocumented.
+   CORR: Confirmed that the SLR policy grants iam:UpdateSAMLProvider on saml-provider/AWSSSO_* without the management-account condition (extended to the management account on Oct 20, 2022). No official statement on whether account admins can modify these providers.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/using-service-linked-roles.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/security-iam-awsmanpol.html
+-- unclear | Unresolved: whether customers can create roles under /aws-reserved/, and whether Identity Center ABAC session tags are transitive.
+   CORR: No official statement found for either point.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html
+######## verify_condition-context-correlation.json
+Counter({'confirmed': 50, 'unclear': 3, 'refuted': 2})
+-- unclear | The AWSReservedSSO role session name is the Identity Center username, so aws:userid looks like AROA...:username.
+   CORR: No official AWS page found that states this. Only re:Post and CLI examples show assumed-role/AWSReservedSSO_.../<name>. Officially documented: the role name AWSReservedSSO_<permset>_<suffix> under path aws-reserved/sso.amazonaws.com/<region>/ (no Region segment for us-east-1), and the suffix changes when all assignments are deleted and recreated.
+   SRC: https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html
+-- unclear | AWS refuses new GitHub OIDC trust policies that lack a sub condition.
+   CORR: Not stated in IAM docs; GitHub docs say IAM 'recommends' sub. IAM's own GitHub-tab example trust policy has no sub condition (it uses aud, repository_owner_id, repository_id, actor_id, ref and enterprise_id). That casts doubt on a strict sub-only rule as stated.
+   SRC: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html ; https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws
+-- unclear | No CNAPP/CIEM vendor publicly documents condition-to-topology correlation.
+   CORR: This is an absence claim that cannot be verified from public pages.
+   SRC: 
+-- refuted | AWS Client VPN source-NATs client addresses to the Client VPN ENI address, so endpoints see that ENI address as aws:VpcSourceIp rather than the client CIDR.
+   CORR: True only for IPv4 on VPC-subnet-associated endpoints. IPv6 traffic is not SNATed. Transit Gateway-attached Client VPN endpoints (2026) preserve the client source IP and apply no SNAT.
+   SRC: https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html ; https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-tgw.html
+-- refuted | Transit Gateway does not NAT, so spokes present their own private IP at a hub endpoint, making aws:VpcSourceIp CIDRs the only way to tell spokes apart.
+   CORR: Transit Gateway now has attachment-level 1:1 NAT: static, stateless SNAT/DNAT, IPv4 only, up to 50 rules per attachment. It is readable via ec2:GetTransitGatewayAttachmentNatConfiguration by the TGW owner only, and it also installs 'system' routes. aws:VpcSourceIp therefore reflects the NAT CIDR where rules exist. 'Only way' is also wrong: aws:Ec2InstanceSourceVpc and Ec2InstanceSourcePrivateIPv4, ec2:SourceInstanceArn, lambda:SourceFunctionArn, aws:PrincipalArn, or per-spoke endpoints can distinguish spokes.
+   SRC: https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html ; https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-configure.html ; https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html

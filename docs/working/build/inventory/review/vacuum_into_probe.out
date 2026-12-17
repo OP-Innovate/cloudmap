@@ -1,0 +1,8 @@
+3.53.4 reader             refused: authorization denied                 file_created=False auth_actions=[24]
+3.53.4 reader_qonly_only  refused: attempt to write a readonly database file_created=True auth_actions=[]
+3.53.4 derived            refused: authorization denied                 file_created=False auth_actions=[24]
+3.53.4 derived_main       refused: authorization denied                 file_created=False auth_actions=[24]
+3.37.2 reader             refused: authorization denied                 file_created=False auth_actions=[24]
+3.37.2 reader_qonly_only  refused: attempt to write a readonly database file_created=True auth_actions=[]
+3.37.2 derived            refused: authorization denied                 file_created=False auth_actions=[24]
+3.37.2 derived_main       refused: authorization denied                 file_created=False auth_actions=[24]

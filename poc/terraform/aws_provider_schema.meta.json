@@ -1,0 +1,1184 @@
+{
+ "counts": {
+  "data_sources": 689,
+  "resource_identity_schemas": 582,
+  "resources": 1766
+ },
+ "format_version": "1.0",
+ "generated_by": "terraform providers schema -json via tfenv.sh (filesystem mirror, no network)",
+ "import_docs": {
+  "aws_accountaccess_application": {
+   "source": "docs:list-resources/accountaccess_application.html.markdown",
+   "supported": true
+  },
+  "aws_accountaccess_entitlement": {
+   "source": "docs:list-resources/accountaccess_entitlement.html.markdown",
+   "supported": true
+  },
+  "aws_acm_certificate": {
+   "source": "docs:list-resources/acm_certificate.html.markdown",
+   "supported": true
+  },
+  "aws_agentregistry_registry": {
+   "source": "docs:list-resources/agentregistry_registry.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_deployment": {
+   "source": "docs:list-resources/api_gateway_deployment.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_integration": {
+   "source": "docs:list-resources/api_gateway_integration.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_integration_response": {
+   "source": "docs:list-resources/api_gateway_integration_response.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_method": {
+   "source": "docs:list-resources/api_gateway_method.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_method_response": {
+   "source": "docs:list-resources/api_gateway_method_response.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_resource": {
+   "source": "docs:list-resources/api_gateway_resource.html.markdown",
+   "supported": true
+  },
+  "aws_api_gateway_rest_api": {
+   "source": "docs:list-resources/api_gateway_rest_api.html.markdown",
+   "supported": true
+  },
+  "aws_apigatewayv2_api": {
+   "source": "docs:list-resources/apigatewayv2_api.html.markdown",
+   "supported": true
+  },
+  "aws_apigatewayv2_integration": {
+   "source": "docs:list-resources/apigatewayv2_integration.html.markdown",
+   "supported": true
+  },
+  "aws_apigatewayv2_route": {
+   "source": "docs:list-resources/apigatewayv2_route.html.markdown",
+   "supported": true
+  },
+  "aws_appautoscaling_policy": {
+   "source": "docs:list-resources/appautoscaling_policy.html.markdown",
+   "supported": true
+  },
+  "aws_appautoscaling_target": {
+   "source": "docs:list-resources/appautoscaling_target.html.markdown",
+   "supported": true
+  },
+  "aws_appflow_connector_profile": {
+   "source": "docs:list-resources/appflow_connector_profile.html.markdown",
+   "supported": true
+  },
+  "aws_appflow_flow": {
+   "source": "docs:list-resources/appflow_flow.html.markdown",
+   "supported": true
+  },
+  "aws_arczonalshift_zonal_autoshift_configuration": {
+   "source": "docs:list-resources/arczonalshift_zonal_autoshift_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_autoscaling_group": {
+   "source": "docs:list-resources/autoscaling_group.html.markdown",
+   "supported": true
+  },
+  "aws_backup_plan": {
+   "source": "docs:list-resources/backup_plan.html.markdown",
+   "supported": true
+  },
+  "aws_backup_selection": {
+   "source": "docs:list-resources/backup_selection.html.markdown",
+   "supported": true
+  },
+  "aws_backup_vault": {
+   "source": "docs:list-resources/backup_vault.html.markdown",
+   "supported": true
+  },
+  "aws_batch_job_definition": {
+   "source": "docs:list-resources/batch_job_definition.html.markdown",
+   "supported": true
+  },
+  "aws_batch_job_queue": {
+   "source": "docs:list-resources/batch_job_queue.html.markdown",
+   "supported": true
+  },
+  "aws_bedrock_evaluation_job": {
+   "source": "docs:list-resources/bedrock_evaluation_job.html.markdown",
+   "supported": true
+  },
+  "aws_bedrock_guardrail_resource_policy": {
+   "source": "docs:list-resources/bedrock_guardrail_resource_policy.html.markdown",
+   "supported": true
+  },
+  "aws_bedrock_model_invocation_job": {
+   "source": "docs:list-resources/bedrock_model_invocation_job.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_browser_profile": {
+   "source": "docs:list-resources/bedrockagentcore_browser_profile.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_evaluator": {
+   "source": "docs:list-resources/bedrockagentcore_evaluator.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_gateway_rule": {
+   "source": "docs:list-resources/bedrockagentcore_gateway_rule.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_harness": {
+   "source": "docs:list-resources/bedrockagentcore_harness.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_online_evaluation_config": {
+   "source": "docs:list-resources/bedrockagentcore_online_evaluation_config.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_policy": {
+   "source": "docs:list-resources/bedrockagentcore_policy.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_policy_engine": {
+   "source": "docs:list-resources/bedrockagentcore_policy_engine.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_registry": {
+   "source": "docs:list-resources/bedrockagentcore_registry.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockagentcore_resource_policy": {
+   "source": "docs:list-resources/bedrockagentcore_resource_policy.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockdataautomation_blueprint": {
+   "source": "docs:list-resources/bedrockdataautomation_blueprint.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockdataautomation_library": {
+   "source": "docs:list-resources/bedrockdataautomation_library.html.markdown",
+   "supported": true
+  },
+  "aws_bedrockdataautomation_project": {
+   "source": "docs:list-resources/bedrockdataautomation_project.html.markdown",
+   "supported": true
+  },
+  "aws_cleanrooms_collaboration": {
+   "source": "docs:list-resources/cleanrooms_collaboration.html.markdown",
+   "supported": true
+  },
+  "aws_cleanrooms_configured_table": {
+   "source": "docs:list-resources/cleanrooms_configured_table.html.markdown",
+   "supported": true
+  },
+  "aws_cleanrooms_membership": {
+   "source": "docs:list-resources/cleanrooms_membership.html.markdown",
+   "supported": true
+  },
+  "aws_cloudfront_distribution": {
+   "source": "docs:list-resources/cloudfront_distribution.html.markdown",
+   "supported": true
+  },
+  "aws_cloudfront_key_value_store": {
+   "source": "docs:list-resources/cloudfront_key_value_store.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_alarm_mute_rule": {
+   "source": "docs:list-resources/cloudwatch_alarm_mute_rule.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_event_rule": {
+   "source": "docs:list-resources/cloudwatch_event_rule.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_event_target": {
+   "source": "docs:list-resources/cloudwatch_event_target.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_log_group": {
+   "source": "docs:list-resources/cloudwatch_log_group.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_log_metric_filter": {
+   "source": "docs:list-resources/cloudwatch_log_metric_filter.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_log_s3_table_integration_source": {
+   "source": "docs:list-resources/cloudwatch_log_s3_table_integration_source.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_log_stream": {
+   "source": "docs:list-resources/cloudwatch_log_stream.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_log_subscription_filter": {
+   "source": "docs:list-resources/cloudwatch_log_subscription_filter.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatch_metric_alarm": {
+   "source": "docs:list-resources/cloudwatch_metric_alarm.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_access_grant": {
+   "source": "docs:list-resources/cloudwatchomni_access_grant.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_access_profile": {
+   "source": "docs:list-resources/cloudwatchomni_access_profile.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_alert": {
+   "source": "docs:list-resources/cloudwatchomni_alert.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_dashboard": {
+   "source": "docs:list-resources/cloudwatchomni_dashboard.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_domain": {
+   "source": "docs:list-resources/cloudwatchomni_domain.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_organization_access_grant": {
+   "source": "docs:list-resources/cloudwatchomni_organization_access_grant.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_organization_domain": {
+   "source": "docs:list-resources/cloudwatchomni_organization_domain.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_space": {
+   "source": "docs:list-resources/cloudwatchomni_space.html.markdown",
+   "supported": true
+  },
+  "aws_cloudwatchomni_view": {
+   "source": "docs:list-resources/cloudwatchomni_view.html.markdown",
+   "supported": true
+  },
+  "aws_codebuild_project": {
+   "source": "docs:list-resources/codebuild_project.html.markdown",
+   "supported": true
+  },
+  "aws_codepipeline": {
+   "source": "docs:list-resources/codepipeline.html.markdown",
+   "supported": true
+  },
+  "aws_config_config_rule": {
+   "source": "docs:list-resources/config_config_rule.html.markdown",
+   "supported": true
+  },
+  "aws_config_remediation_configuration": {
+   "source": "docs:list-resources/config_remediation_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_db_instance": {
+   "source": "docs:list-resources/db_instance.html.markdown",
+   "supported": true
+  },
+  "aws_db_parameter_group": {
+   "source": "docs:list-resources/db_parameter_group.html.markdown",
+   "supported": true
+  },
+  "aws_db_subnet_group": {
+   "source": "docs:list-resources/db_subnet_group.html.markdown",
+   "supported": true
+  },
+  "aws_default_network_acl": {
+   "example_id": "acl-7aaabd18",
+   "source": "docs:r_default_network_acl.md",
+   "supported": true
+  },
+  "aws_default_route_table": {
+   "example_id": "vpc-33cc44dd",
+   "source": "docs:r_default_route_table.md",
+   "supported": true
+  },
+  "aws_default_security_group": {
+   "example_id": "sg-903004f8",
+   "source": "docs:r_default_security_group.md",
+   "supported": true
+  },
+  "aws_devopsagent_agent_space": {
+   "source": "docs:list-resources/devopsagent_agent_space.html.markdown",
+   "supported": true
+  },
+  "aws_devopsagent_asset": {
+   "source": "docs:list-resources/devopsagent_asset.html.markdown",
+   "supported": true
+  },
+  "aws_devopsagent_asset_file": {
+   "source": "docs:list-resources/devopsagent_asset_file.html.markdown",
+   "supported": true
+  },
+  "aws_directory_service_directory_setting": {
+   "source": "docs:list-resources/directory_service_directory_setting.html.markdown",
+   "supported": true
+  },
+  "aws_directory_service_ip_route": {
+   "source": "docs:list-resources/directory_service_ip_route.html.markdown",
+   "supported": true
+  },
+  "aws_directoryservicedata_group": {
+   "source": "docs:list-resources/directoryservicedata_group.html.markdown",
+   "supported": true
+  },
+  "aws_directoryservicedata_user": {
+   "source": "docs:list-resources/directoryservicedata_user.html.markdown",
+   "supported": true
+  },
+  "aws_dms_data_provider": {
+   "source": "docs:list-resources/dms_data_provider.html.markdown",
+   "supported": true
+  },
+  "aws_dms_instance_profile": {
+   "source": "docs:list-resources/dms_instance_profile.html.markdown",
+   "supported": true
+  },
+  "aws_dms_migration_project": {
+   "source": "docs:list-resources/dms_migration_project.html.markdown",
+   "supported": true
+  },
+  "aws_dsql_cluster": {
+   "source": "docs:list-resources/dsql_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_dsql_cluster_policy": {
+   "source": "docs:list-resources/dsql_cluster_policy.html.markdown",
+   "supported": true
+  },
+  "aws_dsql_stream": {
+   "source": "docs:list-resources/dsql_stream.html.markdown",
+   "supported": true
+  },
+  "aws_dynamodb_global_secondary_index": {
+   "source": "docs:list-resources/dynamodb_global_secondary_index.html.markdown",
+   "supported": true
+  },
+  "aws_dynamodb_table": {
+   "source": "docs:list-resources/dynamodb_table.html.markdown",
+   "supported": true
+  },
+  "aws_dynamodb_table_item": {
+   "source": "docs:list-resources/dynamodb_table_item.html.markdown",
+   "supported": true
+  },
+  "aws_ebs_volume": {
+   "source": "docs:list-resources/ebs_volume.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_ami_launch_permission": {
+   "source": "docs:list-resources/ec2_ami_launch_permission.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_network_insights_access_scope": {
+   "source": "docs:list-resources/ec2_network_insights_access_scope.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_secondary_network": {
+   "source": "docs:list-resources/ec2_secondary_network.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_secondary_subnet": {
+   "source": "docs:list-resources/ec2_secondary_subnet.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_transit_gateway_metering_policy": {
+   "source": "docs:list-resources/ec2_transit_gateway_metering_policy.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_transit_gateway_policy_table_entry": {
+   "source": "docs:list-resources/ec2_transit_gateway_policy_table_entry.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_transit_gateway_route": {
+   "source": "docs:list-resources/ec2_transit_gateway_route.html.markdown",
+   "supported": true
+  },
+  "aws_ec2_transit_gateway_route_table_propagation": {
+   "source": "docs:list-resources/ec2_transit_gateway_route_table_propagation.html.markdown",
+   "supported": true
+  },
+  "aws_ecr_lifecycle_policy": {
+   "source": "docs:list-resources/ecr_lifecycle_policy.html.markdown",
+   "supported": true
+  },
+  "aws_ecr_repository": {
+   "source": "docs:list-resources/ecr_repository.html.markdown",
+   "supported": true
+  },
+  "aws_ecr_repository_policy": {
+   "source": "docs:list-resources/ecr_repository_policy.html.markdown",
+   "supported": true
+  },
+  "aws_ecs_cluster": {
+   "source": "docs:list-resources/ecs_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_ecs_daemon": {
+   "source": "docs:list-resources/ecs_daemon.html.markdown",
+   "supported": true
+  },
+  "aws_ecs_daemon_task_definition": {
+   "source": "docs:list-resources/ecs_daemon_task_definition.html.markdown",
+   "supported": true
+  },
+  "aws_ecs_service": {
+   "source": "docs:list-resources/ecs_service.html.markdown",
+   "supported": true
+  },
+  "aws_ecs_task_definition": {
+   "source": "docs:list-resources/ecs_task_definition.html.markdown",
+   "supported": true
+  },
+  "aws_efs_mount_target": {
+   "source": "docs:list-resources/efs_mount_target.html.markdown",
+   "supported": true
+  },
+  "aws_eip": {
+   "source": "docs:list-resources/eip.html.markdown",
+   "supported": true
+  },
+  "aws_eks_access_entry": {
+   "source": "docs:list-resources/eks_access_entry.html.markdown",
+   "supported": true
+  },
+  "aws_eks_access_policy_association": {
+   "source": "docs:list-resources/eks_access_policy_association.html.markdown",
+   "supported": true
+  },
+  "aws_eks_addon": {
+   "source": "docs:list-resources/eks_addon.html.markdown",
+   "supported": true
+  },
+  "aws_eks_cluster": {
+   "source": "docs:list-resources/eks_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_eks_node_group": {
+   "source": "docs:list-resources/eks_node_group.html.markdown",
+   "supported": true
+  },
+  "aws_elb": {
+   "source": "docs:list-resources/elb.html.markdown",
+   "supported": true
+  },
+  "aws_fis_safety_lever_state": {
+   "source": "docs:list-resources/fis_safety_lever_state.html.markdown",
+   "supported": true
+  },
+  "aws_flow_log": {
+   "source": "docs:list-resources/flow_log.html.markdown",
+   "supported": true
+  },
+  "aws_glue_catalog": {
+   "source": "docs:list-resources/glue_catalog.html.markdown",
+   "supported": true
+  },
+  "aws_glue_catalog_table": {
+   "source": "docs:list-resources/glue_catalog_table.html.markdown",
+   "supported": true
+  },
+  "aws_glue_job": {
+   "source": "docs:list-resources/glue_job.html.markdown",
+   "supported": true
+  },
+  "aws_iam_access_key": {
+   "source": "docs:list-resources/iam_access_key.html.markdown",
+   "supported": true
+  },
+  "aws_iam_group": {
+   "source": "docs:list-resources/iam_group.html.markdown",
+   "supported": true
+  },
+  "aws_iam_group_policy_attachment": {
+   "source": "docs:list-resources/iam_group_policy_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_iam_instance_profile": {
+   "source": "docs:list-resources/iam_instance_profile.html.markdown",
+   "supported": true
+  },
+  "aws_iam_openid_connect_provider": {
+   "source": "docs:list-resources/iam_openid_connect_provider.html.markdown",
+   "supported": true
+  },
+  "aws_iam_policy": {
+   "source": "docs:list-resources/iam_policy.html.markdown",
+   "supported": true
+  },
+  "aws_iam_policy_attachment": {
+   "source": "docs:r_iam_policy_attachment.md (no Import section)",
+   "supported": false
+  },
+  "aws_iam_role": {
+   "source": "docs:list-resources/iam_role.html.markdown",
+   "supported": true
+  },
+  "aws_iam_role_policy": {
+   "source": "docs:list-resources/iam_role_policy.html.markdown",
+   "supported": true
+  },
+  "aws_iam_role_policy_attachment": {
+   "source": "docs:list-resources/iam_role_policy_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_iam_user": {
+   "source": "docs:list-resources/iam_user.html.markdown",
+   "supported": true
+  },
+  "aws_iam_user_policy": {
+   "source": "docs:list-resources/iam_user_policy.html.markdown",
+   "supported": true
+  },
+  "aws_iam_user_policy_attachment": {
+   "source": "docs:list-resources/iam_user_policy_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_instance": {
+   "example_id": "i-12345678",
+   "source": "docs:r_instance.md",
+   "supported": true
+  },
+  "aws_internet_gateway": {
+   "source": "docs:list-resources/internet_gateway.html.markdown",
+   "supported": true
+  },
+  "aws_key_pair": {
+   "source": "docs:list-resources/key_pair.html.markdown",
+   "supported": true
+  },
+  "aws_kinesis_firehose_delivery_stream": {
+   "source": "docs:list-resources/kinesis_firehose_delivery_stream.html.markdown",
+   "supported": true
+  },
+  "aws_kms_alias": {
+   "source": "docs:list-resources/kms_alias.html.markdown",
+   "supported": true
+  },
+  "aws_kms_key": {
+   "source": "docs:list-resources/kms_key.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_alias": {
+   "source": "docs:list-resources/lambda_alias.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_capacity_provider": {
+   "source": "docs:list-resources/lambda_capacity_provider.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_event_source_mapping": {
+   "source": "docs:list-resources/lambda_event_source_mapping.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_function": {
+   "source": "docs:list-resources/lambda_function.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_function_scaling_config": {
+   "source": "docs:list-resources/lambda_function_scaling_config.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_layer_version": {
+   "source": "docs:list-resources/lambda_layer_version.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_permission": {
+   "source": "docs:list-resources/lambda_permission.html.markdown",
+   "supported": true
+  },
+  "aws_lambda_resource_policy": {
+   "source": "docs:list-resources/lambda_resource_policy.html.markdown",
+   "supported": true
+  },
+  "aws_lambdacore_network_connector": {
+   "source": "docs:list-resources/lambdacore_network_connector.html.markdown",
+   "supported": true
+  },
+  "aws_lambdamicrovms_image": {
+   "source": "docs:list-resources/lambdamicrovms_image.html.markdown",
+   "supported": true
+  },
+  "aws_lambdamicrovms_microvm": {
+   "source": "docs:list-resources/lambdamicrovms_microvm.html.markdown",
+   "supported": true
+  },
+  "aws_lambdaweb_function": {
+   "source": "docs:list-resources/lambdaweb_function.html.markdown",
+   "supported": true
+  },
+  "aws_lambdaweb_function_endpoint": {
+   "source": "docs:list-resources/lambdaweb_function_endpoint.html.markdown",
+   "supported": true
+  },
+  "aws_lambdaweb_function_revision": {
+   "source": "docs:list-resources/lambdaweb_function_revision.html.markdown",
+   "supported": true
+  },
+  "aws_launch_template": {
+   "source": "docs:list-resources/launch_template.html.markdown",
+   "supported": true
+  },
+  "aws_lb": {
+   "example_id": "arn:aws:elasticloadbalancing:us-west-2:123456789012:loadbalancer/app/my-load-balancer/50dc6c495c0c9188",
+   "source": "docs:r_lb.md",
+   "supported": true
+  },
+  "aws_lb_listener": {
+   "source": "docs:list-resources/lb_listener.html.markdown",
+   "supported": true
+  },
+  "aws_lb_listener_rule": {
+   "source": "docs:list-resources/lb_listener_rule.html.markdown",
+   "supported": true
+  },
+  "aws_lb_target_group": {
+   "source": "docs:list-resources/lb_target_group.html.markdown",
+   "supported": true
+  },
+  "aws_lb_target_group_attachment": {
+   "source": "docs:list-resources/lb_target_group_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_mailmanager_archive": {
+   "source": "docs:list-resources/mailmanager_archive.html.markdown",
+   "supported": true
+  },
+  "aws_mailmanager_ingress_point": {
+   "source": "docs:list-resources/mailmanager_ingress_point.html.markdown",
+   "supported": true
+  },
+  "aws_mailmanager_relay": {
+   "source": "docs:list-resources/mailmanager_relay.html.markdown",
+   "supported": true
+  },
+  "aws_mailmanager_rule_set": {
+   "source": "docs:list-resources/mailmanager_rule_set.html.markdown",
+   "supported": true
+  },
+  "aws_mailmanager_traffic_policy": {
+   "source": "docs:list-resources/mailmanager_traffic_policy.html.markdown",
+   "supported": true
+  },
+  "aws_main_route_table_association": {
+   "source": "docs:r_main_route_table_association.md (no Import section)",
+   "supported": false
+  },
+  "aws_msk_cluster": {
+   "source": "docs:list-resources/msk_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_msk_serverless_cluster": {
+   "source": "docs:list-resources/msk_serverless_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_msk_topic": {
+   "source": "docs:list-resources/msk_topic.html.markdown",
+   "supported": true
+  },
+  "aws_nat_gateway": {
+   "source": "docs:list-resources/nat_gateway.html.markdown",
+   "supported": true
+  },
+  "aws_neptunegraph_private_graph_endpoint": {
+   "source": "docs:list-resources/neptunegraph_private_graph_endpoint.html.markdown",
+   "supported": true
+  },
+  "aws_network_acl": {
+   "source": "docs:list-resources/network_acl.html.markdown",
+   "supported": true
+  },
+  "aws_network_acl_rule": {
+   "example_id": "acl-7aaabd18:100:tcp:false",
+   "source": "docs:r_network_acl_rule.md",
+   "supported": true
+  },
+  "aws_network_interface": {
+   "source": "docs:list-resources/network_interface.html.markdown",
+   "supported": true
+  },
+  "aws_networkfirewall_container_association": {
+   "source": "docs:list-resources/networkfirewall_container_association.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_admin_account": {
+   "source": "docs:list-resources/networksecuritymanager_admin_account.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_deployment": {
+   "source": "docs:list-resources/networksecuritymanager_deployment.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_policy": {
+   "source": "docs:list-resources/networksecuritymanager_policy.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_rule": {
+   "source": "docs:list-resources/networksecuritymanager_rule.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_scope": {
+   "source": "docs:list-resources/networksecuritymanager_scope.html.markdown",
+   "supported": true
+  },
+  "aws_networksecuritymanager_template": {
+   "source": "docs:list-resources/networksecuritymanager_template.html.markdown",
+   "supported": true
+  },
+  "aws_observabilityadmin_telemetry_rule": {
+   "source": "docs:list-resources/observabilityadmin_telemetry_rule.html.markdown",
+   "supported": true
+  },
+  "aws_observabilityadmin_telemetry_rule_for_organization": {
+   "source": "docs:list-resources/observabilityadmin_telemetry_rule_for_organization.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_access_policy": {
+   "source": "docs:list-resources/opensearchserverless_access_policy.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_collection": {
+   "source": "docs:list-resources/opensearchserverless_collection.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_collection_group": {
+   "source": "docs:list-resources/opensearchserverless_collection_group.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_lifecycle_policy": {
+   "source": "docs:list-resources/opensearchserverless_lifecycle_policy.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_security_config": {
+   "source": "docs:list-resources/opensearchserverless_security_config.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_security_policy": {
+   "source": "docs:list-resources/opensearchserverless_security_policy.html.markdown",
+   "supported": true
+  },
+  "aws_opensearchserverless_vpc_endpoint": {
+   "source": "docs:list-resources/opensearchserverless_vpc_endpoint.html.markdown",
+   "supported": true
+  },
+  "aws_organizations_aws_service_access": {
+   "source": "docs:list-resources/organizations_aws_service_access.html.markdown",
+   "supported": true
+  },
+  "aws_osis_pipeline": {
+   "source": "docs:list-resources/osis_pipeline.html.markdown",
+   "supported": true
+  },
+  "aws_osis_pipeline_endpoint": {
+   "source": "docs:list-resources/osis_pipeline_endpoint.html.markdown",
+   "supported": true
+  },
+  "aws_osis_resource_policy": {
+   "source": "docs:list-resources/osis_resource_policy.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_event_destination": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_event_destination.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_keyword": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_keyword.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_pool": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_pool.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_protect_configuration": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_protect_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_protect_configuration_association": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_protect_configuration_association.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_resource_policy": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_resource_policy.html.markdown",
+   "supported": true
+  },
+  "aws_pinpointsmsvoicev2_sender_id": {
+   "source": "docs:list-resources/pinpointsmsvoicev2_sender_id.html.markdown",
+   "supported": true
+  },
+  "aws_pricingplanmanager_subscription": {
+   "source": "docs:list-resources/pricingplanmanager_subscription.html.markdown",
+   "supported": true
+  },
+  "aws_prometheus_anomaly_detector": {
+   "source": "docs:list-resources/prometheus_anomaly_detector.html.markdown",
+   "supported": true
+  },
+  "aws_prometheus_scraper": {
+   "source": "docs:list-resources/prometheus_scraper.html.markdown",
+   "supported": true
+  },
+  "aws_prometheus_scraper_logging_configuration": {
+   "source": "docs:list-resources/prometheus_scraper_logging_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_quicksight_account_custom_permission": {
+   "source": "docs:list-resources/quicksight_account_custom_permission.html.markdown",
+   "supported": true
+  },
+  "aws_ram_principal_association": {
+   "source": "docs:list-resources/ram_principal_association.html.markdown",
+   "supported": true
+  },
+  "aws_ram_resource_association": {
+   "source": "docs:list-resources/ram_resource_association.html.markdown",
+   "supported": true
+  },
+  "aws_rds_cluster": {
+   "source": "docs:list-resources/rds_cluster.html.markdown",
+   "supported": true
+  },
+  "aws_rds_cluster_instance": {
+   "source": "docs:list-resources/rds_cluster_instance.html.markdown",
+   "supported": true
+  },
+  "aws_rds_tenant_database": {
+   "source": "docs:list-resources/rds_tenant_database.html.markdown",
+   "supported": true
+  },
+  "aws_rekognition_collection": {
+   "source": "docs:list-resources/rekognition_collection.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_assertion": {
+   "source": "docs:list-resources/resiliencehubv2_assertion.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_input_source": {
+   "source": "docs:list-resources/resiliencehubv2_input_source.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_policy": {
+   "source": "docs:list-resources/resiliencehubv2_policy.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_service": {
+   "source": "docs:list-resources/resiliencehubv2_service.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_service_function": {
+   "source": "docs:list-resources/resiliencehubv2_service_function.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_system": {
+   "source": "docs:list-resources/resiliencehubv2_system.html.markdown",
+   "supported": true
+  },
+  "aws_resiliencehubv2_user_journey": {
+   "source": "docs:list-resources/resiliencehubv2_user_journey.html.markdown",
+   "supported": true
+  },
+  "aws_route": {
+   "source": "docs:list-resources/route.html.markdown",
+   "supported": true
+  },
+  "aws_route53_record": {
+   "source": "docs:list-resources/route53_record.html.markdown",
+   "supported": true
+  },
+  "aws_route53_resolver_rule": {
+   "source": "docs:list-resources/route53_resolver_rule.html.markdown",
+   "supported": true
+  },
+  "aws_route53_resolver_rule_association": {
+   "source": "docs:list-resources/route53_resolver_rule_association.html.markdown",
+   "supported": true
+  },
+  "aws_route53_vpc_association_authorization": {
+   "source": "docs:list-resources/route53_vpc_association_authorization.html.markdown",
+   "supported": true
+  },
+  "aws_route53_zone": {
+   "source": "docs:list-resources/route53_zone.html.markdown",
+   "supported": true
+  },
+  "aws_route53_zone_association": {
+   "source": "docs:list-resources/route53_zone_association.html.markdown",
+   "supported": true
+  },
+  "aws_route_table": {
+   "source": "docs:list-resources/route_table.html.markdown",
+   "supported": true
+  },
+  "aws_route_table_association": {
+   "source": "docs:list-resources/route_table_association.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket": {
+   "source": "docs:list-resources/s3_bucket.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_acl": {
+   "source": "docs:list-resources/s3_bucket_acl.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_cors_configuration": {
+   "source": "docs:list-resources/s3_bucket_cors_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_lifecycle_configuration": {
+   "source": "docs:list-resources/s3_bucket_lifecycle_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_logging": {
+   "source": "docs:list-resources/s3_bucket_logging.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_notification": {
+   "source": "docs:list-resources/s3_bucket_notification.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_ownership_controls": {
+   "source": "docs:list-resources/s3_bucket_ownership_controls.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_policy": {
+   "source": "docs:list-resources/s3_bucket_policy.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_public_access_block": {
+   "source": "docs:list-resources/s3_bucket_public_access_block.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_server_side_encryption_configuration": {
+   "source": "docs:list-resources/s3_bucket_server_side_encryption_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_s3_bucket_versioning": {
+   "source": "docs:list-resources/s3_bucket_versioning.html.markdown",
+   "supported": true
+  },
+  "aws_s3_directory_bucket": {
+   "source": "docs:list-resources/s3_directory_bucket.html.markdown",
+   "supported": true
+  },
+  "aws_s3_object": {
+   "source": "docs:list-resources/s3_object.html.markdown",
+   "supported": true
+  },
+  "aws_s3control_multi_region_access_point": {
+   "source": "docs:list-resources/s3control_multi_region_access_point.html.markdown",
+   "supported": true
+  },
+  "aws_s3control_multi_region_access_point_routes": {
+   "source": "docs:list-resources/s3control_multi_region_access_point_routes.html.markdown",
+   "supported": true
+  },
+  "aws_s3files_access_point": {
+   "source": "docs:list-resources/s3files_access_point.html.markdown",
+   "supported": true
+  },
+  "aws_s3files_file_system": {
+   "source": "docs:list-resources/s3files_file_system.html.markdown",
+   "supported": true
+  },
+  "aws_s3files_file_system_policy": {
+   "source": "docs:list-resources/s3files_file_system_policy.html.markdown",
+   "supported": true
+  },
+  "aws_s3files_mount_target": {
+   "source": "docs:list-resources/s3files_mount_target.html.markdown",
+   "supported": true
+  },
+  "aws_s3files_synchronization_configuration": {
+   "source": "docs:list-resources/s3files_synchronization_configuration.html.markdown",
+   "supported": true
+  },
+  "aws_sagemaker_algorithm": {
+   "source": "docs:list-resources/sagemaker_algorithm.html.markdown",
+   "supported": true
+  },
+  "aws_sagemaker_hub_content_reference": {
+   "source": "docs:list-resources/sagemaker_hub_content_reference.html.markdown",
+   "supported": true
+  },
+  "aws_sagemaker_hyper_parameter_tuning_job": {
+   "source": "docs:list-resources/sagemaker_hyper_parameter_tuning_job.html.markdown",
+   "supported": true
+  },
+  "aws_sagemaker_inference_component": {
+   "source": "docs:list-resources/sagemaker_inference_component.html.markdown",
+   "supported": true
+  },
+  "aws_sagemaker_training_job": {
+   "source": "docs:list-resources/sagemaker_training_job.html.markdown",
+   "supported": true
+  },
+  "aws_scheduler_schedule": {
+   "source": "docs:list-resources/scheduler_schedule.html.markdown",
+   "supported": true
+  },
+  "aws_secretsmanager_secret": {
+   "source": "docs:list-resources/secretsmanager_secret.html.markdown",
+   "supported": true
+  },
+  "aws_secretsmanager_secret_policy": {
+   "source": "docs:list-resources/secretsmanager_secret_policy.html.markdown",
+   "supported": true
+  },
+  "aws_secretsmanager_secret_version": {
+   "source": "docs:list-resources/secretsmanager_secret_version.html.markdown",
+   "supported": true
+  },
+  "aws_security_group": {
+   "example_id": "sg-903004f8",
+   "source": "docs:r_security_group.md",
+   "supported": true
+  },
+  "aws_securityhub_automation_rule_v2": {
+   "source": "docs:list-resources/securityhub_automation_rule_v2.html.markdown",
+   "supported": true
+  },
+  "aws_securityhub_connector_v2": {
+   "source": "docs:list-resources/securityhub_connector_v2.html.markdown",
+   "supported": true
+  },
+  "aws_securityhub_insight": {
+   "source": "docs:list-resources/securityhub_insight.html.markdown",
+   "supported": true
+  },
+  "aws_securityhub_standards_control": {
+   "source": "docs:list-resources/securityhub_standards_control.html.markdown",
+   "supported": true
+  },
+  "aws_sfn_state_machine": {
+   "source": "docs:list-resources/sfn_state_machine.html.markdown",
+   "supported": true
+  },
+  "aws_sns_topic": {
+   "source": "docs:list-resources/sns_topic.html.markdown",
+   "supported": true
+  },
+  "aws_sns_topic_policy": {
+   "source": "docs:list-resources/sns_topic_policy.html.markdown",
+   "supported": true
+  },
+  "aws_sns_topic_subscription": {
+   "source": "docs:list-resources/sns_topic_subscription.html.markdown",
+   "supported": true
+  },
+  "aws_sqs_queue": {
+   "source": "docs:list-resources/sqs_queue.html.markdown",
+   "supported": true
+  },
+  "aws_sqs_queue_policy": {
+   "source": "docs:list-resources/sqs_queue_policy.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_association": {
+   "source": "docs:list-resources/ssm_association.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_document": {
+   "source": "docs:list-resources/ssm_document.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_parameter": {
+   "source": "docs:list-resources/ssm_parameter.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_patch_baseline": {
+   "source": "docs:list-resources/ssm_patch_baseline.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_patch_group": {
+   "source": "docs:list-resources/ssm_patch_group.html.markdown",
+   "supported": true
+  },
+  "aws_ssm_service_setting": {
+   "source": "docs:list-resources/ssm_service_setting.html.markdown",
+   "supported": true
+  },
+  "aws_ssoadmin_account_assignment": {
+   "source": "docs:list-resources/ssoadmin_account_assignment.html.markdown",
+   "supported": true
+  },
+  "aws_ssoadmin_managed_policy_attachment": {
+   "source": "docs:list-resources/ssoadmin_managed_policy_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_ssoadmin_region": {
+   "source": "docs:list-resources/ssoadmin_region.html.markdown",
+   "supported": true
+  },
+  "aws_subnet": {
+   "example_id": "subnet-9d4a7b6c",
+   "source": "docs:r_subnet.md",
+   "supported": true
+  },
+  "aws_volume_attachment": {
+   "source": "docs:list-resources/volume_attachment.html.markdown",
+   "supported": true
+  },
+  "aws_vpc": {
+   "example_id": "vpc-a01106c2",
+   "source": "docs:r_vpc.md",
+   "supported": true
+  },
+  "aws_vpc_endpoint": {
+   "source": "docs:list-resources/vpc_endpoint.html.markdown",
+   "supported": true
+  },
+  "aws_vpc_endpoint_route_table_association": {
+   "source": "docs:list-resources/vpc_endpoint_route_table_association.html.markdown",
+   "supported": true
+  },
+  "aws_vpc_security_group_egress_rule": {
+   "source": "docs:list-resources/vpc_security_group_egress_rule.html.markdown",
+   "supported": true
+  },
+  "aws_vpc_security_group_ingress_rule": {
+   "example_id": "sgr-02108b27edd666983",
+   "source": "docs:r_vpc_security_group_ingress_rule.md",
+   "supported": true
+  },
+  "aws_wafv2_ip_set": {
+   "source": "docs:list-resources/wafv2_ip_set.html.markdown",
+   "supported": true
+  },
+  "aws_wafv2_web_acl_rule": {
+   "source": "docs:list-resources/wafv2_web_acl_rule.html.markdown",
+   "supported": true
+  },
+  "aws_workmail_domain": {
+   "source": "docs:list-resources/workmail_domain.html.markdown",
+   "supported": true
+  },
+  "aws_workmail_group": {
+   "source": "docs:list-resources/workmail_group.html.markdown",
+   "supported": true
+  },
+  "aws_workmail_organization": {
+   "source": "docs:list-resources/workmail_organization.html.markdown",
+   "supported": true
+  },
+  "aws_workmail_user": {
+   "source": "docs:list-resources/workmail_user.html.markdown",
+   "supported": true
+  },
+  "aws_workspaces_pool": {
+   "source": "docs:list-resources/workspaces_pool.html.markdown",
+   "supported": true
+  }
+ },
+ "lock_hashes": [
+  "h1:Jf7FuNLRB9cs3KvwJPMFGmE4C3lvwT/EuvQUo9gdDBc="
+ ],
+ "provider": "registry.terraform.io/hashicorp/aws",
+ "provider_version": "6.73.0",
+ "schema_sha256": "3096ef28fdfa927743d7abc82ff6bdcf417278cb0f0dbcd3634dadee6f24a06a",
+ "terraform_version": "1.17.2"
+}

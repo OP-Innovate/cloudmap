@@ -1,0 +1,12 @@
+== determinism (final schema)
+{"content_sha256": "2e1bb11366ce361c7611264000059e7b91316d4ce049f6245adcec1a1bf2aec6", "chain_sha256": "a6d4f0
+2e82fedda46839c1600c71aa4491484f64a6549ab074397e1a4725d845d272b8  e353.cmap.sqlite
+2e82fedda46839c1600c71aa4491484f64a6549ab074397e1a4725d845d272b8  e2.cmap.sqlite
+581c64a96f671d36998632cdb605198fa11382d3ecdd164c6e6ef6ed833cc8e9  e337.cmap.sqlite
+e353.cmap.sqlite content_sha256 2e1bb11366ce361c
+e337.cmap.sqlite content_sha256 2e1bb11366ce361c
+3.53.4 vs 3.37.2 seal of identical data: size 11763712 11763712 | differing pages 541 of 2872 | header offsets differing [98, 99]
+SQLITE_VERSION_NUMBER at offset 96: 3053004 3037002
+== size by physical layout (same data)
+rowid tables + partition/org on scoped rows: 11763712
+WITHOUT ROWID, no per-row partition/org: 10956800 bytes; rowid tables, no per-row partition/org: 11628544 bytes; rowid + partition/org/tenant: 11755520 bytes (+ party_evidence table: 11763712)

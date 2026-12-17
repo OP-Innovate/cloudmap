@@ -1,0 +1,7 @@
+encrypt_file output mode under umask 022: 0o644
+encrypt_io into pre-created fd mode: 0o600
+decrypt_io into hashing sink matches plaintext sha256: True 327803
+plaintext size from age payload: 327803 actual: 327803
+formula holds for 0, 1, 64Ki, 64Ki+1, 128Ki bytes
+sqlite 3.53.4: 11.8 MB | decrypt 0.020s | deserialize+backup into memdb 0.021s | quick_check 0.005s (ok) | total 0.046s
+sqlite 3.37.2: 11.8 MB | decrypt 0.016s | deserialize+backup into memdb 0.011s | quick_check 0.006s (ok) | total 0.033s

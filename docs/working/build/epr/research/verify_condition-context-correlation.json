@@ -1,0 +1,329 @@
+{
+ "topic": "Fact-check of 'condition-context-correlation' research for the future cloudmap effective-policy-resolver (condition keys correlated with network, organization and identity context). Official AWS pages and primary sources re-read 2026-11-19. No AWS API calls were made.",
+ "checks": [
+  {
+   "claim": "aws:SourceIp holds the requester's public IP and is single-valued. AWS says it can only be used for public ranges. It is absent on any VPC endpoint path. For a direct call from EC2 it is the instance's public IP. S3 says to use aws:VpcSourceIp for requests through an endpoint.",
+   "verdict": "confirmed",
+   "correction": "All quotes match. Two additions: the key also supports IPv6. The 'instance public IP' sentence is the operators page's simplification; an instance in a private subnet presents its NAT or other egress IP.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
+  },
+  {
+   "claim": "Missing-key semantics: a plain operator is false and a negated operator is true. ...IfExists is true on a missing key, and a Deny with a negated IfExists still denies. Null tests existence only. Values are ORed and keys/operators are ANDed. The local conformance test passes 13 of 13.",
+   "verdict": "confirmed",
+   "correction": "Missing nuance: with a negated operator, multiple values combine as NOR (true only if none matches). I re-ran test_semantics.py locally and it prints FAILURES: 0. Its 13 cases are almost all absent-key cases, though. It does not test multi-value NOR, ARN component matching, IgnoreCase or policy variables.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html"
+  },
+  {
+   "claim": "ForAllValues is true when the key is missing or empty, and ForAnyValue is false. Set operators on single-valued keys can be overly permissive. Multivalued keys cannot be used as variables. ArrayOf* types mark multivalued keys. Multivalued globals include TagKeys, CalledVia, Principal/Resource/Source/VpceOrgPaths and PrincipalServiceNamesList.",
+   "verdict": "confirmed",
+   "correction": "The multivalued page names only aws:TagKeys and aws:PrincipalServiceNamesList as examples. The other keys are marked 'Multivalued' in the Value type line of each key on the global keys page.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:SourceVpc is the VPC the endpoint is attached to, present only on endpoint paths. AWS recommends aws:SourceVpcArn where supported, and that ARN includes Region and account. With a central hub endpoint, spokes therefore present the hub VPC.",
+   "verdict": "confirmed",
+   "correction": "The hub-VPC consequence is an inference, but it follows directly from the documented definition. The STS federation page also says VPC IDs are unique per Region only.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sts_vpc_condition_keys_federated.html"
+  },
+  {
+   "claim": "aws:SourceVpce and aws:VpcSourceIp exist only through an endpoint. VpcSourceIp must be paired with SourceVpc, SourceVpce or SourceVpcArn because CIDRs can overlap. Neither key carries into FAS. SourceVpce is single-valued.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html"
+  },
+  {
+   "claim": "aws:VpceAccount, VpceOrgID and VpceOrgPaths (multivalued) work only for listed services. OrgID and OrgPaths are absent when the endpoint owner is outside an organization. Unsupported services 'can lead to unintended authorization results'. The data-perimeter page says to use these keys only if all target services are supported, otherwise SourceVpc or SourceVpce.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html"
+  },
+  {
+   "claim": "Per-key service lists: aws:SourceVpcArn has 36 services, aws:VpceAccount has 39 (adds DynamoDB, GameLift and Shield). SQS and SES appear only in the VpceOrgID list. STS and Secrets Manager appear in VpceOrgPaths but not in SourceVpcArn or VpceAccount. The STS federation page nonetheless uses aws:SourceVpcArn for AssumeRoleWithSAML and AssumeRoleWithWebIdentity.",
+   "verdict": "confirmed",
+   "correction": "Counts match. Extra detail: VpceOrgID lists 55 services and VpceOrgPaths lists 41. STS and Secrets Manager are also missing from the VpceOrgID list, so they appear only under VpceOrgPaths. AWS's own VpceOrgID SCP example likewise omits sts:* from its Action list.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sts_vpc_condition_keys_federated.html ; https://raw.githubusercontent.com/aws-samples/data-perimeter-policy-examples/main/service_control_policies/network_perimeter_vpceorgid_scp.json"
+  },
+  {
+   "claim": "Shared VPC participants cannot create or describe endpoints in subnets shared with them. The endpoints, their policies and the aws:VpceAccount value belong to the VPC owner.",
+   "verdict": "confirmed",
+   "correction": "The doc confirms only the create/describe/modify/delete restriction. It also notes an exception: endpoints managed by an AWS service can be created by that service in shared subnets. That aws:VpceAccount equals the VPC owner is an inference, not a documented statement.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+  },
+  {
+   "claim": "Credential-bound keys: aws:Ec2InstanceSourceVpc and Ec2InstanceSourcePrivateIPv4 (the IPv4 key must be paired with the VPC key), ec2:SourceInstanceArn, ec2:RoleDelivery, lambda:SourceFunctionArn, and ssm:SourceInstanceArn (hybrid managed instances, not EC2 instance profiles).",
+   "verdict": "confirmed",
+   "correction": "For ssm:SourceInstanceArn the doc says 'whenever role credentials are delivered to an AWS Systems Manager managed instance' and absent with an EC2 instance-profile role. That is not limited to hybrid mi- instances. lambda:SourceFunctionArn is also set for some requests from outside the execution environment, such as CloudWatch Logs writes and X-Ray traces.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "In FAS requests ViaAWSService is true and CalledVia/First/Last are set, while SourceVpce, SourceVpc and VpcSourceIp from the original request are dropped. The docs conflict on aws:SourceIp: the FAS page says it is kept, the operators page says the target sees the calling service's IP.",
+   "verdict": "confirmed",
+   "correction": "Both conflicting quotes were verified verbatim.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html"
+  },
+  {
+   "claim": "Network context is redacted for service-to-service calls; exclude aws:PrincipalIsAWSService=false in Deny statements. PrincipalIsAWSService is present on all signed requests. SourceAccount, SourceArn, SourceOrgID and SourceOrgPaths appear only for resource-triggered service-principal calls. The RCP examples gate on Null SourceAccount=false plus PrincipalIsAWSService=true.",
+   "verdict": "confirmed",
+   "correction": "The redaction note appears on SourceIp, SourceVpc, SourceVpcArn, SourceVpce, VpcSourceIp and VpceOrgID.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:ViaAWSService is always present. CalledVia is multivalued, absent for direct calls and service or service-linked roles, and its order cannot be enforced. MCP keys ViaAWSMCPService, CalledViaAWSMCP (single-valued) and IsMcpServiceAction exist. aws:SignInSessionArn covers 'aws login' and MCP but not the console. aws:ViaCustomerDomain marks TAD partner sessions.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Gateway endpoints serve only S3 and DynamoDB through a prefix-list route. Longest prefix wins. Other-Region traffic goes to the IGW. An exact service-range route overrides the endpoint route. Unassociated subnets use the public endpoint. VPN, peering, TGW and DX traffic cannot use a gateway endpoint. S3 then sees private source addresses.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
+  },
+  {
+   "claim": "Interface endpoints use one ENI per subnet and AZ, with security groups. Private DNS uses a hidden AWS-managed private hosted zone and needs DNS hostnames and DNS resolution. The Resolver cannot be used from outside the VPC, so on-premises needs inbound Resolver endpoints.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+  },
+  {
+   "claim": "An S3 interface endpoint can enable private DNS only for the inbound Resolver endpoint. On-premises then uses the interface endpoint and the VPC uses the gateway endpoint.",
+   "verdict": "confirmed",
+   "correction": "This mode requires an existing S3 gateway endpoint, otherwise endpoint creation errors. The gateway endpoint's DNS record IP type must match the interface endpoint or be service-defined.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+  },
+  {
+   "claim": "Cross-Region PrivateLink covers S3, IAM, ECR api/dkr, KMS, ECS, Lambda, Firehose, Managed Flink and Route 53. vpce:AllowMultiRegion must be allowed by both the identity policy and the SCP. ec2:VpceServiceRegion limits Regions. Only Regional DNS works. AWS points to aws:SourceVpcArn. VpcEndpoint.serviceRegion exists.",
+   "verdict": "confirmed",
+   "correction": "Not mentioned: the consumer must opt in to an opt-in Region first, and cross-Region access is unsupported in AZs use1-az3, usw1-az2, apne1-az3, apne2-az2 and apne2-az4.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/aws-services-cross-region-privatelink-support.html ; https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_VpcEndpoint.html"
+  },
+  {
+   "claim": "An endpoint policy is an extra layer that does not override identity or resource policies and can deny implicitly ('because no VPC endpoint policy allows'). The default is full access, and services without endpoint-policy support allow everything. Gateway endpoints need Principal '*'. No wildcards or numeric operators on system-generated IDs. String wildcards need six consecutive literal characters.",
+   "verdict": "confirmed",
+   "correction": "Also documented: a 20,480-character size limit; the ARN account field can be an ID or a wildcard but not both; updates take minutes to apply.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  },
+  {
+   "claim": "The VpcEndpoint record has VpcEndpointType (Interface, Gateway, GatewayLoadBalancer, Resource, ServiceNetwork), OwnerId, VpcId, ServiceName, ServiceRegion, PolicyDocument, RouteTableIds, SubnetIds, Groups, PrivateDnsEnabled, DnsOptions, NetworkInterfaceIds, IpAddressType and RequesterManaged.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_VpcEndpoint.html"
+  },
+  {
+   "claim": "Regional NAT gateways were announced November 2025. They need no public subnet. Automatic mode manages IPs, up to 32 per AZ versus 8 for zonal. Expanding to a new AZ can take up to 60 minutes, with traffic handled cross-zone meanwhile. No private NAT. The route table can target a TGW.",
+   "verdict": "confirmed",
+   "correction": "What's New is dated 2025-11-19. The 32-versus-8 limit applies to regional gateways in general, not only automatic mode. Automatic mode can draw addresses from VPC IPAM policies (BYOIP), so the egress set can be bounded. Not supported in constrained AZs. AWS auto-creates a route table for the gateway with an IGW route.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html ; https://aws.amazon.com/about-aws/whats-new/2025/11/aws-nat-gateway-regional-availability/"
+  },
+  {
+   "claim": "aws:RequestedRegion is always present, IAM is always us-east-1, and the key controls the endpoint called, not cross-Region effects. account:ListRegions with AccountId works for the management account or a delegated admin and returns the statuses listed.",
+   "verdict": "confirmed",
+   "correction": "Using AccountId requires all features plus trusted access for Account Management. The management account cannot pass its own AccountId.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/accounts/latest/reference/API_ListRegions.html"
+  },
+  {
+   "claim": "Organization keys: PrincipalOrgID and OrgPaths only for org members, PrincipalAccount always present ('anonymous' when anonymous), OrgPaths multivalued. OU and root IDs are unique only within an org. ResourceOrgID and OrgPaths only when the resource owner is in an org.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:ResourceAccount, ResourceOrgID and ResourceOrgPaths are unsupported for a named list of actions (EBS, EC2 endpoint/peering/TGW-peering creates and accepts, Route 53 VPC association, legacy events:PutEvents, GuardDuty/Macie/Security Hub/Detective accepts). AWS-owned resources need exceptions.",
+   "verdict": "confirmed",
+   "correction": "The same list applies to all three keys. It also includes auditmanager:UpdateAssessmentFrameworkShare, ds:AcceptSharedDirectory and es:AcceptInboundConnection.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Ten 'sensitive' keys have no valid wildcard use. This is guidance only, not stated as IAM enforcement.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:userid, aws:username and aws:PrincipalType values by principal type (root, IAM user, role/SAML/OIDC session, EC2 role-id:instance-id, anonymous).",
+   "verdict": "confirmed",
+   "correction": "The global keys page also states that requests made with IAM Identity Center credentials do not include aws:username.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "The AWSReservedSSO role session name is the Identity Center username, so aws:userid looks like AROA...:username.",
+   "verdict": "unclear",
+   "correction": "No official AWS page found that states this. Only re:Post and CLI examples show assumed-role/AWSReservedSSO_.../<name>. Officially documented: the role name AWSReservedSSO_<permset>_<suffix> under path aws-reserved/sso.amazonaws.com/<region>/ (no Region segment for us-east-1), and the suffix changes when all assignments are deleted and recreated.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html"
+  },
+  {
+   "claim": "CloudTrail stopped emitting userName and principalId for Identity Center from 2025-07-14 in favour of user ID and identity store ARN, so identitystore:UserId is the safer way to map a session to a user.",
+   "verdict": "confirmed",
+   "correction": "The official page says the userName and principalId fields 'are no longer available' and to use onBehalfOf.userId and identityStoreArn. It gives no date; 2025-07-14 comes only from secondary sources. The scope is Identity Center's own user-initiated events (sign-in, access portal, OIDC), not member-account API calls made with AWSReservedSSO role sessions. The identitystore:UserId condition key is a separate mechanism.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/sso-cloudtrail-use-cases.html"
+  },
+  {
+   "claim": "Identity Center ABAC attributes arrive as session tags. They come from the directory mapping or from SAML AccessControl:{TagKey}. A directory mapping overrides the IdP value. SAML attributes are not visible in the console, and the Describe API omits IdP-sent attributes.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html ; https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_DescribeInstanceAccessControlAttributeConfiguration.html"
+  },
+  {
+   "claim": "identitystore:UserId is included when the caller is an IAM Identity Center user.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "MFA keys appear only with temporary credentials and are absent for federated identities and access keys. Identity Center MFA should be passed through ABAC. Use BoolIfExists false in Deny statements.",
+   "verdict": "confirmed",
+   "correction": "The doc explicitly labels 'Bool aws:MultiFactorAuthPresent false' as NOT RECOMMENDED.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Tag keys are case-insensitive and values case-sensitive. aws:ResourceTag exists only for resource types that support tag-based authorization. RequestTag is single-valued per key; TagKeys is multivalued.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html"
+  },
+  {
+   "claim": "EKS Pod Identity adds six session tags. They are transitive, can be disabled per association, and beat a role tag with the same key.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html"
+  },
+  {
+   "claim": "Roles Anywhere maps x509Subject, x509Issuer and x509SAN fields to principal tags. Source identity is the certificate CN. SourceArn and SourceAccount are the canonical trust anchor. The session name is the hex serial.",
+   "verdict": "confirmed",
+   "correction": "Source identity has prefix rules: 'CN=<cn>' when the CN is 61 characters or fewer, 'ID=<hex serial>' when there is no CN, and the bare CN when it is 62 to 256 characters. Only the first SAN of each type (DNS, DirName, URI) is mapped. Multi-valued RDNs are joined with '/'.",
+   "source": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html"
+  },
+  {
+   "claim": "OIDC keys use the provider-name prefix. amr, aud and sub are available in the session; email and oaud are not. GitHub-specific claims are trust-policy only. AWS recommends immutable IDs.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html"
+  },
+  {
+   "claim": "GitHub immutable OIDC subject 'repo:owner@id/repo@id:...' applies to repos created, renamed or transferred after 2026-07-15. Existing repos change only on opt-in.",
+   "verdict": "confirmed",
+   "correction": "Changelog dated 2026-04-23. An editor's note dated 2026-06-10 changed the delimiter to '@'.",
+   "source": "https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens"
+  },
+  {
+   "claim": "AWS refuses new GitHub OIDC trust policies that lack a sub condition.",
+   "verdict": "unclear",
+   "correction": "Not stated in IAM docs; GitHub docs say IAM 'recommends' sub. IAM's own GitHub-tab example trust policy has no sub condition (it uses aud, repository_owner_id, repository_id, actor_id, ref and enterprise_id). That casts doubt on a strict sub-only rule as stated.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html ; https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+  },
+  {
+   "claim": "kms:ViaService applies only to FAS, with value <service>.<region>.amazonaws.com (EBS uses ec2.*). All AWS managed keys use it. kms:GrantIsForAWSResource is FAS-only.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html"
+  },
+  {
+   "claim": "sts:ExternalId is present when supplied, 2 to 1,224 characters, and exists against the confused deputy problem.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html"
+  },
+  {
+   "claim": "Federated assume-role through an STS endpoint: per-path key table, aws:SourceVpcArn recommended, and the example RCP uses Null SourceVpcArn=false so the public path is not denied.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sts_vpc_condition_keys_federated.html"
+  },
+  {
+   "claim": "Shapes of AWS's sample network-perimeter policies: SCP SourceVpc (NotAction data-plane exemptions, SourceVPCRegion pairs), VpceOrgID SCP (supported prefixes, third-party VpceAccount), and RCP (PrincipalIsAWSService, PrincipalAccount exceptions).",
+   "verdict": "confirmed",
+   "correction": "Verified from the raw JSON. The RCP also exempts aws:ResourceTag/dp:exclude:network. Its Action list covers only RCP-supported actions (aoss, cognito-idp, dynamodb, logs, secretsmanager, selected sts actions, codeartifact, dsql, events, schemas, signer, sns, ssm-incidents, cloudtrail-data).",
+   "source": "https://raw.githubusercontent.com/aws-samples/data-perimeter-policy-examples/main/service_control_policies/network_perimeter_sourcevpc_scp.json ; https://raw.githubusercontent.com/aws-samples/data-perimeter-policy-examples/main/resource_control_policies/network_perimeter_sourcevpc_rcp.json"
+  },
+  {
+   "claim": "Definition of 'expected networks', the network perimeter keys, the service exception keys, and the controls table pairing SCP/RCP with the network perimeter.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html"
+  },
+  {
+   "claim": "Policy variables work only in Resource (after the fifth colon) and in String/ARN conditions. An unresolved variable is null. Default-value syntax exists. Version 2012-10-17 is required. Key names are case-insensitive.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html"
+  },
+  {
+   "claim": "The service reference JSON exposes ActionConditionKeys, typed ConditionKeys, Annotations (including IsDataPlane), Operations to AuthorizedActions, and global-condition-keys.json (Name, Description, DocPage, Types). Updates can take up to 24 hours.",
+   "verdict": "confirmed",
+   "correction": "AuthorizedActions omit permissions needed for FAS calls, and the mapping is missing for some services. IsDataPlane is absent for actions not yet classified.",
+   "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html"
+  },
+  {
+   "claim": "CloudTrail: vpcEndpointId since 1.04, vpcEndpointAccountId since 1.09, eventContext since 1.11 and only in configured Lake event data stores, with no network keys. Endpoint-policy denials appear as VpceAccessDenied.",
+   "verdict": "confirmed",
+   "correction": "eventContext is not available for network activity events. Enriched condition keys are supported only for a listed set of services. Network activity events must be enabled by the endpoint owner (eventType AwsVpceEvents).",
+   "source": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html ; https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-context-events.html"
+  },
+  {
+   "claim": "Access Analyzer findings carry condition maps. Internal findings (INTRA_ACCOUNT, INTRA_ORG) carry SCP and RCP restriction status (APPLIED, APPLICABLE, FAILED_TO_EVALUATE, NOT_APPLICABLE). Nothing maps a condition to VPCs or workloads.",
+   "verdict": "confirmed",
+   "correction": "The enum values are FAILED_TO_EVALUATE_SCP and FAILED_TO_EVALUATE_RCP. APPLICABLE means an SCP or RCP exists but was NOT included in the evaluation (account zone of trust); APPLIED occurs only with the organization as zone of trust. principalType is limited to IAM_ROLE or IAM_USER.",
+   "source": "https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_InternalAccessDetails.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-filter-keys.html"
+  },
+  {
+   "claim": "data-perimeter-helper uses CloudTrail through Athena, a Config aggregator, Organizations and optionally Access Analyzer. It adds VPC and endpoint-account IDs and models no topology.",
+   "verdict": "confirmed",
+   "correction": "Security Hub is an alternative optional findings source. The README itself notes CloudTrail 'does not reflect values of IAM condition keys present in the request'.",
+   "source": "https://github.com/aws-samples/data-perimeter-helper"
+  },
+  {
+   "claim": "PMapper evaluates conditions only at user-supplied values, has no topology, and its query wiki was last edited January 2022.",
+   "verdict": "confirmed",
+   "correction": "Last edited 2022-01-25.",
+   "source": "https://github.com/nccgroup/PMapper/wiki/Query-Reference"
+  },
+  {
+   "claim": "No CNAPP/CIEM vendor publicly documents condition-to-topology correlation.",
+   "verdict": "unclear",
+   "correction": "This is an absence claim that cannot be verified from public pages.",
+   "source": ""
+  },
+  {
+   "claim": "AWS Client VPN source-NATs client addresses to the Client VPN ENI address, so endpoints see that ENI address as aws:VpcSourceIp rather than the client CIDR.",
+   "verdict": "refuted",
+   "correction": "True only for IPv4 on VPC-subnet-associated endpoints. IPv6 traffic is not SNATed. Transit Gateway-attached Client VPN endpoints (2026) preserve the client source IP and apply no SNAT.",
+   "source": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html ; https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-tgw.html"
+  },
+  {
+   "claim": "Transit Gateway does not NAT, so spokes present their own private IP at a hub endpoint, making aws:VpcSourceIp CIDRs the only way to tell spokes apart.",
+   "verdict": "refuted",
+   "correction": "Transit Gateway now has attachment-level 1:1 NAT: static, stateless SNAT/DNAT, IPv4 only, up to 50 rules per attachment. It is readable via ec2:GetTransitGatewayAttachmentNatConfiguration by the TGW owner only, and it also installs 'system' routes. aws:VpcSourceIp therefore reflects the NAT CIDR where rules exist. 'Only way' is also wrong: aws:Ec2InstanceSourceVpc and Ec2InstanceSourcePrivateIPv4, ec2:SourceInstanceArn, lambda:SourceFunctionArn, aws:PrincipalArn, or per-spoke endpoints can distinguish spokes.",
+   "source": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html ; https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-configure.html ; https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+  },
+  {
+   "claim": "Direct Connect public VIF routeFilterPrefixes are the routes advertised to AWS. VirtualInterface includes authKey and customerRouterConfig, which must be redacted.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/directconnect/latest/APIReference/API_VirtualInterface.html"
+  },
+  {
+   "claim": "ip-ranges.json covers commonly used services only, excludes BYOIP, and services built on EC2 share EC2 address space.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/vpc/latest/userguide/aws-ip-ranges.html"
+  },
+  {
+   "claim": "RCPs cover s3, sts, kms, sqs, secretsmanager, dynamodb, ecr, logs, sns, cognito-idp, aoss and more. They bind any principal including external ones and root, except management-account resources, service-linked roles, AWS managed KMS keys and kms:RetireGrant.",
+   "verdict": "confirmed",
+   "correction": "Also: RCPFullAWSAccess is auto-attached to every entity and cannot be detached. A resource keeps only permissions allowed by every parent (root, OU, account).",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+  },
+  {
+   "claim": "Caller-set keys: SecureTransport is always present; UserAgent and referer are caller-controlled HTTP headers that must not be used to keep out unauthorized parties.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Session keys: TokenIssueTime only with temporary credentials; AssumedRoot only for AssumeRoot; SourceIdentity persists through chaining; FederatedProvider is an ARN for GitHub or EKS and a string for Cognito; CrossPartitionSourceRegion is not carried through chaining.",
+   "verdict": "confirmed",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "The local prototype shows: a naive SourceIp SCP denies 3 of 3 STS calls through endpoints; a hub endpoint yields the hub VPC; an allow pinned to one regional-NAT IP comes out UNKNOWN; and a workload view.",
+   "verdict": "confirmed",
+   "correction": "Re-ran satset.py and these outputs reproduce. But the toy KEY_SUPPORT marks sts as supporting aws:SourceVpcArn, VpceAccount and VpceOrgID, which contradicts the IAM global-keys lists. Under the documented lists, the prototype's 'rcp:vpce-org' policy would DENY STS calls through endpoints (key absent, so StringNotEqualsIfExists is true), not 'no-deny' as printed. The evaluator also uses fnmatch, which accepts [] classes and matches ARNs as one string instead of IAM's six colon-delimited components.",
+   "source": "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/epr/condition-keys/satset.py ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html"
+  }
+ ],
+ "missed": [
+  "Transit Gateway 1:1 NAT (in the TGW guide; third-party coverage dates the launch to around 2026-10-22, and Cloud WAN also supports it) changes aws:VpcSourceIp behind central endpoints. Add ec2:GetTransitGatewayAttachmentNatConfiguration to the read-only inputs (only the TGW owner can read it) and model the 'system' routes it installs. https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html",
+  "Client VPN: Transit Gateway-attached endpoints (2026) and all IPv6 traffic keep the client IP, with no SNAT. VPC-associated Client VPN ENIs get Elastic IPs when the VPC has an IGW, so full-tunnel clients can present those EIPs as aws:SourceIp. Add these to the egress-IP lens. https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html ; https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-tgw.html",
+  "IAM policy simulator limits: it evaluates identity policies, one permissions boundary at a time, SCPs (including their conditions) and resource policies you supply. It does NOT support RCPs and may diverge for VPC endpoint policies, role chaining and multiple resource policies. It auto-fills only principal and org keys (PrincipalAccount, PrincipalId, PrincipalType, UserId, UserName, PrincipalOrgID, PrincipalOrgMasterAccountId, PrincipalOrgPaths); network keys must be supplied. Results are binary allow or deny. At most an opt-in differential oracle, not a substitute for the resolver. https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html",
+  "Access Analyzer pricing (pricing page examples): external access analysis free; internal access $9.00 per resource monitored per Region per month; unused access $0.20 per IAM role or user per month; custom policy checks $0.0020 per call; policy generation free. Internal findings evaluate SCPs and RCPs only with the organization as zone of trust. https://aws.amazon.com/iam/access-analyzer/pricing/",
+  "STS and Secrets Manager appear only in the aws:VpceOrgPaths list, not in aws:VpceOrgID. A VpceOrgID-based RCP or SCP covering sts:* (as the prototype assumes) would deny endpoint traffic when used with IfExists. The key catalog must encode each key's list separately. https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+  "Negated operators with multiple values evaluate as NOR. Add this, plus ARN six-component matching and the *-and-? wildcard grammar (no [] classes), to the conformance suite. https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html",
+  "The v1 plan to treat aws:PrincipalTag from IAM-attached tags as fixed is unsafe whenever a session-tag entry path exists (trust policy allows sts:TagSession, Identity Center ABAC, EKS Pod Identity, Roles Anywhere), because session tags override role tags with the same key. https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html",
+  "SCP exemptions that bound condition correlation: SCPs do not affect management-account principals, service-linked roles, or principals outside the organization. A network SCP's satisfying set must exclude them, leaving them governed only by RCPs and resource policies. SCPs do bind member-account root users. https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+  "Same-account evaluation nuance: a resource policy that grants directly to an IAM user or role-session ARN is not limited by implicit denies in identity policies, permissions boundaries or session policies. A grant to a role ARN is limited. Principal '*' with an aws:PrincipalArn condition is not limited unless there is an explicit deny. This affects how conditioned resource-policy atoms combine with other layers. https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+  "CloudTrail ground-truth limits: network activity events must be enabled by the VPC endpoint owner. eventContext is not available for network events. Enriched condition keys exist only for listed services. A VPC endpoint policy denial may not be logged when the endpoint owner differs from the caller or target account. https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html",
+  "Gateway endpoint DNS record IP type: if the endpoint was created for IPv4 and the client calls the dual-stack S3 endpoint, AAAA traffic does not use the gateway endpoint. Channel resolution must consider SDK dual-stack settings. https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+  "Regional NAT in automatic mode can allocate from VPC IPAM policies (including BYOIP), so a pinned egress range can be bounded. UNK_DYNAMIC_EGRESS should check for IPAM policies. Regional NAT is also unsupported in constrained AZs and has its own auto-created route table. https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+  "Identity Center role ARNs carry the Identity Center Region in the path (none for us-east-1) and change suffix when all assignments are removed and recreated. Resolve aws:PrincipalArn atoms to permission sets with a trailing-wildcard ArnLike, not exact ARNs. https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html",
+  "Cross-Region PrivateLink caveats: the opt-in Region must be enabled first, and five AZ IDs do not support cross-Region endpoints. Also, the service reference's AuthorizedActions omit FAS permissions, so the catalog cannot derive FAS chains from it. https://docs.aws.amazon.com/vpc/latest/privatelink/aws-services-cross-region-privatelink-support.html ; https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html"
+ ]
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer harness</title>
+<!-- Standalone harness: a tiny CM stub and a tiny model, no generator and no sprite (icons fall back to boxes).
+     Open from file://. The real test target is POC/out/cloudmap-map.html. -->
+<link rel="stylesheet" href="../../design/tokens.css">
+<link rel="stylesheet" href="../views/explorer/view.css">
+<style>html,body{margin:0;height:100%;background:var(--paper);font:13px var(--font-body);color:var(--ink)}
+#v{position:absolute;inset:0 300px 0 0}#p{position:absolute;right:0;top:0;bottom:0;width:300px;overflow:auto;border-left:1px solid var(--rule);padding:8px}</style>
+</head><body>
+<section id="v"></section><aside id="p"><h3 id="pt">Details</h3><div id="pb"></div></aside>
+<script>
+(function () {
+  var L = {}, model = {
+    schema: 'cmap-view/1', scan: { recon: { tier: '0a', non_aws_requests: 0 } },
+    org: { root: { id: 'r', policies: [{ name: 'region-deny', kind: 'scp', effect: 'deny' }] },
+      ous: [{ id: 'ou-w', name: 'Workloads', parent: 'r', policies: [], missing: ['deny-leave-org'] }, { id: 'ou-i', name: 'Infra', parent: 'r', policies: [] }],
+      accounts: [{ id: 'A1', name: 'net', ou: 'ou-i' }, { id: 'A2', name: 'prod', ou: 'ou-w' }] },
+    nodes: [
+      { id: 'tgw', type: 'transit-gateway', icon: 'tgw', name: 'TGW', plane: 'network', account: 'A1', layers: ['network'] },
+      { id: 'rt', type: 'tgw-route-table', icon: 'router', name: 'rt', plane: 'network', account: 'A1', layers: ['network'], attrs: { routes: [{ dest: '0.0.0.0/0', target: 'att-p' }] } },
+      { id: 'vp', type: 'vpc', icon: 'vpc-group', name: 'prod VPC', plane: 'network', account: 'A2', cidr: '10.1.0.0/16', layers: ['network'] },
+      { id: 'sn', type: 'subnet', icon: 'private-subnet', name: 'app', plane: 'network', account: 'A2', vpc: 'vp', layers: ['network'] },
+      { id: 'app', type: 'ec2-instance', icon: 'ec2-instance', name: 'app', plane: 'network', account: 'A2', vpc: 'vp', subnet: 'sn', layers: ['network'] },
+      { id: 'att', type: 'tgw-attachment', icon: 'tgw-attachment', name: 'att-p', plane: 'network', account: 'A1', vpc: 'vp', layers: ['network'] },
+      { id: 'ci', type: 'iam-role', icon: 'iam-role', name: 'ci-deploy', plane: 'identity', account: 'A2', layers: ['identity'] },
+      { id: 'b', type: 's3-bucket', icon: 's3-bucket', name: 'artifacts', plane: 'data', account: 'A2', layers: ['data'] }
+    ],
+    edges: [
+      { id: 'e1', kind: 'tgw_attachment', from: 'att', to: 'tgw', layers: ['network'] },
+      { id: 'e2', kind: 'tgw_attachment', from: 'app', to: 'att', layers: ['network'], label: '10.0.0.0/8 → tgw' },
+      { id: 'e3', kind: 'route_assoc', from: 'rt', to: 'att', layers: ['network'] },
+      { id: 'e4', kind: 'trust', from: 'gh', to: 'ci', layers: ['outside', 'identity'] },
+      { id: 'e5', kind: 'data_access', from: 'ci', to: 'b', layers: ['identity', 'data'] },
+      { id: 'e6', kind: 'internet', from: 'www', to: 'app', layers: ['outside', 'network'], label: '0.0.0.0/0 · 443' }
+    ],
+    globe: { id: 'www', regions: [{ id: 'gh', party: 'GitHub', label: 'GitHub', kind: 'identity', recon_class: 'VENDOR', footprint: 4, connector: 'available', layers: ['outside', 'identity'] }] },
+    onprem: null, findings: [{ id: 'F1', check: 'x', severity: 'critical', title: 'any repo', node: 'ci' }],
+    paths: [{ id: 'P1', severity: 'critical', title: 'GitHub → artifacts', steps: ['gh', 'ci', 'b'], edges: ['e4', 'e5'] }],
+    decisions: [{ id: 'd1', question: 'Can ci read artifacts?', verdict: 'CONDITIONAL', layers: [], sets: { satisfies: ['app'], does_not: ['gh'], unknown: ['ci'], not_bound: ['b'] } }],
+    matrix: { rows: [], cols: [], cells: [] }, coverage: []
+  };
+  var CM = window.CM = { model: model, layers: { on: new Set(['accounts', 'network', 'identity', 'outside', 'data', 'findings', 'recon']) } };
+  CM.bus = { on: function (t, f) { (L[t] = L[t] || []).push(f); }, emit: function (t, d) { (L[t] || []).forEach(function (f) { f(d); }); } };
+  CM.setLayers = function (a) { CM.layers.on = new Set(a); CM.bus.emit('layers', { on: a }); };
+  CM.resolve = function (id) { return { kind: model.nodes.some(function (n) { return n.id === id; }) ? 'node' : 'region', id: id }; };
+  CM.details = function (k, id) { return { title: k + ' ' + id, html: '<p>' + k + ' ' + id + '</p>' }; };
+  CM.panel = { show: function (o) { document.getElementById('pt').textContent = o.title; document.getElementById('pb').innerHTML = o.html; }, clear: function () {} };
+  var reg = {}; CM.views = { register: function (n, d) { reg[n] = d; } };
+  window.addEventListener('load', function () { reg.explorer.mount(document.getElementById('v'), model, CM.bus); CM.bus.emit('view', { name: 'explorer' }); });
+})();
+</script>
+<script src="../views/explorer/view.js"></script>
+</body></html>

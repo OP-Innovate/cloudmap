@@ -1,0 +1,20 @@
+sqlite 3.53.4: inventory tables=39 indexes=17 all STRICT rowid=True
+call-id-like columns without REFERENCES api_call(call_id): none
+call reference columns derived from FKs: 24
+nullable JSON columns (writer stores JSON null as SQL NULL): 21
+derived core tables: ['meta', 'inventory_ref', 'part_table', 'build', 'dataset', 'acceptance', 'migration_log', 'diff_change'] | application_id 1129136452 user_version 1
+sqlite 3.37.2: inventory tables=39 indexes=17 all STRICT rowid=True
+call-id-like columns without REFERENCES api_call(call_id): none
+call reference columns derived from FKs: 24
+nullable JSON columns (writer stores JSON null as SQL NULL): 21
+derived core tables: ['meta', 'inventory_ref', 'part_table', 'build', 'dataset', 'acceptance', 'migration_log', 'diff_change'] | application_id 1129136452 user_version 1
+3.53.4 sealed: c09bcce33e884003 bytes 2224128 | verify: ['PASS', 'PASS', 'PASS', 'PASS', 'PASS']
+3.53.4 orphan body ignored by seal: same content hash = True | same file bytes = True
+3.53.4 forged file verify: [('V6', 'FAIL', 'collection_attempt: 1 row(s) with a JSON column that is not single-lin')]
+3.53.4 verify with framing checks: 0.039s for 2.2 MB
+3.37.2 sealed: c09bcce33e884003 bytes 2224128 | verify: ['PASS', 'PASS', 'PASS', 'PASS', 'PASS']
+3.37.2 orphan body ignored by seal: same content hash = True | same file bytes = True
+3.37.2 forged file verify: [('V6', 'FAIL', 'collection_attempt: 1 row(s) with a JSON column that is not single-lin')]
+3.37.2 verify with framing checks: 0.039s for 2.2 MB
+sqlite 3.53.4: 2620 resources, 11.8 MB | digests incl. framing checks 0.183s | framing checks alone 0.009s (5%)
+sqlite 3.37.2: 2620 resources, 11.8 MB | digests incl. framing checks 0.180s | framing checks alone 0.008s (5%)

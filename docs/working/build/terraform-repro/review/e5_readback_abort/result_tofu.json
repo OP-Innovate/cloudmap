@@ -1,0 +1,33 @@
+{
+ "boto3_deny": "ClientError: An error occurred (AccessDenied) when calling the DescribeInstanceAttribute operation: User: arn:aws:iam::123456789012:u",
+ "A_with_instance": {
+  "plan_rc": 1,
+  "plan_file_written": true,
+  "errors": [
+   "Error: reading EC2 Instance (i-a26b7968eb2c100a8): getting attribute (instanceInitiatedShutdownBehavior): operation error EC2: DescribeInstanceAttribute, https response error StatusCode: 403, RequestID: LS4kovlmOiJPpLKIxwFxzQqGpo5h5IptUU3juEiHxnTONDL78f73, api error AccessDenied: User: arn:aws:iam::123456789012:user/readback is not authorized to perform: ec2:DescribeInstanceAttribute"
+  ],
+  "resource_changes": [
+   [
+    "aws_vpc.default",
+    [
+     "no-op"
+    ],
+    true
+   ]
+  ]
+ },
+ "B_readback_safe_partition": {
+  "plan_rc": 0,
+  "plan_file_written": true,
+  "errors": [],
+  "resource_changes": [
+   [
+    "aws_vpc.default",
+    [
+     "no-op"
+    ],
+    true
+   ]
+  ]
+ }
+}

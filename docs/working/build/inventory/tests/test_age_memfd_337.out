@@ -1,0 +1,6 @@
+sqlite 3.37.2
+A memfd open via /proc/self/fd: unable to open database file
+B deserialize+hardened: quick_check ok | TEMP view n = 2639 | 0.111s
+B write refused: attempt to write a readonly database
+C tmpfs file mode: 0o600 dir: /run/user/1000/
+C open then unlink: resources = 2639 | exists on disk: False

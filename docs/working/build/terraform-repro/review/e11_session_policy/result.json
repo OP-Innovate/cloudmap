@@ -1,0 +1,78 @@
+{
+ "readonly_session_policy": {
+  "Version": "2012-10-17",
+  "Statement": [
+   {
+    "Sid": "PassThrough",
+    "Effect": "Allow",
+    "Action": "*",
+    "Resource": "*"
+   },
+   {
+    "Sid": "ReadbackDeny",
+    "Effect": "Deny",
+    "Action": [
+     "access-analyzer:CheckA*",
+     "access-analyzer:CheckN*",
+     "account:GetPrimaryEmail",
+     "aws-external-anthropic:CallWi*",
+     "aws-external-anthropic:GetKey",
+     "aws-external-anthropic:GetVau*",
+     "bedrock-mantle:CallWi*",
+     "bedrock:GetKnowledgeBaseD*",
+     "bedrock:ListInvocations",
+     "bedrock:ListSe*",
+     "cloudformation:GetTemplate",
+     "cloudfront:GetFun*",
+     "cloudwatch:GetMet*",
+     "config:Delive*",
+     "dynamodb:BatchGetItem",
+     "dynamodb:GetItem",
+     "dynamodb:Query",
+     "dynamodb:Scan",
+     "ec2:DescribeInstanceA*",
+     "ec2:DescribeInstanceAttribute",
+     "ec2:DescribeLaunchTemplateVersions",
+     "ec2:GetFlo*",
+     "ec2:GetLaunchTemplateData",
+     "glue:GetJobR*",
+     "iam:Genera*",
+     "kms:Decrypt",
+     "kms:GenerateDataKey*",
+     "lambda:GetFunction",
+     "lex:GetUtt*",
+     "rds:Downlo*",
+     "rds:DownloadDBLogFilePortion",
+     "redshift:ViewQu*",
+     "s3:GetObject*",
+     "s3:ListBu*",
+     "secretsmanager:BatchGetSecretValue",
+     "secretsmanager:GetSecretValue",
+     "sns:GetEnd*",
+     "ssm:GetParameter*",
+     "sts:Assume*",
+     "sts:GetFed*"
+    ],
+    "Resource": "*"
+   }
+  ]
+ },
+ "chars": 1070,
+ "blind": {
+  "aws_s3_bucket": [
+   "s3:ListBucket"
+  ],
+  "aws_lambda_function": [
+   "lambda:GetFunction"
+  ],
+  "aws_instance": [
+   "ec2:DescribeInstanceAttribute"
+  ],
+  "aws_ssm_parameter": [
+   "ssm:GetParameter"
+  ],
+  "aws_launch_template": [
+   "ec2:DescribeLaunchTemplateVersions"
+  ]
+ }
+}

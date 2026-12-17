@@ -1,0 +1,69 @@
+# DRAFT fragment (quality-release part, revised in review 2026-11-20): packaging and test sections.
+# PyPI "cloudmap" is an unrelated project (Azure blast-radius CLI, same `cloudmap` command), so the
+# distribution name differs from the import package. Proposed: cloudmap-aws (404 on PyPI on 2026-11-20);
+# reserve it with a pending trusted publisher before any doc mentions it. See open question in the spec.
+[build-system]
+requires = ["hatchling==PIN"]             # >= 1.28.0 for sbom-files; exact pin + hashed build constraints
+build-backend = "hatchling.build"
+
+[project]
+name = "cloudmap-aws"
+dynamic = ["version"]
+requires-python = ">=3.12"                # no upper cap: supported versions are stated by classifiers and CI;
+                                          # `cloudmap doctor` WARNs on an untested Python instead of refusing
+license = "Apache-2.0"                    # open question in the spec
+license-files = ["LICENSE", "NOTICE", "src/cloudmap/data/LICENSES/*"]
+dependencies = [
+  "boto3>=1.43,<2",                       # exact versions come from uv.lock / the hashed requirements asset
+  "pyrage>=1.4,<2",                       # cp310-abi3 wheels: manylinux x86_64/aarch64, macOS universal2, win_amd64
+]
+classifiers = [
+  "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14", "Programming Language :: Python :: 3.15",
+  "Operating System :: POSIX :: Linux", "Operating System :: MacOS",
+]
+[project.scripts]
+cloudmap = "cloudmap.cli:main"            # same command name as the unrelated PyPI project: install only into
+                                          # isolated tool environments (uv tool, pipx, the hashed venv recipe)
+
+[dependency-groups]
+test = ["pytest", "pytest-socket", "pytest-xdist", "hypothesis", "moto[server]==5.2.5", "freezegun"]
+browser = ["pytest-playwright", "pillow"]
+lint = ["ruff", "mypy", "zizmor"]
+mutation = ["mutmut"]
+release = ["pip-audit"]                   # the CycloneDX SBOM is written by tools/release/sbom.py from uv.lock
+
+[tool.uv]
+exclude-newer = "14 days"                 # needs uv >= 0.9.17; uv.lock records the span
+required-version = "==PIN"
+# exclude-newer-package = { urllib3 = "2026-11-18T00:00:00Z" }   # emergency CVE override, justified in CHANGELOG
+
+[tool.hatch.version]
+path = "src/cloudmap/__init__.py"
+[tool.hatch.build.targets.wheel]
+packages = ["src/cloudmap"]
+exclude = ["tests", "tools", "**/*.cmap.sqlite", "**/recordings/**"]
+sbom-files = ["build/sbom/cloudmap-aws.cdx.json"]   # PEP 770: lands in .dist-info/sboms/; written deterministically
+                                                    # by tools/release/sbom.py before the build
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers -m 'not real_aws and not scale' --disable-socket --allow-unix-socket -p no:cacheprovider"
+xfail_strict = true
+markers = [
+  "unit", "contract", "golden", "moto", "replay", "property", "security", "browser", "docs", "slow",
+  "scale: nightly only",
+  "loopback: enables sockets restricted to 127.0.0.1/::1 (moto server for the Terraform oracle); needs lo up in the netns",
+  "real_aws: Phase 7 sandbox only; runs via `make record` with the hermetic plugin disabled, refuses without CLOUDMAP_REAL_AWS=1 and an allowlisted account, aborts when CLOUDMAP_FORBID_REAL_AWS is set",
+]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["cloudmap"]
+[tool.coverage.report]
+fail_under = 85                           # per-module floors (95 %) live in tools/ci/coverage_floors.toml
+
+[tool.mutmut]
+paths_to_mutate = ["src/cloudmap/scan/session.py", "src/cloudmap/scan/redact.py",
+                   "src/cloudmap/inventory/seal.py", "src/cloudmap/inventory/open.py",
+                   "src/cloudmap/map/policy.py"]

@@ -1,0 +1,6 @@
+v1: owner=manual (OwnerDecision allows it):
+Error: near line 5: stepping, CHECK constraint failed: owner IN ('aws','awscc','cfn_stack','sdk_step','excluded','reference_only','data_source') (19)
+v1: same stable entry_id in generation g2:
+Error: near line 9: stepping, UNIQUE constraint failed: gap_ledger.entry_id (19)
+v1: accepted with empty-string approver passes the CHECK:
+e2|accepted|''

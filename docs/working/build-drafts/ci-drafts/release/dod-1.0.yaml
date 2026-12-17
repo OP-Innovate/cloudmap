@@ -1,0 +1,59 @@
+# DRAFT (revised in review 2026-11-20): the 1.0 definition of done as data. `make dod` runs every gate and
+# writes release/dod-1.0.json bound to one commit; the release workflow's gate job refuses a v1.* tag unless
+# every gate is PASS for the tagged commit (manual gates need a signed entry in release/signoff-1.0.toml).
+version: 1.0.0
+gates:
+  - id: DOD-01
+    what: Exit criteria of Phase 0 to Phase 6 met, each with its CI job green on main
+    check: make phase-gates
+  - id: DOD-02
+    what: Phase 7 real-AWS validation done, or explicitly waived with the moto-only banner (plan open question)
+    check: manual
+  - id: DOD-03
+    what: ci workflow concluded success on the tagged commit (Python 3.12-3.15, SQLite 3.37.2 floor, macOS, browser, package)
+    check: tools/release/check_ci.py --commit HEAD   # gh api with actions:read, run inside the release gate job
+  - id: DOD-04
+    what: Coverage >= 85 % branch overall, >= 95 % for guard, redact, seal, open, canon, policy core
+    check: make coverage-gate
+  - id: DOD-05
+    what: Mutation score >= 80 % on guard, redact, seal, open, policy core (latest weekly run on this commit or newer)
+    check: make mutation-gate
+  - id: DOD-06
+    what: Determinism - byte-identical HTML/JSONL/HCL across runs, shuffled rows, Python 3.12-3.15; equal content_sha256 on SQLite 3.37.2 and the newest
+    check: make determinism-compare
+  - id: DOD-07
+    what: Zero canary hits in every output (SQLite incl. -wal, -journal and free pages, JSONL, HTML, HCL, logs, terminal)
+    check: make canaries
+  - id: DOD-08
+    what: Map loads from file:// with zero network requests, CSP grammar whitelist holds, zero CSP or Trusted Types violations, XSS corpus inert in 3 engines
+    check: make test-browser
+  - id: DOD-09
+    what: Scale budgets met on synthetic 200-, 300- and 500-account inventories and the 10,000-resource estate
+    check: make scale-gate
+  - id: DOD-10
+    what: Attack-path precision/recall per family reported; no regression vs previous release; zero paths through explicit denies
+    check: make accuracy-gate
+  - id: DOD-11
+    what: Compatibility - reader opens every committed corpus inventory and derived.db (schema 1.0 .. current) with identical findings for unchanged rules; durable derived tables migrate
+    check: make compat
+  - id: DOD-12
+    what: Reproducible wheels and sdists (two builds plus an independent container rebuild, same SOURCE_DATE_EPOCH, identical sha256)
+    check: make dist-check
+  - id: DOD-13
+    what: Deterministic CycloneDX SBOM embedded in the wheel and attested; licence policy clean (no GPL/AGPL, overrides justified); CIS wording legal review done
+    check: make sbom-check licenses
+  - id: DOD-14
+    what: No open critical/high finding from pip-audit/osv, zizmor, gitleaks, leakscan; threat register has a collected test for every control
+    check: make audit threat-trace
+  - id: DOD-15
+    what: Docs complete - reference pages regenerated without drift, every CLI transcript and SQL snippet executes in CI (SQL on SQLite 3.37.2)
+    check: make docs-check test-docs
+  - id: DOD-16
+    what: TestPyPI dry run via release.yml workflow_dispatch with trusted publishing; PEP 740 and GitHub attestations verified (`gh attestation verify -R`)
+    check: manual
+  - id: DOD-17
+    what: Threat model reviewed against the shipped code; SECURITY.md with private vulnerability reporting enabled; both PyPI names owned by the project
+    check: manual
+  - id: DOD-18
+    what: Read-only proof - permission-manifest test green (no IsWrite/IsPermissionManagement/IsDataPlane action except the reviewed sts:AssumeRole and sts:SetSourceIdentity on planned role ARNs), guard rejects every non-manifest botocore operation, Phase 7 zero-write audit evidence (or the DOD-02 waiver)
+    check: make readonly-gate

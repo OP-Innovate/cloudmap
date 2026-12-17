@@ -1,0 +1,374 @@
+{
+ "topic": "effective-policy-resolver: the exact AWS request-evaluation logic to reproduce (deny-anywhere, RCP/SCP chains, resource vs identity paths, boundaries, session policies, VPC endpoint policies, S3/KMS/trust specifics, declarative policies, Not* elements, condition operators, global keys, access-denied attribution), ending in an implementable layer model and tricky cases. Researched 2026-11-19 against official AWS docs; no AWS contact.",
+ "findings": [
+  {
+   "claim": "Official order and semantics. (1) Default: implicit deny; only the account root user has full access by default. (2) Deny evaluation: if any Deny statement applies in any applicable policy (SCPs, RCPs, resource-based, identity-based, permissions boundaries, session policies), the result is a final Deny. (3) RCPs: an applicable Allow is needed, else Deny. (4) SCPs: an applicable Allow is needed, else Deny. (5) Resource-based policies: in the same account, an Allow can be final. (6) Identity-based policies: an Allow is needed, else Deny. (7) Permissions boundary: if one is set, it must allow. (8) Session policies: a principal that is not a session gets Allow. A session principal with no session policy passed gets Allow if it is a role session. A federated-user session gets an implicit deny. If a session policy is present, it must allow.",
+   "confidence": "verified",
+   "evidence": "The deny-allow page lists the steps in this order. Its session-policy wording only makes sense together with the STS GetFederationToken rule that a session with no session policy has no permissions.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html ; https://docs.aws.amazon.com/STS/latest/APIReference/API_GetFederationToken.html"
+  },
+  {
+   "claim": "Same-account resource-based policy nuances. (a) The policy names the IAM user ARN, the role session ARN (arn:aws:sts::A:assumed-role/R/S) or the STS federated-user ARN: an implicit deny in the identity policy, the boundary or the session policy does not affect the final decision. (b) The policy names the role ARN, in Principal or through aws:PrincipalArn: the grant is still limited by an implicit deny in the permissions boundary or session policy. (c) Principal '*' combined with an aws:PrincipalArn condition: boundaries and session policies do not limit the grant unless the identity policies contain an explicit deny. (d) The policy names the IAM user who called GetFederationToken: the federated session is limited by the boundary and session policy. In every case, an explicit deny in the boundary still applies.",
+   "confidence": "verified",
+   "evidence": "deny-allow page section on resource-based policies; Principal page section on IAM role principals; access_policies page: 'If you specify a role session or user ... explicit allow in the permission boundary is not required ... if you specify a role ARN ... required ... explicit deny ... is effective'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+  },
+  {
+   "claim": "The account principal (Principal AWS 'A' or 'arn:aws:iam::A:root') delegates the grant to account A's IAM policies. It does not mean the root user only. A grant to the account principal therefore needs an identity-policy Allow even inside the same account. A grant to Principal '*' (equivalent to {'AWS':'*'}) covers everyone, including anonymous callers, and needs no other permission for IAM users and roles of the same account. Exceptions that read the account ID differently: in an aws:PrincipalArn condition, the root ARN means the root user only. In a gateway VPC endpoint policy, {'AWS':'account_id'} grants the root user only.",
+   "confidence": "verified",
+   "evidence": "Principal page: 'Using the account ARN in the Principal element does not limit permissions to only the root user'. aws:PrincipalArn key: root ARN 'limits permissions only for the root user'. PrivateLink page: 'access is granted to the AWS account root user only'.",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+  },
+  {
+   "claim": "A cross-account request gets two evaluations and is allowed only if both return Allow. The trusted account (where the principal lives) evaluates the identity policy plus the policies that limit it: boundary, session policy, and the SCPs of the principal's organization. The trusting account (where the resource lives) evaluates the resource-based policy plus the policies that limit it: the RCPs of the resource owner's organization. The resource policy can name an account, IAM users, federated users, roles, assumed-role sessions or service principals. IAM roles and resource policies delegate only within one partition.",
+   "confidence": "verified",
+   "evidence": "cross-account page: 'AWS performs two evaluations ... allowed only if both evaluations return a decision of Allow'; cross-account resource access page: 'a principal needs an Allow in the identity policy and the resource-based policy'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+  },
+  {
+   "claim": "IAM role trust policies and KMS key policies are exceptions to 'either the identity policy or the resource policy suffices'. They must explicitly allow the principal, either directly or through the account principal plus an IAM Allow. AWS also warns that resource policies of services other than IAM and KMS may require an explicit same-account Allow. The resolver needs service-specific overrides.",
+   "confidence": "verified",
+   "evidence": "deny-allow page: 'IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+  },
+  {
+   "claim": "KMS key policies. Every key has a key policy named 'default'. Without permission in the key policy, IAM Allows have no effect, while IAM Denies still work. The statement 'Enable IAM User Permissions' (Allow kms:* to arn:aws:iam::A:root) lets IAM policies delegate access. No principal, the root user included, has implicit key access. Grants are a third authorization mechanism. Key policies are Regional.",
+   "confidence": "verified",
+   "evidence": "KMS key-policies page and default key policy page",
+   "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html ; https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html ; https://docs.aws.amazon.com/kms/latest/developerguide/determining-access.html"
+  },
+  {
+   "claim": "New behavior: KMS keys shared through AWS RAM carry a second key policy named 'AWS_RAM', generated from the RAM managed permission. KMS evaluates 'default' and 'AWS_RAM' together, and an Allow in either one grants. AWS_RAM contains Allow statements only, so an explicit Deny in 'default' overrides it. The consumer account still needs an IAM Allow. Read it with ListKeyPolicies, then GetKeyPolicy with PolicyName=AWS_RAM. Grants that services created while the key was shared survive unsharing. kms:PolicyName controls GetKeyPolicy and PutKeyPolicy per policy name.",
+   "confidence": "verified",
+   "evidence": "KMS 'Sharing KMS keys with AWS RAM', section 'How permissions are evaluated'",
+   "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-sharing-ram.html"
+  },
+  {
+   "claim": "AssumeRole rules. In the same account, either an identity policy allows sts:AssumeRole and the trust policy trusts the account, or the user is named directly in the trust policy, because the trust policy acts as a same-account resource-based policy. Cross-account needs both. Session policies: one inline Policy plus up to 10 PolicyArns, 2,048 plaintext characters combined. The result is the intersection with the role's identity policy and can never add permissions. Role chaining caps sessions at 1 hour. Session tags override role tags with the same key, keys are case-insensitive, and transitive tags persist through chaining. SourceIdentity persists across chained sessions.",
+   "confidence": "verified",
+   "evidence": "STS AssumeRole API reference: Permissions section, DurationSeconds, Tags and SourceIdentity",
+   "source": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html"
+  },
+  {
+   "claim": "Since mid-2022, a role does not implicitly trust itself. Its own trust policy must explicitly allow it to self-assume.",
+   "confidence": "likely",
+   "evidence": "Search-result excerpt quoting the AWS Security Blog announcement: 'a role trust policy must explicitly grant permission to all principals, including the role itself'. The blog body did not render, so it was not read directly.",
+   "source": "https://aws.amazon.com/blogs/security/announcing-an-update-to-iam-role-trust-policy-behavior/"
+  },
+  {
+   "claim": "Session policies are accepted by AssumeRole, AssumeRoleWithSAML and AssumeRoleWithWebIdentity (role sessions) and by GetFederationToken (federated users). A resource policy that names the user or role ARN is merged before the session is created, so the session policy limits it. A resource policy that names the session ARN is added after, so neither the session policy nor the boundary limits it. GetFederationToken without a session policy produces a session with no permissions, apart from resource policies that name that federated-user ARN. Federated-user credentials cannot call IAM APIs through the CLI or API, nor STS APIs other than GetCallerIdentity.",
+   "confidence": "verified",
+   "evidence": "access_policies session policy section; GetFederationToken Permissions section",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html ; https://docs.aws.amazon.com/STS/latest/APIReference/API_GetFederationToken.html"
+  },
+  {
+   "claim": "Identity-based layer. For an IAM user it is the user's inline and managed policies plus the inline and managed policies of every group the user belongs to. For a role it is the role's inline and managed policies. A group cannot be a principal. The root user cannot have identity policies or a boundary, but SCPs and RCPs affect the root user of a member account. A permissions boundary is one managed policy (AWS or customer managed) on a user or role. It does not grant, and it is intersected with the identity policies.",
+   "confidence": "verified",
+   "evidence": "deny-allow page (identity step); access_policies 'Policies and the root user'; boundaries page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+  },
+  {
+   "claim": "SCP chain. An explicit Allow must exist at every level of the direct path: root, each OU, and the account itself. A Deny at any level applies to everything below it. FullAWSAccess (p-FullAWSAccess, which allows everything) is attached to every root, OU and account when SCPs are enabled. It can be replaced, and removing it without a replacement blocks everything beneath. SCPs never grant. Disabling the SCP policy type detaches all SCPs, and re-enabling restores only FullAWSAccess. The 'effective policy' view is not supported for SCPs or RCPs, so the resolver must compute the chain itself.",
+   "confidence": "verified",
+   "evidence": "SCP evaluation page: 'explicit Allow statement at every level ... (including the target account itself)'; the Organizations policy table shows 'Supports viewing effective policy: No' for SCP and RCP",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html"
+  },
+  {
+   "claim": "SCP scope. SCPs affect IAM users and roles in member accounts, including the root user and delegated-administrator accounts. They never affect principals in the management account or service-linked roles. They do not affect resource-based policies directly, nor principals from outside the organization. SCPs cannot restrict: Enterprise support registration by root, CloudFront trusted signer, reverse DNS for Lightsail and EC2 by root, Alexa Top Sites, Alexa Web Information Service, Mechanical Turk and Product Marketing API. If a boundary and an SCP are both present, the boundary, the SCP and the identity policy must all allow. Identity Center AWSReservedSSO_* roles are ordinary roles, so SCPs apply to them in member accounts but not in the management account.",
+   "confidence": "verified",
+   "evidence": "SCP page bullet lists 'SCP effects on permissions' and 'Tasks and entities not restricted by SCPs'",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+  },
+  {
+   "claim": "SCPs do not apply to AWS service principals, while RCPs do. A service principal acting on your resources, such as cloudtrail.amazonaws.com writing to S3, is constrained only by resource policies, RCPs and VPC endpoint policies. RCP Deny statements need aws:PrincipalIsAWSService exceptions; NotPrincipal cannot name a service principal.",
+   "confidence": "verified",
+   "evidence": "Data-perimeter whitepaper: 'Remember that SCPs don't apply to SLRs or AWS service principals' and 'create an exception ... in your RCPs only since SCPs don't apply to service principals'",
+   "source": "https://docs.aws.amazon.com/whitepapers/latest/building-a-data-perimeter-on-aws/perimeter-implementation.html"
+  },
+  {
+   "claim": "SCP language changed on 2025-09-19 to the full IAM language. Allow statements can now carry Conditions, individual resource ARNs and NotAction. NotResource is supported, and wildcards may appear at the start or middle of action strings. Principal and NotPrincipal remain unsupported. Quotas: 10 SCPs per root, OU or account; 10,240 characters each. The SCP syntax page still says Allow statements accept only Resource '*', which contradicts its own element table and the announcement.",
+   "confidence": "verified",
+   "evidence": "What's New 2025-09-19; SCP syntax page element table vs its Resource section; Organizations policy table",
+   "source": "https://aws.amazon.com/about-aws/whats-new/2025/09/aws-organizations-iam-language-service-control-policies ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html"
+  },
+  {
+   "claim": "RCP rules. RCPFullAWSAccess is attached automatically to the root, every OU and every account, and cannot be detached. Customer RCPs must use Effect Deny and Principal '*'. NotPrincipal and NotAction are unsupported. Action cannot be '*' alone; it must name a service prefix. Condition, Resource and NotResource are supported. A Deny at any level of root, OU or account applies. Quotas: 5 per target; 5,120 characters each. Because the Allow layer can never be missing, RCPs are deny-only in practice, and the access-denied documentation shows only explicit-deny RCP messages.",
+   "confidence": "verified",
+   "evidence": "RCP syntax page: 'The effect of Allow is only supported for the RCPFullAWSAccess policy'; RCP evaluation page",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_syntax.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html"
+  },
+  {
+   "claim": "RCP scope. RCPs affect resources in member accounts, including delegated administrators. They apply to every principal, whether or not it belongs to the organization, the root user included. They apply to each resource that the request authorizes, using the RCPs of that resource owner's account; the authorized resources are listed in the 'Resource types' column of the Service Authorization Reference. RCPs never apply to: resources in the management account; calls made by service-linked roles, including assumption through an SLR trust policy; AWS managed KMS keys; kms:RetireGrant.",
+   "confidence": "verified",
+   "evidence": "RCP page: 'RCP effects on permissions' and 'Resources and entities not restricted by RCPs'",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+  },
+  {
+   "claim": "On 2026-11-19 the RCP page lists 85 service prefixes: appflow, app-integrations, appstream, dsql, clouddirectory, cloudfront, cloudsearch, cloudwatch, internetmonitor, logs, networkmonitor, rum, cognito-identity, cognito-idp, comprehend, comprehendmedical, firehose, devops-guru, dynamodb, dax, autoscaling, ebs, ecr, ecr-public, elasticfilesystem, schemas, gamelift, inspector-scan, kendra, kinesisvideo, lexv2-runtime, macie2, managedblockchain, grafana, memorydb, aoss, personalize, polly, s3, securitylake, sns, swf, sqs, textract, timestream-influxdb, transcribe, translate, workspaces, amplify, appconfig, application-autoscaling, auditmanager, autoscaling-plans, budgets, cleanrooms, servicediscovery, cloudtrail-data, codeartifact, codebuild, codecommit, codepipeline, compute-optimizer, cost-optimization-hub, events, fms, fis, health, rolesanywhere, kms, refactor-spaces, opensearch, pricing, pca-connector-ad, resiliencehub, resource-groups, secretsmanager, ssm-incidents, sts, signin, signer, support, transfer, notifications, wafv2, xray. Notable absences: lambda, iam (only sts is covered), ec2 (only ebs and autoscaling are covered), ssm (only ssm-incidents is covered), glue, athena, rds, execute-api/apigateway, kinesis, states, bedrock, es.",
+   "confidence": "verified",
+   "evidence": "List fetched 2026-11-19 and counted locally (85 unique prefixes)",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+  },
+  {
+   "claim": "VPC endpoint policies. An endpoint policy is a resource-based policy on the endpoint. It neither grants nor overrides identity or resource policies; it is an additional boundary applied only to traffic through that endpoint. The default policy is {Effect: Allow, Principal: '*', Action: '*', Resource: '*'}. Services that do not support endpoint policies, and endpoints to non-AWS endpoint services, allow full access. The policy must contain a Principal element and is limited to 20,480 characters. Gateway endpoints require Principal '*' (filter with aws:PrincipalArn). Wildcards and numeric operators are not allowed on system-generated ID keys such as aws:PrincipalAccount and aws:SourceVpc. String operators need at least 6 consecutive characters around each wildcard. Endpoints carry only same-Region requests.",
+   "confidence": "verified",
+   "evidence": "PrivateLink endpoint policy page; data-perimeter whitepaper section on cross-Region requests",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html ; https://docs.aws.amazon.com/whitepapers/latest/building-a-data-perimeter-on-aws/perimeter-implementation.html"
+  },
+  {
+   "claim": "The IAM guide now lists nine policy types: identity-based, resource-based, VPC endpoint policies, permissions boundaries, SCPs, RCPs, ACLs, RAM resource shares and session policies. ACLs are the only non-JSON type and 'cannot grant permissions to entities within the same account'. For a RAM share, RAM generates a resource-based policy from the managed permission's template (always Effect Allow) and attaches it to every shared resource.",
+   "confidence": "verified",
+   "evidence": "access_policies 'Policy types'; RAM 'How managed permissions work'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html ; https://docs.aws.amazon.com/ram/latest/userguide/security-ram-permissions.html"
+  },
+  {
+   "claim": "S3 authorization runs in three contexts. User context: the parent account's user policy, plus bucket and object resource policies when the same account owns them; skipped for the root user. Bucket context: the bucket owner's policies; the bucket owner can explicitly deny any object, whoever owns it. Object context: the object owner's policies and ACL. With Object Ownership set to BucketOwnerEnforced (the default for new buckets), ACLs are disabled and no longer part of evaluation; access then comes only from IAM policies, bucket and access point policies, VPC endpoint policies, SCPs and RCPs. BucketOwnerPreferred and ObjectWriter keep ACLs active. An ACL counts as public if it grants to AllUsers or AuthenticatedUsers.",
+   "confidence": "verified",
+   "evidence": "S3 'How Amazon S3 authorizes a request'; Object Ownership page; BPA page 'The meaning of public'",
+   "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-s3-evaluates-access-control.html ; https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html ; https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+  },
+  {
+   "claim": "S3 Block Public Access has four settings. BlockPublicAcls rejects PUTs that carry public ACLs. IgnorePublicAcls makes S3 ignore public ACLs. BlockPublicPolicy rejects public bucket or access point policies. RestrictPublicBuckets: if a bucket or access point policy is public, only AWS service principals and authorized users in the bucket owner's or access point owner's account are allowed. That blocks all cross-account access, including delegation to specific accounts that would otherwise be non-public. Levels: organization (Organizations 'S3 policy', all four settings together, overriding account settings), account, bucket, and access point (set at creation only). S3 applies the most restrictive combination.",
+   "confidence": "verified",
+   "evidence": "S3 BPA page; Organizations S3 policies page",
+   "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_s3.html"
+  },
+  {
+   "claim": "S3 treats a policy as public unless it grants only to fixed values (no wildcard, no policy variable) of one of: a principal (for example through aws:PrincipalOrgID), aws:SourceIp CIDRs (but ranges broader than /8 for IPv4 or /32 for IPv6, outside RFC1918, count as public), aws:SourceArn, aws:SourceVpc, aws:SourceVpce, aws:SourceOwner, aws:SourceAccount, aws:userid outside the pattern 'AROLEID:*', s3:DataAccessPointArn, or s3:DataAccessPointAccount. A wildcard access point name with a fixed account is fine in a bucket policy but makes an access point policy public. An access point with VPC network origin is always non-public. Block Public Access may call a policy public because it names an unsupported action, so it can disagree with Access Analyzer. This list of condition keys is exactly the set the resolver can use to narrow a Principal '*' grant to concrete places.",
+   "confidence": "verified",
+   "evidence": "S3 BPA page, sections 'Bucket policies' and 'Access points'",
+   "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+  },
+  {
+   "claim": "S3 access points. The access point policy and the bucket policy must both permit the request. A bucket can delegate to its access points with s3:DataAccessPointAccount, or narrow with s3:DataAccessPointArn. Restrictions in an access point policy apply only to requests made through that access point. Cross-account access points need the bucket owner's policy to authorize them. s3:AccessPointNetworkOrigin is 'VPC' or 'Internet'. The object resource form is arn:aws:s3:REGION:ACCT:accesspoint/NAME/object/KEY.",
+   "confidence": "verified",
+   "evidence": "S3 access point policies page",
+   "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-policies.html"
+  },
+  {
+   "claim": "Declarative policies cover Amazon EC2 policies, S3 policies, backup, tag, chat applications, AI services opt-out, Security Hub, Security Hub CSPM, Inspector, Bedrock, upgrade rollout, Shield Network Security Director and GuardDuty policies. They are enforced in the service control plane and are not part of IAM evaluation or the request context. Unlike SCPs and RCPs, they govern service-linked roles and affect the management account, and their effective policy can be viewed. EC2 policy attributes: VPC Block Public Access, VPC Encryption Controls, Networking Flexible Cost Allocation, Serial Console Access, Image Block Public Access, Allowed Images Settings, Instance Metadata Defaults and EBS Snapshot Block Public Access. A blocked call returns a custom or default error ('This action is denied due to an organizational policy in effect'), not an IAM policy-type message. S3 policies (organization-level Block Public Access) do change S3 authorization outcomes. Bedrock policies enforce Guardrails on inference calls. Chat applications policies restrict chat clients and role settings at runtime.",
+   "confidence": "verified",
+   "evidence": "Declarative policies page comparison table ('Governs service-linked roles? ... Yes'); Organizations policy table; EC2, S3, Bedrock and chat applications policy pages",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_declarative.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ec2.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-reqcontext.html"
+  },
+  {
+   "claim": "NotAction matches every action except those listed. With Allow, it grants all unlisted actions that apply to the statement's Resource; NotAction 'iam:*' with Resource '*' grants every other service, including future ones. With Deny, it denies all unlisted actions, as in region locks and MFA gates. NotResource matches every resource except those listed. Allow with NotResource grants everything else across services; AWS says never combine Allow, Action '*' and NotResource. Deny with NotResource denies everything not listed.",
+   "confidence": "verified",
+   "evidence": "NotAction and NotResource pages",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notaction.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notresource.html"
+  },
+  {
+   "claim": "NotPrincipal is valid only with Deny and only in resource-based policies of some services, VPC endpoint policies included. It is not allowed in identity policies, role trust policies, SCPs or RCPs. A Deny with NotPrincipal always denies any principal that has a permissions boundary, whatever the listed values. The account ARN must be listed alongside a user, or the role ARN and account alongside a role, because AWS may validate account, then role, then session. AWS recommends Deny with aws:PrincipalArn and ArnNotEquals instead.",
+   "confidence": "verified",
+   "evidence": "NotPrincipal page 'Key points'; boundaries page warning",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+  },
+  {
+   "claim": "Principal element rules. No partial wildcards are allowed; only '*'. Multiple entries are OR. 'Service': '*' is invalid. A service in an opt-in Region that calls another Region uses the Regional principal name (service.REGION.amazonaws.com). OIDC federated principals are valid only in trust policies. For IAM Identity Center, the principal must be the account principal with the permission-set role ARN in a condition. Role and user ARNs in trust policies are stored as unique IDs, so deleting and recreating the principal breaks the grant and leaves an AROA\u2026 or AIDA\u2026 ID in the policy. aws:PrincipalArn is not converted to an ID, so it survives recreation. Assumed-role ARNs have the form arn:aws:sts::A:assumed-role/ROLE/SESSION, without the role path. Role ARNs include the path.",
+   "confidence": "verified",
+   "evidence": "Principal page; IAM identifiers page (ARN formats); IdC referencing page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html"
+  },
+  {
+   "claim": "Resource matching. Wildcards * and ? work within the colon-separated ARN segments. A * that ends a segment can extend past colons, and * spans '/'. The service segment cannot contain a wildcard. Policy variables are allowed only in the resource part, after the fifth colon. In identity policies, an incomplete ARN is padded with wildcards ('arn:aws:sqs' equals 'arn:aws:sqs:*:*:*'). Session policies reject incomplete ARNs. If a statement names a resource type that the action does not support, the statement's Effect does not apply. Actions with an empty 'Resource types' column need Resource '*'. Resource or NotResource is required in identity policies; some resource policies omit it.",
+   "confidence": "verified",
+   "evidence": "Resource page; identifiers page note on incomplete ARNs; Service Authorization Reference actions-table description",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html ; https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html"
+  },
+  {
+   "claim": "Condition logic. Several operators in a block are combined with AND; several keys under one operator, AND; several values for one key, OR; several values under a negated operator, NOR. A missing key makes a positive operator false and a negated operator (StringNotEquals, StringNotLike, NotIpAddress, ArnNotLike and so on) true. This applies to every operator except ...IfExists and Null. With ...IfExists, a missing key makes the condition true, so a Deny with StringNotEqualsIfExists still denies when the key is absent. Null tests only presence ('true' means absent). An operator that does not match the key's data type never matches. Key names are case-insensitive. StringEquals and ArnLike are case-sensitive; the IgnoreCase variants are not. ArnEquals and ArnLike behave the same, segment by segment. IpAddress defaults to /32 and accepts IPv4 and IPv6.",
+   "confidence": "verified",
+   "evidence": "Condition operators page 'Important' box and IfExists section; multiple keys/values page; troubleshoot page (case-insensitive key names); SAR condition-keys table ('If you use an incorrect operator, then the match always fails')",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html ; https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html"
+  },
+  {
+   "claim": "Set operators. ForAllValues is true when every request value matches some policy value. It is also true when the key is missing or empty, so add Null 'false' as a guard. ForAnyValue is true when at least one request value matches, and false when the key is missing. ForAllValues with a negated operator means no request value matches any policy value; ForAnyValue with a negated operator means at least one request value matches none. Multivalued keys (ArrayOf\u2026 in the Service Authorization Reference) require a set operator. A set operator on a single-valued key can be overly permissive. A multivalued key cannot be a policy variable.",
+   "confidence": "verified",
+   "evidence": "Single- vs multi-valued keys page; condition operators multivalued tables",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html"
+  },
+  {
+   "claim": "Policy variables (${key}) are usable in Resource and NotResource, and in String and ARN condition values only; not with Numeric, Date, Bool, Binary, IP or Null operators. They require Version 2012-10-17; otherwise they are literal text. Only single-valued keys can be variables. ${*}, ${?} and ${$} produce literal characters, and ${key, 'default'} supplies a default. A variable with no value is effectively null: StringEquals and StringLike do not match, StringNotEquals and StringNotLike do match, and in Resource or NotResource it matches no resource. AWS warns that an unresolved variable 'might cause the entire statement to be invalid'.",
+   "confidence": "verified",
+   "evidence": "Policy variables page: 'Where you can use policy variables', 'Policy variables with no value' and 'Specifying default values'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html"
+  },
+  {
+   "claim": "Organization identity keys. aws:PrincipalOrgID is present only if the principal belongs to an organization; it also covers the management account and is absent for anonymous calls. aws:PrincipalOrgPaths is multivalued, needs ForAnyValue or ForAllValues, and should always include the organization ID (o-\u2026/r-\u2026/ou-\u2026/). aws:PrincipalAccount is present for every request; anonymous calls get the value 'anonymous'. aws:PrincipalArn is present for signed requests; for roles it is the role ARN with its path, never the session ARN.",
+   "confidence": "verified",
+   "evidence": "Global condition keys page, 'Properties of the principal'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:PrincipalTag/K is present for tagged IAM users, and for role sessions with role tags or session tags. It is single-valued per tag key, with one context key per tag, and absent for anonymous calls. Session tags override role or user tags with the same key, and tag keys are case-insensitive. IAM Identity Center sends ABAC attributes as session tags, which makes them per-user, dynamic values. aws:username is absent for roles, root and Identity Center sessions; identitystore:UserId is present for Identity Center users.",
+   "confidence": "verified",
+   "evidence": "Global condition keys page; AssumeRole Tags; IdC ABAC page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/abac.html"
+  },
+  {
+   "claim": "aws:SourceIp is single-valued, IPv4 or IPv6. It is present except when the request uses a VPC endpoint; in that case aws:VpcSourceIp carries the private address. For a request from EC2 to a public endpoint, it is the instance's public IP. A public NAT gateway's Elastic IP is the source only when traffic goes to an internet gateway in the same VPC; through a transit gateway or virtual private gateway the NAT's private IP is used. Service-to-service calls redact network context. A positive IpAddress check on an absent key is false, so the Allow does not apply. A Deny with NotIpAddress on an absent key is true, so the Deny applies.",
+   "confidence": "verified",
+   "evidence": "Condition keys page aws:SourceIp; condition operators IP section; VPC NAT gateway page; S3 gateway endpoint page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html ; https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
+  },
+  {
+   "claim": "VPC keys. aws:SourceVpce, aws:SourceVpc and aws:VpcSourceIp are present only for requests through a VPC endpoint. aws:SourceVpcArn exists for about 35 services, AWS recommends it over aws:SourceVpc where supported, and it should be compared with ARN operators. aws:VpcSourceIp must always be paired with SourceVpc, SourceVpce or SourceVpcArn, because CIDRs can overlap. aws:VpceAccount, aws:VpceOrgID and aws:VpceOrgPaths identify the endpoint owner's account, organization or OU, but only for listed services; using them with unsupported services 'can lead to unintended authorization results'.",
+   "confidence": "verified",
+   "evidence": "Condition keys page; data perimeters page ('use aws:VpceOrgID, aws:VpceOrgPaths, and aws:VpceAccount only if all services ... are currently supported')",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html"
+  },
+  {
+   "claim": "S3 gateway endpoints work only in the same Region, through route-table association; a route is added for the S3 prefix list. Once an endpoint exists, S3 sees the instances' private addresses instead of their public ones. Gateway endpoints cannot be used from on-premises, peered VPCs, transit gateways, VPN or Direct Connect; those paths need interface endpoints. aws:SourceIp cannot be used for requests through the endpoint; use aws:VpcSourceIp, aws:SourceVpce or aws:SourceVpc.",
+   "confidence": "verified",
+   "evidence": "PrivateLink 'Gateway endpoints for Amazon S3' considerations",
+   "source": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
+  },
+  {
+   "claim": "Forward access sessions (FAS): the downstream service checks the same principal's permissions. aws:CalledVia (an ordered multivalued list), aws:CalledViaFirst and aws:CalledViaLast hold the calling service principals, and aws:ViaAWSService is true; for a direct call aws:ViaAWSService is false, and it is always present. After an initial request through a VPC endpoint, aws:SourceVpce, aws:SourceVpc and aws:VpcSourceIp are not carried into FAS calls. After an initial request to a public endpoint, FAS calls keep the same aws:SourceIp. A Deny on network keys needs a ViaAWSService or CalledVia exception. CalledVia keys are absent when the service uses a service role or service-linked role.",
+   "confidence": "verified",
+   "evidence": "FAS page, section 'FAS Requests and IAM policy conditions'; condition keys page, CalledVia and ViaAWSService",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Service-principal keys. aws:PrincipalIsAWSService is present for every signed request: true for service principals, false for FAS calls and for service roles or SLRs. aws:PrincipalServiceName and aws:PrincipalServiceNamesList appear only for service-principal calls. aws:SourceAccount, aws:SourceArn, aws:SourceOrgID and aws:SourceOrgPaths appear only when a service principal calls on behalf of a resource; SourceOrgID needs that resource's owner to be in an organization. AWS's RCP confused-deputy pattern is: Deny when StringNotEqualsIfExists aws:SourceOrgID or aws:SourceAccount, plus Null aws:SourceAccount 'false', plus Bool aws:PrincipalIsAWSService 'true'.",
+   "confidence": "verified",
+   "evidence": "Condition keys page: SourceAccount, SourceArn, SourceOrgID and SourceOrgPaths sections with example RCPs",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:ResourceOrgID, aws:ResourceOrgPaths and aws:ResourceAccount are present only when the resource owner is in an organization; ResourceAccount is present for most actions. All three are absent for: all EBS actions, ec2:CreateVpcEndpoint, ec2:AcceptVpcEndpointConnections, ec2:Create/AcceptVpcPeeringConnection, ec2:Create/AcceptTransitGatewayPeeringAttachment, route53:AssociateVpcWithHostedZone, route53:CreateVPCAssociationAuthorization, legacy cross-account events:PutEvents, ds:AcceptSharedDirectory, detective:AcceptInvitation, guardduty, macie2 and securityhub invitation acceptance, es:AcceptInboundConnection and auditmanager:UpdateAssessmentFrameworkShare. An SCP perimeter written as a negated condition therefore denies these actions unless they are exempted.",
+   "confidence": "verified",
+   "evidence": "Condition keys page: lists of unsupported actions for ResourceAccount, ResourceOrgPaths and ResourceOrgID",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "aws:RequestedRegion is always present. Global services such as IAM always resolve to us-east-1, so a region-lock Deny must exempt them with NotAction. The key controls which endpoint is called, not where the effect lands: s3:PutBucketReplication affects other Regions, and s3:CreateBucket needs s3:LocationConstraint. aws:SecureTransport, aws:CurrentTime, aws:EpochTime, aws:UserAgent and aws:ViaAWSService are always present. aws:referer and aws:UserAgent are spoofable.",
+   "confidence": "verified",
+   "evidence": "Condition keys page, 'Properties of the request'",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "MFA and credential keys. aws:MultiFactorAuthPresent and aws:MultiFactorAuthAge are present only with temporary credentials. They are absent for long-term access keys and for federated identities, so AWS recommends a Deny with BoolIfExists 'false'; Deny with Bool 'false' 'is not a reliable way'. The key is present but 'false' for console IAM users and when a service reuses a user's credentials. aws:TokenIssueTime is present only with temporary credentials. aws:AssumedRoot is present only for AssumeRoot sessions. aws:SourceIdentity is present once a source identity has been set.",
+   "confidence": "verified",
+   "evidence": "Condition keys page, 'Properties of a role session' and MFA sections",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Workload-identity keys useful for map correlation. aws:Ec2InstanceSourceVpc and aws:Ec2InstanceSourcePrivateIPv4 are present whenever EC2 role credentials sign a request. AWS says to use them as variables against aws:SourceVpc (the private IP never alone). ec2:SourceInstanceArn and ec2:RoleDelivery identify instance role sessions. lambda:SourceFunctionArn is present when function code runs. ssm:SourceInstanceArn is absent when the instance uses an EC2 instance profile. aws:userid for an instance role is 'role-id:instance-id'.",
+   "confidence": "verified",
+   "evidence": "Condition keys page; policy variables page, principal key values table",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html"
+  },
+  {
+   "claim": "Global keys added in 2025-2026 that the parser must accept. MCP keys: aws:CalledViaAWSMCP (string, for example 'aws-mcp.amazonaws.com'), aws:ViaAWSMCPService (bool) and aws:IsMcpServiceAction (bool). aws:ViaCustomerDomain carries the partner account ID for Temporary Access Delegation sessions. AWS publishes a machine-readable list at https://servicereference.us-east-1.amazonaws.com/v1/global-condition-keys.json.",
+   "confidence": "verified",
+   "evidence": "Condition keys page sections; service reference page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html ; https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html"
+  },
+  {
+   "claim": "Anonymous callers exist only for S3, SQS and SNS (aws:userid 'anonymous', aws:PrincipalType 'Anonymous', aws:PrincipalAccount 'anonymous'). aws:PrincipalArn, aws:PrincipalOrgID, aws:PrincipalTag and aws:PrincipalIsAWSService are absent for them. Only a resource-policy Allow to Principal '*', or an S3 ACL grant to AllUsers, can admit them, and S3 Block Public Access can block them.",
+   "confidence": "verified",
+   "evidence": "Policy variables page, principal key values table; condition keys page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Whether RCPs apply to anonymous (unsigned) S3, SQS and SNS requests is not stated explicitly. The documentation says only 'regardless of whether the principals belong to the same organization', including root users.",
+   "confidence": "uncertain",
+   "evidence": "No official sentence found. The AWS RCP example that denies when aws:SecureTransport is false suggests RCPs cover all callers, but this was not confirmed.",
+   "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+  },
+  {
+   "claim": "One operation can authorize several (action, resource) pairs. Each pair is evaluated separately and all must allow. RunInstances, for example, evaluates the statement against the instance, image, key pair, security group and other resources; this is why IfExists exists. The service reference JSON maps Operations to AuthorizedActions, lists ActionConditionKeys and the resource ARN formats, and flags IsList, IsWrite, IsPermissionManagement, IsTaggingOnly and IsDataPlane. It omits actions that downstream services authorize through FAS. RCPs are evaluated per authorized resource, using that resource owner's organization.",
+   "confidence": "verified",
+   "evidence": "Condition operators IfExists example; service reference page; SAR operations table; RCP page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html ; https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+  },
+  {
+   "claim": "Access-denied wording. The format is 'User: ARN is not authorized to perform: ACTION [on resource: ARN] because no TYPE policy allows the ACTION action' for an implicit deny, or 'with an explicit deny in a TYPE policy[: POLICY_ARN]' for an explicit deny. TYPE is one of: service control policy, resource control policy (explicit only), identity-based policy, resource-based policy, permissions boundary, session policy, VPC endpoint policy, role trust policy (for sts:AssumeRole). Inline policies never show an ARN. When several policy types deny, only one is named, and the number of same-type policies is not given. Some services do not support this format.",
+   "confidence": "verified",
+   "evidence": "IAM 'Troubleshoot access denied error messages', with examples for each type",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  },
+  {
+   "claim": "ARN attribution timeline. On 2026-01-21, access-denied errors began including the policy ARN for SCPs, RCPs, identity-based policies, session policies and permissions boundaries, in same-account and same-organization scenarios, rolling out gradually by service. S3 began adding the denying policy type, the reason and the requester to HTTP 403 errors for same-organization requests on 2025-06-16. On 2026-08-13, S3 began including those five policy types' ARNs for explicit denies in same-account and same-organization requests. Requests from outside the organization get no attribution.",
+   "confidence": "verified",
+   "evidence": "What's New announcements dated 2026-01-21 and 2025-06-16, and the 2026-08-13 S3 announcement (China-Region page read)",
+   "source": "https://aws.amazon.com/about-aws/whats-new/2026/01/additional-policy-details-access-denied-error ; https://aws.amazon.com/about-aws/whats-new/2025/06/amazon-s3-context-http-403-access-denied-error-message-aws-organizations ; https://www.amazonaws.cn/en/new/2026/amazon-s3-adds-additional-policy-details-to-access-denied-error-messages/"
+  },
+  {
+   "claim": "IAM Identity Center. Assigning a permission set creates a role named AWSReservedSSO_<PermissionSet>_<suffix>, with ARN arn:aws:iam::A:role/aws-reserved/sso.amazonaws.com/<region>/AWSReservedSSO_\u2026 (no region segment when the identity source is in us-east-1). The suffix changes if every assignment is removed and later re-added. A permission set can hold AWS managed, customer managed (referenced by name), inline and job-function policies, plus an optional boundary; sessions last 1\u201312 hours. The recommended resource-policy pattern (account principal plus ArnLike aws:PrincipalArn \u2026AWSReservedSSO_X_*) is an account-delegation grant, so the permission set must also allow the action even in the same account. Principal '*' with the same condition would not require that. New in 2026: account access manager (API namespace 'account-access') assigns existing IAM roles to Identity Center users, so Identity Center sessions can land in custom roles with custom trust policies.",
+   "confidence": "verified",
+   "evidence": "IdC referencing page; permission sets page; IAM account access manager page. The behavior of the account-principal pattern is inferred from the Principal page's account-delegation rule, and the local test vector agrees.",
+   "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html ; https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/account-access-manager.html"
+  },
+  {
+   "claim": "API Gateway layers its own decision tables over IAM. In the same account, an Allow in either the IAM policy (or Lambda authorizer) or the resource policy suffices, and any Deny wins. Cross-account, both the IAM policy (or Cognito authorizer) and the resource policy must explicitly allow. With a Lambda authorizer, the resource policy is checked for explicit denies before the authorizer runs. With Cognito, the resource policy needs its own explicit Allow.",
+   "confidence": "verified",
+   "evidence": "API Gateway authorization flow page, Tables A and B",
+   "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-authorization-flow.html"
+  },
+  {
+   "claim": "Centralized root access. The management account or an IAM delegated administrator calls sts:AssumeRoot (Regional endpoint only; root credentials cannot call it) with one task policy: IAMAuditRootUserCredentials, IAMCreateRootUserPassword, IAMDeleteRootUserCredentials, S3UnlockBucketPolicy or SQSUnlockQueuePolicy. sts:TaskPolicyArn can restrict which. These sessions are the one path that can remove a bucket or queue policy that denies everyone.",
+   "confidence": "verified",
+   "evidence": "IAM privileged task page",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-privileged-task.html"
+  },
+  {
+   "claim": "Possible test oracles have gaps. The IAM policy simulator (SimulatePrincipalPolicy, SimulateCustomPolicy) evaluates SCPs with service-aware logic but does not support RCPs. It can differ from real behavior for VPC endpoint policies, role chaining and multiple resource policies. It populates principal and organization keys automatically and needs all other keys supplied. IAM Access Analyzer internal access findings (2025-06-17) use automated reasoning over identity, resource, SCP and RCP policies, but only for S3, DynamoDB and RDS resources.",
+   "confidence": "verified",
+   "evidence": "Policy simulator page, 'How the IAM policy simulator works'; Access Analyzer What's New",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html ; https://aws.amazon.com/about-aws/whats-new/2025/06/iam-access-analyzer-aws-organization-access-resources"
+  },
+  {
+   "claim": "The AWS docs contradict each other on aws:SourceIp when a service calls on the principal's behalf. The condition-operators page says the target service sees the calling service's IP and that there is 'no way to pass the originating IP'. The newer FAS page says FAS calls that follow a public-endpoint request keep the same aws:SourceIp. The condition-keys page adds that network context is redacted in service-to-service calls. A resolver must not treat aws:SourceIp as known for service-role or service-principal calls.",
+   "confidence": "verified",
+   "evidence": "Text of the three pages compared side by side",
+   "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html ; https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "claim": "Local self-consistency check. A 377-line evaluator built only from the documented rules, using three-valued logic (value, ABSENT, UNKNOWN), passes 40 test vectors derived from the docs: the role, session and user resource-policy cases, the account principal, cross-account, the SCP chain, RCP perimeter with a service-principal exception, KMS, negated operators with absent keys, MFA with BoolIfExists, ForAllValues and ForAnyValue, NOR, policy variables, NotPrincipal with a boundary, incomplete ARNs, session-policy intersection, VPC endpoint filtering, federated users and the Identity Center patterns. Writing it exposed one design bug: service principals and anonymous callers have no identity side, so they need their own 'resource policy only' branch. The check proves only internal consistency, not agreement with AWS.",
+   "confidence": "verified",
+   "evidence": "Local run: '40 cases, 0 mismatches' after the fix; the first run failed on the service-principal case",
+   "source": "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/epr/eval-logic/refeval.py ; /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/epr/eval-logic/cases.py"
+  }
+ ],
+ "recommendations": [
+  "LAYER MODEL (implement per authorized (action, resource) pair; an operation = AND over its AuthorizedActions from servicereference JSON + dependent actions such as iam:PassRole + FAS sub-requests, e.g. S3 GetObject -> kms:Decrypt on the key). L0 NORMALIZE: principal kind in {iam_user, role_session (incl. SAML/OIDC/IdC/EC2/Lambda), sts_federated_user, root, assumed_root, slr_session, service_principal, anonymous}; principal account/org/OU path; resource owner account/org/OU path; request path in {public endpoint, gateway VPCE id, interface VPCE id, FAS chain, service-principal call}; every context key is VALUE | ABSENT | UNKNOWN (never collapse UNKNOWN into ABSENT: negated operators turn ABSENT into TRUE). L1 APPLICABILITY: SCP iff principal is user/role-session/root of a member (non-management) account and not an SLR and not a service principal/anonymous; RCP iff resource owner is a member account AND service prefix in the RCP list AND caller is not an SLR AND resource is not an AWS managed KMS key AND action != kms:RetireGrant; VPCE iff path traverses an endpoint of a service supporting endpoint policies (same Region); S3 extras (BPA chain org->account->bucket->access point, ACLs iff ObjectOwnership != BucketOwnerEnforced, access point policy iff via AP); KMS extras (default + AWS_RAM key policies + grants). L2 EXPLICIT DENY: OR over Deny statements of all applicable policies (all SCP levels, all RCP levels, resource policy incl. AP policy/trust policy, identity: user inline+managed + each group inline+managed or role inline+managed, boundary, session policies, VPCE policy); TRUE -> DENY(type, policy id); UNKNOWN -> residual NOT(atom). L3 RCP: AND over levels of OR(allows) (always TRUE in practice; RCPs are deny-only). L4 SCP: AND over root, each OU, account of OR(Allow at that level), conditions and ARNs in Allows honored (post 2025-09-19); FALSE -> DENY 'no service control policy allows'. L5 VPCE: endpoint policy must allow, else implicit deny 'no VPC endpoint policy allows'. L6 S3 pre-filter: drop public ACL grants if IgnorePublicAcls; if the bucket/AP policy is public (S3 'meaning of public' rules) and RestrictPublicBuckets, keep only service principals and principals of the bucket-owner/AP-owner account. L7 GRANT: service_principal/anonymous -> only resource policy (or S3 ACL) can allow; same account -> ALLOW iff (a) resource policy names the caller directly (user ARN, session ARN, federated-user ARN, Principal '*' incl. '*'+aws:PrincipalArn) or (b) names the role ARN / federating user ARN AND boundary(if any) AND session policy(if any) or (c) identity Allow AND boundary(if any) AND session (role session without session policy = TRUE, federated user without one = FALSE); account-principal grants only enable (c); trust policies and KMS key policies must allow (directly or via account principal + (c)); root: identity layer TRUE in own account, no boundary; cross-account -> ALLOW iff [identity Allow AND boundary AND session AND principal-org SCP] AND [resource policy allows the principal (direct or via account) AND resource-org RCP AND S3 BPA/ACL rules]. L8 OUT-OF-IAM VETOES (separate verdict channel, not an IAM deny): declarative policies (EC2 policy attributes, Bedrock guardrails, chat applications), API Gateway decision tables, service auth modes. L9 OUTPUT: ALLOW | DENY{layer, AWS message phrase, policy id/ARN} | CONDITIONAL{residual in DNF over atoms}, plus a per-layer trace mirroring AWS message wording.",
+  "Relationship to v1 Phase 3: keep v1's decide(principal, action, resource, context) and its three-valued ALLOW/DENY/CONDITIONAL plus residual and per-layer trace as the kernel. The resolver adds: (1) complete layer coverage. v1 attack paths can ignore some layers, but the resolver must model VPC endpoint policies, S3 Block Public Access/ACL/access point/Object Ownership, KMS default+AWS_RAM key policies and grants, RAM-generated policies, API Gateway tables, out-of-IAM declarative vetoes, and the service-principal/anonymous/federated/root/AssumeRoot branches. (2) Full-language SCPs (conditional Allows) and data-driven applicability tables. (3) AWS-style deny attribution. (4) Residual atoms typed for map correlation instead of opaque strings. (5) Batch queries: who-can-access(resource) and what-can(principal) enumerate principals, actions and resources over the inventory, rather than answering one request.",
+  "Residual atom schema (the bridge to condition-key correlation): {key (lower-cased), base_operator_family (String|Arn|Ip|Bool|Numeric|Date|Null), negated, if_exists, set_op (None|ForAllValues|ForAnyValue), values (after variable substitution, or symbolic ${var}), source policy/statement/layer, effect polarity (required-for-allow | must-not-hold-for-deny)}. Also keep explicit presence atoms (key ABSENT/PRESENT), because 'absent' satisfies negated and IfExists atoms. The correlation engine then resolves, for example: aws:SourceVpce -> endpoints -> route tables/subnets (gateway) or ENIs/security groups (interface) -> workloads; aws:SourceVpc/SourceVpcArn -> VPCs; aws:VpcSourceIp -> subnet/ENI CIDRs, valid only together with a VPC atom; aws:SourceIp -> NAT EIPs (only with a same-VPC internet gateway), instance public IPs, declared on-prem/partner CIDRs; aws:PrincipalOrgID/OrgPaths/Account -> org tree; aws:ResourceOrg* -> resource owners; aws:PrincipalTag/ResourceTag -> tagged entities; aws:Ec2InstanceSourceVpc -> the instance's VPC.",
+  "Ship versioned data tables inside each scan, dated, and record a coverage gap when an entry is unknown: the RCP-supported service prefixes (85 on 2026-11-19); services supporting VPC endpoint policies; supported-service lists for aws:SourceVpcArn, aws:VpceAccount, aws:VpceOrgID and aws:VpceOrgPaths; the actions that lack aws:ResourceOrgID/ResourceAccount; the SCP-untouchable task list; global-condition-keys.json; and per-service servicereference JSON (Operations->AuthorizedActions, ActionConditionKeys, resource ARN formats, key types for operator validation). If a key is used with a service missing from its supported list, mark the atom UNKNOWN; never assume it is present.",
+  "Key-availability model per path (seed it from the verified rules). Public endpoint: aws:SourceIp present; VPC keys absent. Any VPC endpoint: aws:SourceIp absent; SourceVpce, SourceVpc and VpcSourceIp present; SourceVpcArn and Vpce* keys present only for supported services. FAS after public endpoint: aws:SourceIp kept, aws:ViaAWSService true, CalledVia populated. FAS after VPC endpoint: VPC keys absent, aws:SourceIp UNKNOWN. Service-principal call: network keys redacted (UNKNOWN or absent), PrincipalIsAWSService true, Source* keys present when acting for a resource. Service role/SLR call: CalledVia absent, PrincipalIsAWSService false. Long-term user keys: MFA keys and TokenIssueTime absent. Console user: MultiFactorAuthPresent present (false without MFA). Anonymous: only aws:PrincipalAccount, aws:userid and aws:PrincipalType present among principal keys.",
+  "Be conservative when the applicability of a restricting layer is uncertain, for example whether RCPs cover anonymous requests, or what aws:SourceIp looks like under service roles. Do not credit the guardrail: return CONDITIONAL with reason 'guardrail applicability unverified', never ALLOW-safe. Conversely, never produce ALLOW when any required layer is UNKNOWN.",
+  "Organizations collection (read-only): reconstruct each account's root->OU->account path with organizations:ListParents. At every level, call ListPoliciesForTarget with Filter SERVICE_CONTROL_POLICY and RESOURCE_CONTROL_POLICY, then DescribePolicy. Use DescribeEffectivePolicy only for declarative types (S3 policy for organization Block Public Access, EC2 policy attributes), because Organizations cannot show an effective SCP or RCP. Record management-account and delegated-administrator flags, and whether each policy type is enabled on the root.",
+  "Principal normalization. Treat 'A' and 'arn:aws:iam::A:root' as the same account principal. Treat unique IDs (AROA\u2026, AIDA\u2026) left in a Principal element as dangling grants that match nothing. Match Regional service principals (s3.ap-east-1.amazonaws.com) for calls from opt-in Regions. Compare role ARNs with their path, while session ARNs have no path. Map AWSReservedSSO_* roles to permission sets through the role path and name plus sso-admin (ListPermissionSets, DescribePermissionSet, ListManagedPoliciesInPermissionSet, ListCustomerManagedPolicyReferencesInPermissionSet, GetInlinePolicyForPermissionSet, GetPermissionsBoundaryForPermissionSet, ListAccountAssignments). Treat Identity Center ABAC aws:PrincipalTag values as per-user residuals unless identity-store attributes are in the inventory.",
+  "Parser and evaluator details. Without Version 2012-10-17, variables are literal text. Pad short ARNs only in identity-policy contexts. Match actions case-insensitively, condition key names case-insensitively, and string and ARN values case-sensitively, except the IgnoreCase operators. An operator of the wrong type never matches. A statement whose resource type is incompatible with the action never applies. A set operator on a single-valued key still evaluates, but flag it as overly permissive. Evaluate SCP Allow statements with full conditions.",
+  "Attribution output: for every DENY, emit the AWS-style phrase for the first failing layer in AWS order, for example 'because no service control policy allows the s3:GetObject action' or 'with an explicit deny in a VPC endpoint policy'. Also list every failing layer, because AWS names only one. Add the policy ARN when it is known (not possible for inline policies). This lets users reconcile cloudmap output with CloudTrail errorMessage strings, which since 2026 carry ARNs for SCP, RCP, identity, session and boundary policies in same-organization cases.",
+  "Development testing: turn the 40 doc-derived vectors into golden tests (the scratch prototype is at /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/epr/eval-logic/cases.py). Optional lab-only differential checks, outside cloudmap scans and never against user accounts: iam:SimulateCustomPolicy for cases without RCPs, and Access Analyzer internal access findings for S3, DynamoDB and RDS cases with SCPs and RCPs.",
+  "TRICKY CASES to encode, with doc-based expectations. (1) Same-account bucket policy names the role ARN, the role has a boundary without s3 -> DENY; name the session ARN instead -> ALLOW; Principal '*' + aws:PrincipalArn=role -> ALLOW. (2) Bucket policy names the account root, the user has no identity policy -> DENY. (3) Same-account resource-policy Allow cannot bypass an SCP implicit deny (SCP/RCP are evaluated before the resource-policy short-circuit). (4) Deny NotIpAddress aws:SourceIp also blocks callers through a VPC endpoint (key absent -> TRUE) and service calls; exempt with Bool aws:ViaAWSService false and BoolIfExists aws:PrincipalIsAWSService false. (5) Deny BoolIfExists MultiFactorAuthPresent false blocks long-term access keys. (6) ForAllValues:StringEquals aws:TagKeys in an Allow with no tags -> vacuously TRUE. (7) Deny StringNotEquals aws:SourceVpce [a,b] = NOR. (8) KMS: IAM Allow plus a key policy without the account principal -> DENY; AWS_RAM policy Allow plus a default-policy Deny -> DENY. (9) GetFederationToken session without a session policy -> no permissions, except resource policies naming that federated ARN. (10) Deny + NotPrincipal listing the role still denies it if it has a boundary. (11) SCP perimeter with StringNotEqualsIfExists aws:ResourceOrgID denies all EBS actions and ec2:CreateVpcEndpoint (key absent -> TRUE). (12) RestrictPublicBuckets plus one public statement removes access for a named partner account. (13) Gateway endpoint policy {'AWS':'A'} grants only A's root user. (14) Identity Center account-principal pattern requires a permission-set Allow; the Principal '*' pattern does not. (15) aws:VpcSourceIp alone would match overlapping CIDRs in unrelated VPCs. (16) Region-lock Deny without NotAction iam:* breaks IAM (us-east-1). (17) Management-account principals bypass SCPs but are still subject to declarative policies and resource policies. (18) Service principal (CloudTrail) is blocked by an RCP perimeter unless exempted, but never by SCPs.",
+  "Model the other authorization systems as explicit layers or explicit coverage gaps, never as silent omissions: KMS grants (ListGrants), S3 Access Grants, Lake Formation permissions, RAM-generated resource policies, API Gateway Lambda/Cognito authorizers, Lambda function URL auth type, and EKS access entries. Where cloudmap does not collect the inputs, report 'unmodeled layer' in the trace."
+ ],
+ "pitfalls": [
+  "Assuming that a same-account resource-policy Allow overrides everything. It cannot bypass SCP or RCP checks, explicit denies, or the boundary and session policy when the policy names the role ARN instead of the session ARN.",
+  "Treating the account principal ('arn:aws:iam::A:root') as 'root user only' in resource policies, where it means the whole account by delegation. The reverse mistake: forgetting that it does mean root only in aws:PrincipalArn conditions and in gateway VPC endpoint policies.",
+  "Treating SCPs like IAM policies: they never grant, have no Principal, need an Allow at every level of root, OUs and account, and since 2025-09-19 may carry conditional Allows. The SCP syntax page still contains stale 'Resource * only' text.",
+  "Assuming RCPs cover all services. On 2026-11-19, 85 prefixes are covered, with no lambda, iam, ec2 core, ssm, glue, athena, rds, apigateway or bedrock. RCPs also skip SLR calls, AWS managed KMS keys, kms:RetireGrant and management-account resources.",
+  "Forgetting that SCPs do not apply to service principals, the management account or service-linked roles, while RCPs do apply to service principals. Perimeter RCPs without aws:PrincipalIsAWSService exceptions break CloudTrail and Config delivery.",
+  "Collapsing UNKNOWN into ABSENT. Negated operators and ...IfExists evaluate TRUE on absent keys, so Denies apply. Positive operators evaluate FALSE, so Allows do not apply. ForAllValues is vacuously TRUE on a missing key.",
+  "Expecting aws:SourceIp to hold private IPs or to be present for VPC-endpoint traffic. It is absent there, and it is a NAT gateway's Elastic IP only when egress goes through a same-VPC internet gateway. VPC keys are not carried into FAS calls, and service-to-service calls redact network context.",
+  "Using aws:VpceOrgID, aws:VpceAccount, aws:VpceOrgPaths or aws:SourceVpcArn with unsupported services (AWS warns of unintended results), or using aws:VpcSourceIp without a VPC or endpoint key (overlapping CIDRs).",
+  "Region locks with aws:RequestedRegion that do not exempt global services (IAM resolves to us-east-1), and assuming the key bounds where the effect lands (replication, CreateBucket LocationConstraint).",
+  "Using Bool instead of BoolIfExists for aws:MultiFactorAuthPresent: the key is absent with long-term keys, so a Bool 'false' Deny never fires for them.",
+  "Ignoring that aws:ResourceOrgID, ResourceOrgPaths and ResourceAccount are missing for EBS and several EC2, Route 53 and invitation actions. Negated perimeter conditions then deny those actions unexpectedly.",
+  "KMS: believing IAM alone can grant key use; missing the new AWS_RAM second key policy; ignoring grants, which grant outside any policy.",
+  "S3: assuming ACLs matter when Object Ownership is BucketOwnerEnforced (they don't), or that they don't matter when it isn't (they do). Missing that one public statement plus RestrictPublicBuckets removes non-public cross-account grants. Missing the organization-level S3 policy that overrides account Block Public Access. Missing that access point and bucket policies must both allow.",
+  "Federated (GetFederationToken) sessions: with no session policy the session has no permissions. Resource policies naming the IAM user who federated, rather than the federated-user ARN, are still limited by the session policy.",
+  "NotPrincipal pitfalls: a Deny with NotPrincipal always denies principals that have a boundary; the account and role ARNs must be listed alongside sessions; NotPrincipal is unsupported in trust policies, SCPs and RCPs. Prefer aws:PrincipalArn.",
+  "Allow with NotAction or NotResource grants every unlisted service, including future ones. Treat these statements as wildcard grants in the resolver's enumeration.",
+  "Policy variables: missing Version makes them literal text; an unresolved variable matches no resource and does match negated conditions; multivalued keys cannot be variables.",
+  "Dangling principals: deleted and recreated roles or users appear as AROA\u2026/AIDA\u2026 IDs in trust and resource policies and match nothing. Identity Center role suffixes change when all assignments are removed and re-added.",
+  "Relying on access-denied messages to find every failing layer: AWS reports only one policy type, gives no ARN for inline policies, and gives no detail outside the organization. Some services do not use the format.",
+  "Treating declarative policies as IAM layers. They are not in the request context and do not produce IAM denies, but they veto operations at the control plane, govern SLRs and affect the management account.",
+  "Using the IAM policy simulator as ground truth: it does not support RCPs and is inexact for VPC endpoint policies, role chaining and multiple resource policies.",
+  "Doc inconsistencies to watch: aws:SourceIp under service calls (condition-operators page versus FAS page), and the SCP syntax page's internal contradiction. Treat both as UNKNOWN or follow the newer page, and pin the doc date in the data tables."
+ ]
+}

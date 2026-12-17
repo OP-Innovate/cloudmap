@@ -1,0 +1,22 @@
+{
+ "t_vendor.html": {
+  "r": {
+   "v": []
+  },
+  "w": {
+   "fcose": 120,
+   "dagre": 120,
+   "p": {
+    "x": 175,
+    "y": 1575
+   }
+  },
+  "after": false,
+  "scripts": 7,
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP"
+  ],
+  "logs": [],
+  "exceptions": []
+ }
+}

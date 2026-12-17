@@ -1,0 +1,21 @@
+planted_view                 -> DETECTED  ["V4 schema allowlist (no extra tables/views/triggers/indexes): extra=[('view', 'resource_public')] missing=[]"]
+planted_trigger              -> DETECTED  ["V4 schema allowlist (no extra tables/views/triggers/indexes): extra=[('trigger', 't')] missing=[]"]
+extra_table                  -> DETECTED  ["V4 schema allowlist (no extra tables/views/triggers/indexes): extra=[('table', 'notes')] missing=[]"]
+dropped_index                -> DETECTED  ["V4 schema allowlist (no extra tables/views/triggers/indexes): extra=[] missing=[('index', 'resource_arn')]"]
+edited_config                -> DETECTED  ["V6 content hash: tables differing: ['resource']"]
+deleted_gap_row              -> DETECTED  ["V6 content hash: tables differing: ['gap']"]
+edited_meta_hash             -> DETECTED  ['V6 content hash: tables differing: []']
+edited_status                -> DETECTED  ["V6 content hash: tables differing: ['collection_attempt']"]
+flipped_byte_mid_file        -> DETECTED  ['V3 integrity: DatabaseError: database disk image is malformed']
+wal_mode_file                -> DETECTED  ['V1 open: WAL-mode file: sealed inventories use rollback-journal format (bytes 18/19 must be 1)']
+truncated_3_pages            -> DETECTED  ['V3 integrity: DatabaseError: database disk image is malformed']
+planted view under ENABLE_VIEW=off: OperationalError access to view "resource_public" prohibited
+TEMP view with json_extract/json_each rows: (624, 3780)
+Python UDF inside TEMP view with trusted_schema=OFF: (1453,)
+TEMP view after query_only=ON: attempt to write a readonly database
+write through hardened connection: attempt to write a readonly database
+derived attaches inventory, resources visible: 2639
+write to attached inventory refused: INSERT -> attempt to write a readonly database
+write to attached inventory refused: DELETE -> attempt to write a readonly database
+write to attached inventory refused: CREATE -> attempt to write a readonly database
+derived.db itself writable: yes

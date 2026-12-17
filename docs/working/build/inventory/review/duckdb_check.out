@@ -1,0 +1,2 @@
+duckdb 2.0.0 count(*) ok on 39/39 tables []
+file unchanged after DuckDB read: True

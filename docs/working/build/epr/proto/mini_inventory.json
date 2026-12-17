@@ -1,0 +1,835 @@
+{
+ "accounts": {
+  "254333383448": {
+   "gaad": [
+    {
+     "GroupDetailList": [
+      {
+       "Arn": "arn:aws:iam::254333383448:group/ops-admins",
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.066905+00:00",
+       "GroupId": "t615vfk31amv0reca2dy",
+       "GroupName": "ops-admins",
+       "GroupPolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Action": "iam:*",
+            "Effect": "Allow",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "iam"
+        }
+       ],
+       "Path": "/"
+      }
+     ],
+     "IsTruncated": false,
+     "Policies": [
+      {
+       "Arn": "arn:aws:iam::254333383448:policy/ListOnlyBoundary",
+       "AttachmentCount": 0,
+       "CreateDate": "2026-11-19 21:56:49.059766+00:00",
+       "DefaultVersionId": "v1",
+       "Description": "",
+       "IsAttachable": true,
+       "Path": "/",
+       "PolicyVersionList": [
+        {
+         "CreateDate": "2026-11-19 21:56:49.059764+00:00",
+         "Document": {
+          "Statement": [
+           {
+            "Action": "s3:List*",
+            "Effect": "Allow",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "IsDefaultVersion": true,
+         "VersionId": "v1"
+        }
+       ],
+       "UpdateDate": "2026-11-19 21:56:49.059766+00:00"
+      }
+     ],
+     "RoleDetailList": [
+      {
+       "Arn": "arn:aws:iam::254333383448:role/OrganizationAccountAccessRole",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "AWS": "arn:aws:iam::123456789012:root"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:48.978933+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROATWN3TOMMCDKN74SBJ",
+       "RoleLastUsed": {
+        "LastUsedDate": "2026-11-19 21:56:49.319399+00:00"
+       },
+       "RoleName": "OrganizationAccountAccessRole",
+       "RolePolicyList": [],
+       "Tags": []
+      },
+      {
+       "Arn": "arn:aws:iam::254333383448:role/app",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "Service": "ec2.amazonaws.com"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.053529+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROATWN3TOMMA5DRYJAKX",
+       "RoleLastUsed": {},
+       "RoleName": "app",
+       "RolePolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Action": [
+             "s3:GetObject",
+             "s3:ListBucket"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+             "arn:aws:s3:::prod-data",
+             "arn:aws:s3:::prod-data/*"
+            ]
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "read-data"
+        }
+       ],
+       "Tags": []
+      },
+      {
+       "Arn": "arn:aws:iam::254333383448:role/admin",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "AWS": "arn:aws:iam::254333383448:root"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.057138+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROATWN3TOMMJZQBZ7DFR",
+       "RoleLastUsed": {},
+       "RoleName": "admin",
+       "RolePolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Action": "*",
+            "Effect": "Allow",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "all"
+        }
+       ],
+       "Tags": []
+      },
+      {
+       "Arn": "arn:aws:iam::254333383448:role/bounded",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "Service": "ec2.amazonaws.com"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.061420+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "PermissionsBoundary": {
+        "PermissionsBoundaryArn": "arn:aws:iam::254333383448:policy/ListOnlyBoundary",
+        "PermissionsBoundaryType": "PermissionsBoundaryPolicy"
+       },
+       "RoleId": "AROATWN3TOMMOTCDTZZEZ",
+       "RoleLastUsed": {},
+       "RoleName": "bounded",
+       "RolePolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Action": "s3:*",
+            "Effect": "Allow",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "s3all"
+        }
+       ],
+       "Tags": []
+      },
+      {
+       "Arn": "arn:aws:iam::254333383448:role/cross",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Condition": {
+           "StringEquals": {
+            "sts:ExternalId": "partner-42"
+           }
+          },
+          "Effect": "Allow",
+          "Principal": {
+           "AWS": "arn:aws:iam::758618689830:root"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.064166+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROATWN3TOMMDU7G4NGG3",
+       "RoleLastUsed": {},
+       "RoleName": "cross",
+       "RolePolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "NotAction": "iam:*",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "ro"
+        }
+       ],
+       "Tags": []
+      }
+     ],
+     "UserDetailList": [
+      {
+       "Arn": "arn:aws:iam::254333383448:user/ops",
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.069763+00:00",
+       "GroupList": [
+        "ops-admins"
+       ],
+       "Path": "/",
+       "UserId": "9e6xdi1wudliwkva215h",
+       "UserName": "ops",
+       "UserPolicyList": []
+      }
+     ]
+    }
+   ],
+   "resource_policies": {
+    "arn:aws:s3:::prod-data": {
+     "Statement": [
+      {
+       "Action": "s3:GetObject",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": "arn:aws:iam::758618689830:role/dev"
+       },
+       "Resource": "arn:aws:s3:::prod-data/*",
+       "Sid": "SandboxDevRead"
+      },
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "BoolIfExists": {
+         "aws:ViaAWSService": "false"
+        },
+        "StringNotEqualsIfExists": {
+         "aws:SourceVpce": "vpce-0aaaabbbbcccc1111"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": "*",
+       "Resource": [
+        "arn:aws:s3:::prod-data",
+        "arn:aws:s3:::prod-data/*"
+       ],
+       "Sid": "OnlyViaVpce"
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   }
+  },
+  "758618689830": {
+   "gaad": [
+    {
+     "GroupDetailList": [],
+     "IsTruncated": false,
+     "Policies": [],
+     "RoleDetailList": [
+      {
+       "Arn": "arn:aws:iam::758618689830:role/OrganizationAccountAccessRole",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "AWS": "arn:aws:iam::123456789012:root"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:48.982624+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROA3BIJSSETEF2MPNPS3",
+       "RoleLastUsed": {
+        "LastUsedDate": "2026-11-19 21:56:49.331269+00:00"
+       },
+       "RoleName": "OrganizationAccountAccessRole",
+       "RolePolicyList": [],
+       "Tags": []
+      },
+      {
+       "Arn": "arn:aws:iam::758618689830:role/dev",
+       "AssumeRolePolicyDocument": {
+        "Statement": [
+         {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+           "AWS": "arn:aws:iam::758618689830:root"
+          }
+         }
+        ],
+        "Version": "2012-10-17"
+       },
+       "AttachedManagedPolicies": [],
+       "CreateDate": "2026-11-19 21:56:49.138866+00:00",
+       "InstanceProfileList": [],
+       "Path": "/",
+       "RoleId": "AROA3BIJSSETAK5ERYJUS",
+       "RoleLastUsed": {},
+       "RoleName": "dev",
+       "RolePolicyList": [
+        {
+         "PolicyDocument": {
+          "Statement": [
+           {
+            "Action": "*",
+            "Effect": "Allow",
+            "Resource": "*"
+           }
+          ],
+          "Version": "2012-10-17"
+         },
+         "PolicyName": "all"
+        }
+       ],
+       "Tags": []
+      }
+     ],
+     "UserDetailList": []
+    }
+   ],
+   "resource_policies": {}
+  }
+ },
+ "idc": {
+  "assignments": [],
+  "groups": [
+   {
+    "DisplayName": "DataEng",
+    "ExternalIds": [],
+    "GroupId": "1def0d04-e844-42d6-9d7b-fa1d9cb20e85",
+    "IdentityStoreId": "d-pzkkwtk5pj"
+   }
+  ],
+  "instance": {
+   "CreatedDate": "2026-11-19 23:56:49.241466+02:00",
+   "IdentityStoreId": "d-pzkkwtk5pj",
+   "InstanceArn": "arn:aws:sso:::instance/ssoins-1ecpydoxptdzszlk",
+   "OwnerAccountId": "123456789012",
+   "Status": "ACTIVE"
+  },
+  "memberships": {
+   "1def0d04-e844-42d6-9d7b-fa1d9cb20e85": [
+    {
+     "GroupId": "1def0d04-e844-42d6-9d7b-fa1d9cb20e85",
+     "IdentityStoreId": "d-pzkkwtk5pj",
+     "MemberId": {
+      "UserId": "2e66b7a0-a4a3-4a7e-971b-69952bc267fa"
+     },
+     "MembershipId": "8ee9f4d7-fc1d-4480-a237-0a5ec61d1789"
+    },
+    {
+     "GroupId": "1def0d04-e844-42d6-9d7b-fa1d9cb20e85",
+     "IdentityStoreId": "d-pzkkwtk5pj",
+     "MemberId": {
+      "UserId": "3e996e6d-2808-4a1b-982b-49d3bdaa01a6"
+     },
+     "MembershipId": "f1db6b61-c19d-478b-9370-49a5656870c7"
+    }
+   ]
+  },
+  "permission_sets": {
+   "arn:aws:sso:::instance/ssoins-1ecpydoxptdzszlk/ps-c9mna5ref6euscvk": {
+    "cmp_refs": [],
+    "desc": {
+     "CreatedDate": "2026-11-19 23:56:49.247529+02:00",
+     "Name": "AdminPS",
+     "PermissionSetArn": "arn:aws:sso:::instance/ssoins-1ecpydoxptdzszlk/ps-c9mna5ref6euscvk",
+     "SessionDuration": 3600
+    },
+    "inline": null,
+    "managed": [
+     {
+      "Arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+      "Name": "AdministratorAccess"
+     }
+    ]
+   },
+   "arn:aws:sso:::instance/ssoins-1ecpydoxptdzszlk/ps-pxt5jexdvh4affsv": {
+    "cmp_refs": [],
+    "desc": {
+     "CreatedDate": "2026-11-19 23:56:49.245000+02:00",
+     "Name": "DataAnalyst",
+     "PermissionSetArn": "arn:aws:sso:::instance/ssoins-1ecpydoxptdzszlk/ps-pxt5jexdvh4affsv",
+     "SessionDuration": "PT8H"
+    },
+    "inline": {
+     "Statement": [
+      {
+       "Action": "s3:Get*",
+       "Effect": "Allow",
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "managed": []
+   }
+  },
+  "provisioned": {
+   "254333383448": [],
+   "758618689830": []
+  },
+  "users": [
+   {
+    "DisplayName": "alice",
+    "IdentityStoreId": "d-pzkkwtk5pj",
+    "Name": {
+     "FamilyName": "x",
+     "GivenName": "alice"
+    },
+    "UserId": "2e66b7a0-a4a3-4a7e-971b-69952bc267fa",
+    "UserName": "alice"
+   },
+   {
+    "DisplayName": "bob",
+    "IdentityStoreId": "d-pzkkwtk5pj",
+    "Name": {
+     "FamilyName": "x",
+     "GivenName": "bob"
+    },
+    "UserId": "3e996e6d-2808-4a1b-982b-49d3bdaa01a6",
+    "UserName": "bob"
+   },
+   {
+    "DisplayName": "carol",
+    "IdentityStoreId": "d-pzkkwtk5pj",
+    "Name": {
+     "FamilyName": "x",
+     "GivenName": "carol"
+    },
+    "UserId": "a347d165-4248-44d1-8037-0654582c3d85",
+    "UserName": "carol"
+   }
+  ]
+ },
+ "meta": {
+  "accounts": {
+   "P": "254333383448",
+   "S": "758618689830"
+  },
+  "calls": 49,
+  "management_account": "123456789012",
+  "ops": [
+   "iam:get_account_authorization_details",
+   "identitystore:list_group_memberships",
+   "identitystore:list_groups",
+   "identitystore:list_users",
+   "organizations:describe_organization",
+   "organizations:describe_policy",
+   "organizations:list_accounts_for_parent",
+   "organizations:list_organizational_units_for_parent",
+   "organizations:list_parents",
+   "organizations:list_policies_for_target",
+   "organizations:list_roots",
+   "s3:get_bucket_policy",
+   "sso-admin:describe_permission_set",
+   "sso-admin:get_inline_policy_for_permission_set",
+   "sso-admin:list_customer_managed_policy_references_in_permission_set",
+   "sso-admin:list_instances",
+   "sso-admin:list_managed_policies_in_permission_set",
+   "sso-admin:list_permission_sets",
+   "sso-admin:list_permission_sets_provisioned_to_account"
+  ],
+  "org_id": "o-i4ywpzb5pz"
+ },
+ "org": {
+  "attachments": [
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "r-t1dj",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-l2xo7m9u",
+    "target": "r-t1dj",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "r-t1dj",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-yb3z9vpl",
+    "target": "r-t1dj",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "ou-t1dj-aynh13j6",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-r21yr8bc",
+    "target": "ou-t1dj-aynh13j6",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "ou-t1dj-aynh13j6",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "ou-t1dj-e0zso997",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "ou-t1dj-e0zso997",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "254333383448",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "254333383448",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-fmsmfzq4",
+    "target": "ou-t1dj-1wdlhsem",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "ou-t1dj-1wdlhsem",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "758618689830",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "758618689830",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-FullAWSAccess",
+    "target": "123456789012",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   {
+    "policy_id": "p-RCPFullAWSAccess",
+    "target": "123456789012",
+    "type": "RESOURCE_CONTROL_POLICY"
+   }
+  ],
+  "describe_organization": {
+   "Arn": "arn:aws:organizations::123456789012:organization/o-i4ywpzb5pz",
+   "AvailablePolicyTypes": [
+    {
+     "Status": "ENABLED",
+     "Type": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   "FeatureSet": "ALL",
+   "Id": "o-i4ywpzb5pz",
+   "MasterAccountArn": "arn:aws:organizations::123456789012:account/o-i4ywpzb5pz/123456789012",
+   "MasterAccountEmail": "master@example.com",
+   "MasterAccountId": "123456789012"
+  },
+  "nodes": [
+   {
+    "id": "r-t1dj",
+    "kind": "ROOT",
+    "name": "Root",
+    "parent": null
+   },
+   {
+    "id": "ou-t1dj-aynh13j6",
+    "kind": "OU",
+    "name": "Workloads",
+    "parent": "r-t1dj"
+   },
+   {
+    "id": "ou-t1dj-e0zso997",
+    "kind": "OU",
+    "name": "Prod",
+    "parent": "ou-t1dj-aynh13j6"
+   },
+   {
+    "id": "254333383448",
+    "joined": "CREATED",
+    "kind": "ACCOUNT",
+    "name": "prod",
+    "parent": "ou-t1dj-e0zso997",
+    "status": "ACTIVE"
+   },
+   {
+    "id": "ou-t1dj-1wdlhsem",
+    "kind": "OU",
+    "name": "Sandbox",
+    "parent": "r-t1dj"
+   },
+   {
+    "id": "758618689830",
+    "joined": "CREATED",
+    "kind": "ACCOUNT",
+    "name": "sandbox",
+    "parent": "ou-t1dj-1wdlhsem",
+    "status": "ACTIVE"
+   },
+   {
+    "id": "123456789012",
+    "joined": "CREATED",
+    "kind": "ACCOUNT",
+    "name": "master",
+    "parent": "r-t1dj",
+    "status": "ACTIVE"
+   }
+  ],
+  "parents_of_p": [
+   {
+    "Id": "ou-t1dj-e0zso997",
+    "Type": "ORGANIZATIONAL_UNIT"
+   }
+  ],
+  "policies": {
+   "p-FullAWSAccess": {
+    "aws_managed": true,
+    "content": {
+     "Statement": [
+      {
+       "Action": "*",
+       "Effect": "Allow",
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "FullAWSAccess",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   "p-RCPFullAWSAccess": {
+    "aws_managed": true,
+    "content": {
+     "Statement": [
+      {
+       "Action": "*",
+       "Effect": "Allow",
+       "Principal": "*",
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "RCPFullAWSAccess",
+    "type": "RESOURCE_CONTROL_POLICY"
+   },
+   "p-fmsmfzq4": {
+    "aws_managed": false,
+    "content": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:*",
+        "ec2:Describe*",
+        "sts:*"
+       ],
+       "Effect": "Allow",
+       "Resource": "*",
+       "Sid": "AllowSome"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "AllowListSandbox",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   "p-l2xo7m9u": {
+    "aws_managed": false,
+    "content": {
+     "Statement": [
+      {
+       "Action": [
+        "organizations:LeaveOrganization",
+        "account:CloseAccount"
+       ],
+       "Effect": "Deny",
+       "Resource": "*",
+       "Sid": "DenyLeave"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "DenyLeave",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   "p-r21yr8bc": {
+    "aws_managed": false,
+    "content": {
+     "Statement": [
+      {
+       "Condition": {
+        "StringNotEquals": {
+         "aws:RequestedRegion": [
+          "eu-west-1",
+          "us-east-1"
+         ]
+        }
+       },
+       "Effect": "Deny",
+       "NotAction": [
+        "iam:*",
+        "sts:*",
+        "organizations:*",
+        "support:*",
+        "cloudfront:*",
+        "route53:*"
+       ],
+       "Resource": "*",
+       "Sid": "RegionLock"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "RegionLock",
+    "type": "SERVICE_CONTROL_POLICY"
+   },
+   "p-yb3z9vpl": {
+    "aws_managed": false,
+    "content": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:*",
+        "sts:AssumeRole"
+       ],
+       "Condition": {
+        "BoolIfExists": {
+         "aws:PrincipalIsAWSService": "false"
+        },
+        "StringNotEqualsIfExists": {
+         "aws:PrincipalOrgID": "o-i4ywpzb5pz"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": "*",
+       "Resource": "*",
+       "Sid": "EnforceOrgIdentities"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "name": "PerimeterRCP",
+    "type": "RESOURCE_CONTROL_POLICY"
+   }
+  },
+  "rcp_supported_in_moto": true,
+  "roots": [
+   {
+    "Arn": "arn:aws:organizations::123456789012:root/o-i4ywpzb5pz/r-t1dj",
+    "Id": "r-t1dj",
+    "Name": "Root",
+    "PolicyTypes": [
+     {
+      "Status": "ENABLED",
+      "Type": "SERVICE_CONTROL_POLICY"
+     },
+     {
+      "Status": "ENABLED",
+      "Type": "RESOURCE_CONTROL_POLICY"
+     }
+    ]
+   }
+  ]
+ }
+}

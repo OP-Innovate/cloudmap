@@ -1,0 +1,144 @@
+[
+ {
+  "name": "Phase 0: Contract and skeleton (1\u20133 days)",
+  "goal": "Freeze the inventory contract, the multi-account schema and the safety rails, so the scanner and both generators can be built separately.",
+  "deliverables": [
+   "Commands wired up: `cloudmap scan`, `cloudmap map`, `cloudmap terraform`, `cloudmap diff` and `cloudmap demo`. `cloudmap repro` starts as an empty stub in its own package, so the separation test runs from day one.",
+   "Inventory schema v1 with the seal, a canonical JSON function, hardened open and TEMP views, plus the `derived.db` schema for findings, the gap ledger and the rebuild ID map.",
+   "Multi-account tables from the start: organization, accounts, account roles, access paths, observations and which account's view each record comes from. Every row carries partition, organization (or `standalone`), account and region, and coverage statuses include the denied and skipped variants.",
+   "Fields frozen for later phases: typed edge kinds with an API-sourced or inferred flag, an IaC-status column, provider and tenant columns, and reserved party, connector and recon evidence tables.",
+   "Read-only guard with the collector-manifest allowlist, a hard denylist and AssumeRole limited to planned role ARNs, plus capture hooks and the redaction registry with a keyed HMAC.",
+   "A collector interface (manifest, operation, recorder) that future connectors reuse, so they inherit the guard, capture, redaction and coverage rows.",
+   "`cloudmap.toml` v1 with a validator: the outside-party registry, crown jewels, trusted CIDRs, declared intent and attestations.",
+   "Hermetic test harness, the console_defaults patcher, the moto multi-account world builder with its overlay and fix-up layer, a SQLite 3.37.2 CI job and vendored Cytoscape.js."
+  ],
+  "exit_criteria": "`make test` passes with the network blocked, the sample inventory opens on SQLite 3.37.2, two seals of the same data are byte-identical, a planted view or trigger is blocked, and the guard rejects an undeclared call before it is signed."
+ },
+ {
+  "name": "Phase 1: First end-to-end demo (3\u20135 days)",
+  "goal": "`make demo` turns a seeded 3-account moto world into a sealed inventory file, an offline map and Terraform with a gap ledger, with no AWS account.",
+  "deliverables": [
+   "The demo world: hub, spoke and external accounts with console defaults, the ClickOps baseline (F0) and the insecure startup (F1), including planted safe controls that must pass.",
+   "Organization discovery runs first, and collectors run through the access-plan executor even for one account.",
+   "Collectors for organizations, regions, VPC networking with every default, security groups, NACLs, instances, IAM and S3 posture. Each call writes its outcome, region status and gap rows from the first collector on.",
+   "Inventory writer with redaction before the first write, the seal and the canonical JSON lines export.",
+   "Map v0: architecture map with account boundaries, internet exposure with proof chains that include VPC Block Public Access, and a coverage view with real data.",
+   "A scan of the spoke alone shows the hub's Transit Gateway and a shared subnet as foreign placeholders with gap rows.",
+   "The first eight checks, including CM-EXP-001, CM-EXP-006, CM-NET-001, CM-IAM-001 and CM-COV-001, which turns coverage gaps into findings.",
+   "Terraform generator v0 with the static gap ledger for the demo types, using the CloudFormation IaC generator's warning names as reason codes, `prevent_destroy` on imported resources, and each resource's Terraform address kept in `derived.db`.",
+   "Fault fixtures (F5) and the redaction and injection canaries (F10)."
+  ],
+  "exit_criteria": "The demo runs offline in under a minute, the exposed bastion shows as critical with its proof, every injected fault becomes a coverage row without crashing the scan, no planted secret appears in any output, and two runs are byte-identical."
+ },
+ {
+  "name": "Phase 2: MVP breadth and the CISO page (2\u20133 weeks)",
+  "goal": "Cover the curated resource set in every account and enabled region with nothing silently missing, and give the CISO an executive summary and the coverage views.",
+  "deliverables": [
+   "Organization discovery and fan-out: the OU tree, offline SCP and RCP chains, the SCP region matrix, refreshable per-account sessions, throttling budgets and checkpoints. Checks CM-ORG-002 to CM-ORG-005 and CM-ORG-009.",
+   "Collectors for networking, front doors (load balancers and Lambda function URLs), data, identity and logging, up to about 56 types, plus region-level settings such as EBS default encryption, IMDS defaults, block-public-access states and IPAM pools. API Gateway and CloudFront appear as discovered-only rows until Phase 3.",
+   "Breadth sources and reconciliation: the Tagging API, Resource Explorer only where a user-owned index is active, a Cloud Control identifier sweep, existing Config data, CloudTrail event history, and Cost Explorer once per scan from the management-account role, behind a paid-API guard with a request budget. Unmodelled resources become discovered-only rows.",
+   "Console fingerprints, managed-by detection (CloudFormation, Elastic Beanstalk, Auto Scaling, EKS, landing-zone fingerprints) and CloudTrail attribution.",
+   "Inventory encryption with age (`--encrypt-to`), addressed to your team's recipients and covering any JSON lines export.",
+   "About 30 checks mapped to FSBP and CIS AWS Foundations v5.0.0, read-only CloudWatch.1\u201314 checks, and trusted CIDRs from `cloudmap.toml` that lower exposure. Findings based on configuration alone carry the label 'runtime context unknown'.",
+   "Facet engine v1: organization model, account roles, environment class with score and evidence, ingress and egress per VPC, identity model and logging centralisation. Checks CM-ARCH-008, CM-ENV-001 and CM-ENV-003; the architecture profile is the fingerprint card, and the trail-bucket owner test arrives with CM-ORG-008 in Phase 4.",
+   "Views: executive summary with a headline from proven exposure chains only, an estate-size panel and the scan hash; findings; coverage by account and region; reconciliation; 'What we can't see'; organization tree; basic scan diff. The CISO page also gets an architecture fingerprint card and an 'External pipes' tile that counts the outside principals found in trusts and policies; it becomes named pipes in Phase 3.",
+   "Gap ledger v1 for the 15\u201320 core types with curated mappings, and a per-type coverage table generated from the collector manifests.",
+   "Optional, read-only import of existing Security Hub, Inspector and Access Analyzer findings as cross-checks.",
+   "Demo and fixtures: the 8-account synthetic landing zone with a closed and an invited account, and fixtures F0\u2013F9."
+  ],
+  "exit_criteria": "The demo shows every planted issue and none of the planted safe controls, every check has passing, failing and negative tests, coverage % and IaC-reproducible % show separately, a killed organization scan resumes from its checkpoints, and the scan exits non-zero on unaccepted gaps. A single account still works as an organization of one."
+ },
+ {
+  "name": "Phase 3: Identity, attack paths and blast radius (2\u20133 weeks)",
+  "goal": "Answer how an attacker gets from outside, or from another account, to the crown jewels or to admin, with proof for every hop.",
+  "deliverables": [
+   "A three-valued, organization-aware IAM policy engine from day one: NotAction and NotResource, explicit denies, permission boundaries, SCP and RCP layers, chain memoisation and a trust inverted index.",
+   "Identity Center collection and IAM-gated access edges (Session Manager, EC2 Instance Connect Endpoint, EKS access entries). `AWSReservedSSO_*` roles count as human admins.",
+   "Collectors for API Gateway v1 and v2, CloudFront, Route 53 public and private hosted zones, Route 53 Domains, ACM and Elastic Beanstalk. They feed CM-EXP-003 and, if tier 0a is approved, CM-RECON-201 to CM-RECON-203.",
+   "Trust and escalation edges from pathfinding.cloud, attack paths with Yen's k-shortest paths, choke points and blast radius. Paths return 'inconclusive' when depth or size limits are hit.",
+   "Exposure scoring with contributing and contextual traits and visible score factors, following Security Hub's exposure-finding model. Crown jewels come from `cloudmap.toml` and tags, with name hints as a fallback.",
+   "Blast radius at account level, with account condensation. Checks CM-XACCT-001 to CM-XACCT-007, CM-ORG-006, CM-IAM-004, CM-IAM-008, CM-IAM-009 and CM-PATH-001.",
+   "Outside parties as pipes: the pipe grammar classifies how broad each OIDC, SAML and cross-account trust is, names each party from the built-in catalog and your registry, and flags anything unmatched as CM-EXT-001.",
+   "Party view on AWS-side evidence: party cards, rating ranges, owner checklists, dated attestations from `cloudmap.toml`, and observed use from RoleLastUsed and a `LookupEvents` pass filtered by EventName for `AssumeRole`, `AssumeRoleWithWebIdentity` and `AssumeRoleWithSAML`. Checks CM-CONN-001 to CM-CONN-012; party-side controls show as unknown or attested until connectors exist.",
+   "A bridge engine for non-network paths between environments: CI/CD roles including CDK bootstrap trust, artifact stores, shared admin groups, keys and secrets. Checks CM-ENV-005 to CM-ENV-007; shared admin groups are reported by CM-XACCT-006.",
+   "If you approve recon tier 0a: indicator extraction, an interval engine over your own address space, bundled cloud and CDN range lists with snapshot dates, a downloaded `ip-ranges.json` read from a path in `cloudmap.toml`, and checks CM-RECON-201 to CM-RECON-203. Community account lists are part of the base party catalog either way.",
+   "Views: identity and trust, attack paths, blast radius at resource and account level, and data stores with who can reach them. The executive headline now comes from engine-found paths."
+  ],
+  "exit_criteria": "On the recorded IAM Vulnerable replay, the privesc scenarios and fn1\u2013fn4 are flagged and fp1\u2013fp5 are not. Precision and recall per path family are reported against pathfinding-labs with CI failing on any regression, no path crosses an explicit deny, and every pipe in the demo is named or flagged CM-EXT-001."
+ },
+ {
+  "name": "Phase 4: Landing zones, hub-and-spoke and architecture (about 3\u20134 weeks)",
+  "goal": "Stitch the network across accounts, read landing zones in depth, recognise the architecture of each part of the estate, and compare what the scan finds with your declared intent.",
+  "deliverables": [
+   "Cross-account stitching for Transit Gateway, RAM shares, VPC sharing, peering, DNS and PrivateLink, with owner precedence and an evidence strength on every cross-account edge.",
+   "A three-valued reachability engine: Transit Gateway forwarding derived from associations, propagations, static routes and VPC route tables, with SearchTransitGatewayRoutes as a cross-check, plus inspection grading and effective DNS per VPC.",
+   "A published reachability-limits page modelled on Reachability Analyzer and Network Access Analyzer. Firewalls behind a Gateway Load Balancer show as opaque hops, and constructs the engine can't evaluate become path-level gaps (CM-ARCH-014).",
+   "Deep landing-zone reads through the management-account role: Control Tower baselines, controls and drift, LZA and AFT, and security-service enrollment. Landing-zone APIs run only with an ARN from `cloudmap.toml`, because `ListLandingZones` can create a landing-zone ARN on older landing zones and the management role denies it.",
+   "Architecture detection: separation and topology facets for every VPC and OU (islands, peering meshes, flat, segmented or inspected hubs, shared VPCs, Cloud WAN segments, hybrid links) and the three-valued isolation matrix.",
+   "Declared intent: the `[intent]` block in `cloudmap.toml` is evaluated offline across every account and region. AWS-side intent (Cloud WAN live policy, declarative policies, existing Network Access Analyzer and Reachability Analyzer results) is imported read-only.",
+   "Organization scan scoping (OU include and skip lists, skipped regions, an account skip tag) and a Terraform module for the member role next to the StackSet.",
+   "Views: network hub with a scenario badge, the architecture map at organization level (starting from exceptions and the hub backbone), landing-zone scorecard with a per-OU preventive-posture score, environment lanes, isolation and peering matrices. The changes view gains edges, a changed-fields panel and JSON lines change events.",
+   "Checks CM-TGW-001 to CM-TGW-008, CM-ORG-001, CM-ORG-007, CM-ORG-008, CM-ARCH-002, CM-ARCH-003, CM-ARCH-009, CM-ARCH-014, CM-ENV-004, CM-ENV-013, CM-ENV-014 and CM-ENV-016.",
+   "Nine architecture fixture estates (islands, centralized router, segmented hub with inspection, peering mesh, shared VPC, Cloud WAN, two regions, two tiers on one VPN, mixed estate), each with golden facets and findings."
+  ],
+  "exit_criteria": "The demo landing zone renders with its flat Transit Gateway, inspection bypass and external share flagged with evidence, every planted safe control passing and every unreadable account or region shown as UNKNOWN. The islands fixture reads 'account per environment, independent networks, bridged by 2 non-network paths', verdicts agree with Reachability Analyzer's documented semantics on fixture topologies, and shuffled inventory rows give byte-identical HTML."
+ },
+ {
+  "name": "Phase 5: Gap ledger, Terraform and scale hardening",
+  "goal": "Make `cloudmap terraform` cover every modelled type across the organization with a complete gap ledger, and keep very large estates usable.",
+  "deliverables": [
+   "One owner per object, computed against the pinned releases: hashicorp/aws, then awscc, then a CloudFormation stack, then a procedural SDK step.",
+   "Multi-account Terraform: one root module per account using the hashicorp/aws 6.x per-resource `region` argument, both halves of each cross-account pair, stacks split by lifecycle, and data blocks for networking that another account owns.",
+   "Landing-zone handling: `aws_controltower_*` blocks for Control Tower organizations and the organization layer with account blocks commented out for hand-built ones. Resources that Control Tower, LZA or AFT own are excluded and recorded in the ledger.",
+   "`cloudmap terraform --readback`, the one opt-in step that calls AWS: a plan of the generated code against the source under the read-only role, with a session policy that also denies `ec2:DescribeInstanceAttribute` and secret reads and a SourceIdentity set in the provider's `assume_role`. It never uses `-generate-config-out`, keeps the workspace, plan file and plan JSON on tmpfs, redacts them before any write, and passes only with zero changes.",
+   "Offline acceptance checks: `terraform validate` against a local provider mirror and `terraform fmt` idempotence.",
+   "Pinned schema bundles (botocore models, provider schemas, CloudFormation schemas) with a ledger recompute on every upgrade.",
+   "Exports: .drawio and Mermaid for the map, JSON for the graph, ASFF/OCSF for findings, and a redacted share bundle that hashes names, IDs and ARNs consistently.",
+   "Scale: precomputed aggregation tiers, canvas rendering for large matrices, organization-level completeness oracles (Config aggregator counts, Resource Explorer member indexes, IPAM), and tests on synthesized 200- and 500-account inventories.",
+   "Multi-region and DR classification shown 'as observed at scan time' (CM-ARCH-012), plus any network constructs deferred from Phase 4.",
+   "Optional imports you install yourself, each run as a separate process: Prowler OCSF findings and the Steampipe SQLite cross-check, read with `cloudmap map --import <file>` into derived.db."
+  ],
+  "exit_criteria": "Every captured setting of every modelled type is used by the Terraform or has a ledger entry with a reason, a second plan against moto shows zero changes, and a synthetic 200-account organization and a 10,000-resource estate stay interactive within the visible-element budget."
+ },
+ {
+  "name": "Phase 6: Reproduction pipeline",
+  "goal": "Rebuild a scanned estate in a sandbox account with measured fidelity through `cloudmap repro`, the only part of cloudmap that writes to AWS.",
+  "deliverables": [
+   "`cloudmap repro plan`, `preflight`, `apply`, `verify` and `destroy` in their own package and process. A CI test fails if the scanner's code imports the writer or names a write operation.",
+   "One deterministic rewrite map for account IDs, partitions, regions, AZ IDs, organization and OU IDs, KMS ARNs, domains and names. Outside trusts, public rules and access keys are neutralised by default, and each change becomes a ledger entry.",
+   "A preflight that writes nothing: regional STS identity, the sandbox marker `/cloudmap/sandbox=true`, the account allowlist, a target outside the source inventory, quotas, region availability, Access Analyzer policy validation, a cost estimate and a typed confirmation.",
+   "Apply in order (the saved Terraform plan, CloudFormation stacks, idempotent SDK steps that re-assert the account), then a manual checklist for Direct Connect, certificates, quota increases and similar items.",
+   "Rebuild inputs grouped as secrets, scoped artifacts and external references. The organization layer (OUs, SCPs, RCPs) is always a ledger gap and goes on the manual checklist.",
+   "Verify by rescanning the sandbox with the same collectors and diffing the normalised inventories. Ledger entries move from predicted to confirmed, refuted or unverifiable.",
+   "Destroy in reverse order with a Tagging API sweep for the run ID. A final rescan must find zero run-ID resources.",
+   "Sandbox guardrails in the docs: Region-fence SCPs, denies on IAM users and access keys, an RCP with an `aws:PrincipalOrgID` condition, Budgets actions and a reusable pool of sandbox accounts.",
+   "A fidelity report: resource coverage, field and security-weighted fidelity, edge fidelity, idempotency, and ledger precision and recall."
+  ],
+  "exit_criteria": "In CI, the demo estate is rebuilt from one moto account into another, rescanned and diffed, and every normalised difference is explained by a ledger entry or the run fails."
+ },
+ {
+  "name": "Phase 7: Real-AWS validation (opt-in, before 1.0)",
+  "goal": "Measure how far moto diverges from real AWS, and replace estimates with real numbers.",
+  "deliverables": [
+   "A dedicated sandbox account with a budget alarm and a Region-lock SCP. Reproduction tests use a second, separate sandbox account.",
+   "Deploy pathfinding-labs, 3\u20135 CloudGoat scenarios and IAM Vulnerable, plus two architecture archetypes: dev, stage and prod accounts with a GitHub OIDC deploy role, and a segmented Transit Gateway hub with inspection.",
+   "Scan read-only and compare with the known answers and with moto runs of the same estates, including environment-class precision and recall and facet accuracy.",
+   "Measure real payload size per resource, Cloud Control and LookupEvents throttling, whether Cloud Control lists default resources, and whether Cost Explorer accepts GroupBy REGION.",
+   "Confirm the console name patterns that are still unverified, record sanitised responses as new test fixtures, then destroy everything."
+  ],
+  "exit_criteria": "Precision and recall are known per path family, real payload sizes replace the 2\u20134 KB estimate, and the scanner role produced zero `readOnly=false` CloudTrail events."
+ },
+ {
+  "name": "Beyond v1: connectors and recon (not scheduled)",
+  "goal": "Look past the AWS boundary, opt-in only, while `cloudmap scan` and `cloudmap map` keep calling nothing except read-only AWS APIs.",
+  "deliverables": [
+   "Recon tier 0a if it did not ship in v1, then tier 0b: `cloudmap intel update` refreshes public datasets, and `cloudmap intel fetch` and `cloudmap intel import` serve air-gapped machines.",
+   "Recon tiers 1 and 2 behind explicit flags and per-provider opt-in, through one egress chokepoint with a dry-run plan, a confirmation step and an append-only egress journal. Active probing (tier 3) is never built.",
+   "A connector SDK (protocol, connector runtime, loopback fixture server, consent records), then GitHub; Okta and Entra ID; HCP Terraform, GitLab, CircleCI and Bitbucket; Snowflake and Databricks; Google Workspace and JumpCloud; light vendor and import-only file connectors.",
+   "Each connector writes a sibling sealed inventory under the same contract and turns party controls from unknown to pass or fail, with checks CM-CONN-013 to CM-CONN-024. The SDK, GitHub and Okta together take about 2\u20133 weeks (research estimate).",
+   "Party view with both sides: their gate, the pipe and the reach in AWS.",
+   "A local read-only MCP server over the inventory file, and a codify-first ranking built from the CloudTrail attribution."
+  ],
+  "exit_criteria": "Each extension runs only when switched on, every connector call has a coverage row, CI connections never leave loopback, and the default scan still makes no outbound calls beyond AWS."
+ }
+]

@@ -1,0 +1,4 @@
+3.53.4 wal_kept -> leftover files after read-only attach: ['wl_wal_kept.sqlite-wal', 'wl_wal_kept.sqlite-shm']
+3.53.4 switch_to_delete -> leftover files after read-only attach: []
+3.37.2 wal_kept -> leftover files after read-only attach: ['wl_wal_kept.sqlite-wal', 'wl_wal_kept.sqlite-shm']
+3.37.2 switch_to_delete -> leftover files after read-only attach: []

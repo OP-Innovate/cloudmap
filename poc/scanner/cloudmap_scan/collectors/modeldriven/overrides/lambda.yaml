@@ -1,0 +1,8 @@
+service: lambda
+skip:
+  - ListDurableExecutionsByFunction   # execution history is runtime data
+  - GetDurableExecution
+  - GetDurableExecutionHistory
+detail_of:
+  ListTags: [FunctionConfiguration, CodeSigningConfig, EventSourceMappingConfiguration]
+  GetResourcePolicy: [FunctionConfiguration]

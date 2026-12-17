@@ -1,0 +1,268 @@
+{
+  "format_version": "1.0",
+  "valid": false,
+  "error_count": 10,
+  "warning_count": 0,
+  "diagnostics": [
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_vpc\" configuration",
+      "detail": "A aws_vpc resource named \"v_95d436\" was already declared at main.tf:174865,1-30. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 372307,
+          "column": 1,
+          "byte": 9125819
+        },
+        "end": {
+          "line": 372307,
+          "column": 30,
+          "byte": 9125848
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_vpc\" \"v_95d436\" {",
+        "start_line": 372307,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 29,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_security_group\" configuration",
+      "detail": "A aws_security_group resource named \"sg_95d436\" was already declared at main.tf:174872,1-42. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 372314,
+          "column": 1,
+          "byte": 9125983
+        },
+        "end": {
+          "line": 372314,
+          "column": 42,
+          "byte": 9126024
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_security_group\" \"sg_95d436\" {",
+        "start_line": 372314,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 41,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_vpc_security_group_ingress_rule\" configuration",
+      "detail": "A aws_vpc_security_group_ingress_rule resource named \"r_95d436\" was already declared at main.tf:174879,1-58. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 372321,
+          "column": 1,
+          "byte": 9126139
+        },
+        "end": {
+          "line": 372321,
+          "column": 58,
+          "byte": 9126196
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_vpc_security_group_ingress_rule\" \"r_95d436\" {",
+        "start_line": 372321,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 57,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_iam_role_policy\" configuration",
+      "detail": "A aws_iam_role_policy resource named \"p_95d436\" was already declared at main.tf:174888,1-42. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 372330,
+          "column": 1,
+          "byte": 9126405
+        },
+        "end": {
+          "line": 372330,
+          "column": 42,
+          "byte": 9126446
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_iam_role_policy\" \"p_95d436\" {",
+        "start_line": 372330,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 41,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_vpc\" configuration",
+      "detail": "A aws_vpc resource named \"v_fbf0c0\" was already declared at main.tf:296371,1-30. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 415441,
+          "column": 1,
+          "byte": 10183629
+        },
+        "end": {
+          "line": 415441,
+          "column": 30,
+          "byte": 10183658
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_vpc\" \"v_fbf0c0\" {",
+        "start_line": 415441,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 29,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_security_group\" configuration",
+      "detail": "A aws_security_group resource named \"sg_fbf0c0\" was already declared at main.tf:296378,1-42. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 415448,
+          "column": 1,
+          "byte": 10183793
+        },
+        "end": {
+          "line": 415448,
+          "column": 42,
+          "byte": 10183834
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_security_group\" \"sg_fbf0c0\" {",
+        "start_line": 415448,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 41,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_vpc_security_group_ingress_rule\" configuration",
+      "detail": "A aws_vpc_security_group_ingress_rule resource named \"r_fbf0c0\" was already declared at main.tf:296385,1-58. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 415455,
+          "column": 1,
+          "byte": 10183949
+        },
+        "end": {
+          "line": 415455,
+          "column": 58,
+          "byte": 10184006
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_vpc_security_group_ingress_rule\" \"r_fbf0c0\" {",
+        "start_line": 415455,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 57,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate resource \"aws_iam_role_policy\" configuration",
+      "detail": "A aws_iam_role_policy resource named \"p_fbf0c0\" was already declared at main.tf:296394,1-42. Resource names must be unique per type in each module.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 415464,
+          "column": 1,
+          "byte": 10184215
+        },
+        "end": {
+          "line": 415464,
+          "column": 42,
+          "byte": 10184256
+        }
+      },
+      "snippet": {
+        "context": null,
+        "code": "resource \"aws_iam_role_policy\" \"p_fbf0c0\" {",
+        "start_line": 415464,
+        "highlight_start_offset": 0,
+        "highlight_end_offset": 41,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate import configuration for \"aws_vpc.v_95d436\"",
+      "detail": "An import block for the resource \"aws_vpc.v_95d436\" was already declared at main.tf:174859,1-7. A resource can have only one import block.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 372302,
+          "column": 14,
+          "byte": 9125655
+        },
+        "end": {
+          "line": 372302,
+          "column": 30,
+          "byte": 9125671
+        }
+      },
+      "snippet": {
+        "context": "import",
+        "code": "  to       = aws_vpc.v_95d436",
+        "start_line": 372302,
+        "highlight_start_offset": 13,
+        "highlight_end_offset": 29,
+        "values": []
+      }
+    },
+    {
+      "severity": "error",
+      "summary": "Duplicate import configuration for \"aws_vpc.v_fbf0c0\"",
+      "detail": "An import block for the resource \"aws_vpc.v_fbf0c0\" was already declared at main.tf:296365,1-7. A resource can have only one import block.",
+      "range": {
+        "filename": "main.tf",
+        "start": {
+          "line": 415436,
+          "column": 14,
+          "byte": 10183465
+        },
+        "end": {
+          "line": 415436,
+          "column": 30,
+          "byte": 10183481
+        }
+      },
+      "snippet": {
+        "context": "import",
+        "code": "  to       = aws_vpc.v_fbf0c0",
+        "start_line": 415436,
+        "highlight_start_offset": 13,
+        "highlight_end_offset": 29,
+        "values": []
+      }
+    }
+  ]
+}

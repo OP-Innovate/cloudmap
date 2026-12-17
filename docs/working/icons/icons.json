@@ -1,0 +1,302 @@
+{
+ "organization": {
+  "title": "AWS Organizations",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/organization.svg",
+  "symbol": "ic-organization"
+ },
+ "account": {
+  "title": "AWS account",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/account.svg",
+  "symbol": "ic-account"
+ },
+ "management-account": {
+  "title": "Management account",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/management-account.svg",
+  "symbol": "ic-management-account"
+ },
+ "ou": {
+  "title": "Organizational unit",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/ou.svg",
+  "symbol": "ic-ou"
+ },
+ "account-group": {
+  "title": "AWS account (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/account-group.svg",
+  "symbol": "ic-account-group"
+ },
+ "vpc-group": {
+  "title": "VPC (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/vpc-group.svg",
+  "symbol": "ic-vpc-group"
+ },
+ "private-subnet": {
+  "title": "Private subnet (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/private-subnet.svg",
+  "symbol": "ic-private-subnet"
+ },
+ "public-subnet": {
+  "title": "Public subnet (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/public-subnet.svg",
+  "symbol": "ic-public-subnet"
+ },
+ "region-group": {
+  "title": "Region (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/region-group.svg",
+  "symbol": "ic-region-group"
+ },
+ "datacenter-group": {
+  "title": "Corporate data center (group)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/datacenter-group.svg",
+  "symbol": "ic-datacenter-group"
+ },
+ "aws-cloud": {
+  "title": "AWS Cloud",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/aws-cloud.svg",
+  "symbol": "ic-aws-cloud"
+ },
+ "tgw": {
+  "title": "Transit Gateway",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/tgw.svg",
+  "symbol": "ic-tgw"
+ },
+ "tgw-attachment": {
+  "title": "TGW route table attachment",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/tgw-attachment.svg",
+  "symbol": "ic-tgw-attachment"
+ },
+ "router": {
+  "title": "Route table / router",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/router.svg",
+  "symbol": "ic-router"
+ },
+ "igw": {
+  "title": "Internet gateway",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/igw.svg",
+  "symbol": "ic-igw"
+ },
+ "nat": {
+  "title": "NAT gateway",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/nat.svg",
+  "symbol": "ic-nat"
+ },
+ "eip": {
+  "title": "Elastic IP",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/eip.svg",
+  "symbol": "ic-eip"
+ },
+ "vpc-endpoint": {
+  "title": "VPC endpoint",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/vpc-endpoint.svg",
+  "symbol": "ic-vpc-endpoint"
+ },
+ "vpn-connection": {
+  "title": "Site-to-Site VPN connection",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/vpn-connection.svg",
+  "symbol": "ic-vpn-connection"
+ },
+ "vpn-gateway": {
+  "title": "VPN gateway",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/vpn-gateway.svg",
+  "symbol": "ic-vpn-gateway"
+ },
+ "alb": {
+  "title": "Application Load Balancer",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/alb.svg",
+  "symbol": "ic-alb"
+ },
+ "ec2-instance": {
+  "title": "EC2 instance",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/ec2-instance.svg",
+  "symbol": "ic-ec2-instance"
+ },
+ "rds": {
+  "title": "Amazon RDS",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/rds.svg",
+  "symbol": "ic-rds"
+ },
+ "s3-bucket": {
+  "title": "S3 bucket",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/s3-bucket.svg",
+  "symbol": "ic-s3-bucket"
+ },
+ "iam-role": {
+  "title": "IAM role",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/iam-role.svg",
+  "symbol": "ic-iam-role"
+ },
+ "iam-permissions": {
+  "title": "IAM permissions / policy",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/iam-permissions.svg",
+  "symbol": "ic-iam-permissions"
+ },
+ "identity-center": {
+  "title": "IAM Identity Center",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/identity-center.svg",
+  "symbol": "ic-identity-center"
+ },
+ "cloudtrail": {
+  "title": "CloudTrail",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/cloudtrail.svg",
+  "symbol": "ic-cloudtrail"
+ },
+ "guardduty": {
+  "title": "GuardDuty",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/guardduty.svg",
+  "symbol": "ic-guardduty"
+ },
+ "security-hub": {
+  "title": "Security Hub",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/security-hub.svg",
+  "symbol": "ic-security-hub"
+ },
+ "network-firewall": {
+  "title": "Network Firewall",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/network-firewall.svg",
+  "symbol": "ic-network-firewall"
+ },
+ "route53": {
+  "title": "Route 53",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/route53.svg",
+  "symbol": "ic-route53"
+ },
+ "hosted-zone": {
+  "title": "Route 53 hosted zone",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/hosted-zone.svg",
+  "symbol": "ic-hosted-zone"
+ },
+ "flow-logs": {
+  "title": "VPC flow logs",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/flow-logs.svg",
+  "symbol": "ic-flow-logs"
+ },
+ "internet": {
+  "title": "Internet",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/internet.svg",
+  "symbol": "ic-internet"
+ },
+ "internet-dark": {
+  "title": "Internet (dark)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/internet-dark.svg",
+  "symbol": "ic-internet-dark"
+ },
+ "users": {
+  "title": "Users",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/users.svg",
+  "symbol": "ic-users"
+ },
+ "users-dark": {
+  "title": "Users (dark)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/users-dark.svg",
+  "symbol": "ic-users-dark"
+ },
+ "client": {
+  "title": "Client",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/client.svg",
+  "symbol": "ic-client"
+ },
+ "firewall-generic": {
+  "title": "Firewall (generic)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/firewall-generic.svg",
+  "symbol": "ic-firewall-generic"
+ },
+ "generic-app": {
+  "title": "Generic application (SaaS / vendor)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/generic-app.svg",
+  "symbol": "ic-generic-app"
+ },
+ "globe": {
+  "title": "Globe (IP range)",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/globe.svg",
+  "symbol": "ic-globe"
+ },
+ "credentials": {
+  "title": "Credentials / trust",
+  "source": "AWS Architecture Icons 2026-07-31",
+  "file": "design/icons/aws/credentials.svg",
+  "symbol": "ic-credentials"
+ },
+ "okta": {
+  "title": "Okta",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/okta.svg",
+  "symbol": "ic-okta"
+ },
+ "github": {
+  "title": "GitHub",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/github.svg",
+  "symbol": "ic-github"
+ },
+ "githubactions": {
+  "title": "GitHub Actions",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/githubactions.svg",
+  "symbol": "ic-githubactions"
+ },
+ "datadog": {
+  "title": "Datadog",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/datadog.svg",
+  "symbol": "ic-datadog"
+ },
+ "snowflake": {
+  "title": "Snowflake",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/snowflake.svg",
+  "symbol": "ic-snowflake"
+ },
+ "google": {
+  "title": "Google Workspace",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/google.svg",
+  "symbol": "ic-google"
+ },
+ "statuspage": {
+  "title": "Statuspage",
+  "source": "Simple Icons (CC0)",
+  "file": "design/icons/vendor/statuspage.svg",
+  "symbol": "ic-statuspage"
+ }
+}

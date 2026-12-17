@@ -1,0 +1,1141 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "cmap-view/1",
+ "title": "cloudmap view model",
+ "type": "object",
+ "required": [
+  "schema",
+  "scan",
+  "org",
+  "planes",
+  "nodes",
+  "edges",
+  "globe",
+  "onprem",
+  "findings",
+  "paths",
+  "decisions",
+  "matrix",
+  "coverage"
+ ],
+ "properties": {
+  "schema": {
+   "const": "cmap-view/1"
+  },
+  "scan": {
+   "type": "object",
+   "required": [
+    "org_id",
+    "scan_id",
+    "scanned_at",
+    "regions_read",
+    "accounts_scanned",
+    "accounts_total",
+    "recon"
+   ],
+   "properties": {
+    "org_id": {
+     "type": "string"
+    },
+    "scan_id": {
+     "type": "string"
+    },
+    "scanned_at": {
+     "type": "string"
+    },
+    "inventory_sha256": {
+     "type": "string"
+    },
+    "partition": {
+     "type": "string"
+    },
+    "regions_read": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "regions_unknown": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "accounts_scanned": {
+     "type": "integer"
+    },
+    "accounts_total": {
+     "type": "integer"
+    },
+    "recon": {
+     "type": "object",
+     "required": [
+      "tier",
+      "non_aws_requests"
+     ],
+     "properties": {
+      "tier": {
+       "type": "string"
+      },
+      "non_aws_requests": {
+       "type": "integer"
+      },
+      "datasets": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "fallback_roles": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "role": {
+        "type": "string"
+       },
+       "session_policy": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "edge_ops": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "org": {
+   "type": "object",
+   "required": [
+    "root",
+    "ous",
+    "accounts"
+   ],
+   "properties": {
+    "root": {
+     "type": "object",
+     "required": [
+      "id",
+      "policies"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "policies": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "name",
+         "kind",
+         "effect"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "kind": {
+          "enum": [
+           "scp",
+           "rcp"
+          ]
+         },
+         "effect": {
+          "enum": [
+           "allow",
+           "deny"
+          ]
+         },
+         "summary": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "ous": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "name",
+       "parent"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "parent": {
+        "type": "string"
+       },
+       "policies": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "name",
+          "kind",
+          "effect"
+         ],
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "kind": {
+           "enum": [
+            "scp",
+            "rcp"
+           ]
+          },
+          "effect": {
+           "enum": [
+            "allow",
+            "deny"
+           ]
+          },
+          "summary": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "missing": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "accounts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "name",
+       "ou"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "ou": {
+        "type": "string"
+       },
+       "email_fp": {
+        "type": "string"
+       },
+       "is_management": {
+        "type": "boolean"
+       },
+       "delegated_admin": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "tags": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "planes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "order"
+    ],
+    "properties": {
+     "id": {
+      "enum": [
+       "identity",
+       "network",
+       "accounts",
+       "data"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "order": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "nodes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "icon",
+     "name",
+     "plane",
+     "layers"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "icon": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "plane": {
+      "enum": [
+       "identity",
+       "network",
+       "accounts",
+       "data"
+      ]
+     },
+     "account": {
+      "type": "string"
+     },
+     "region": {
+      "type": "string"
+     },
+     "vpc": {
+      "type": "string"
+     },
+     "subnet": {
+      "type": "string"
+     },
+     "cidr": {
+      "type": "string"
+     },
+     "layers": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "accounts",
+        "network",
+        "identity",
+        "outside",
+        "data",
+        "findings",
+        "recon",
+        "resolver",
+        "detail"
+       ]
+      }
+     },
+     "attrs": {
+      "type": "object"
+     },
+     "evidence": {
+      "type": "object",
+      "properties": {
+       "table": {
+        "type": "string"
+       },
+       "rowid": {}
+      }
+     },
+     "short": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "edges": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "from",
+     "to",
+     "layers"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "tgw_attachment",
+       "internet",
+       "vpn",
+       "endpoint",
+       "nat_egress",
+       "trust",
+       "sso_assignment",
+       "data_access",
+       "grant",
+       "latent",
+       "route_assoc",
+       "hierarchy",
+       "pin",
+       "dns"
+      ]
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "directed": {
+      "type": "boolean"
+     },
+     "layers": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "accounts",
+        "network",
+        "identity",
+        "outside",
+        "data",
+        "findings",
+        "recon",
+        "resolver",
+        "detail"
+       ]
+      }
+     },
+     "label": {
+      "type": "string"
+     },
+     "routes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "dest": {
+         "type": "string"
+        },
+        "target": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "gate": {
+      "type": "object",
+      "properties": {
+       "state": {
+        "enum": [
+         "pass",
+         "fail",
+         "unknown"
+        ]
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     },
+     "tunnel": {
+      "type": "integer"
+     },
+     "unused": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "globe": {
+   "type": "object",
+   "required": [
+    "regions"
+   ],
+   "properties": {
+    "regions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "party",
+       "label",
+       "kind",
+       "recon_class",
+       "footprint",
+       "layers"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "party": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "identity",
+         "data",
+         "recon",
+         "network"
+        ]
+       },
+       "recon_class": {
+        "enum": [
+         "OURS",
+         "NAMED",
+         "VENDOR",
+         "CLOUD_RANGE",
+         "SPECIAL",
+         "UNIDENTIFIED"
+        ]
+       },
+       "footprint": {
+        "type": "number",
+        "minimum": 0
+       },
+       "icon": {
+        "type": "string"
+       },
+       "connector": {
+        "enum": [
+         "none",
+         "later",
+         "available"
+        ]
+       },
+       "layers": {
+        "type": "array",
+        "items": {
+         "enum": [
+          "accounts",
+          "network",
+          "identity",
+          "outside",
+          "data",
+          "findings",
+          "recon",
+          "resolver",
+          "detail"
+         ]
+        }
+       },
+       "footprint_why": {
+        "type": "string"
+       },
+       "attrs": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "size_rule": {
+     "type": "string"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "accounts",
+       "network",
+       "identity",
+       "outside",
+       "data",
+       "findings",
+       "recon",
+       "resolver",
+       "detail"
+      ]
+     }
+    }
+   }
+  },
+  "onprem": {
+   "type": "object",
+   "required": [
+    "id",
+    "name",
+    "cidrs",
+    "vpn"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cidrs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "icon": {
+     "type": "string"
+    },
+    "future": {
+     "type": "boolean"
+    },
+    "vpn": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "tunnels": {
+        "type": "integer"
+       },
+       "to_node": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "accounts",
+       "network",
+       "identity",
+       "outside",
+       "data",
+       "findings",
+       "recon",
+       "resolver",
+       "detail"
+      ]
+     }
+    },
+    "recon_class": {
+     "enum": [
+      "OURS",
+      "NAMED",
+      "VENDOR",
+      "CLOUD_RANGE",
+      "SPECIAL",
+      "UNIDENTIFIED"
+     ]
+    },
+    "attrs": {
+     "type": "object"
+    }
+   }
+  },
+  "findings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "check",
+     "severity",
+     "title",
+     "node"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "check": {
+      "type": "string"
+     },
+     "severity": {
+      "enum": [
+       "critical",
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "node": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "decision": {
+      "type": "string"
+     },
+     "region": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "paths": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "severity",
+     "title",
+     "steps",
+     "edges"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "severity": {
+      "enum": [
+       "critical",
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "edges": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "story": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "decisions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "question",
+     "verdict",
+     "layers",
+     "sets"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string"
+     },
+     "principal": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string"
+     },
+     "resource": {
+      "type": "string"
+     },
+     "verdict": {
+      "enum": [
+       "ALLOW",
+       "DENY",
+       "CONDITIONAL"
+      ]
+     },
+     "condition": {
+      "type": "string"
+     },
+     "explanation": {
+      "type": "string"
+     },
+     "layers": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "order": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "level": {
+         "type": "string"
+        },
+        "statement": {
+         "type": "string"
+        },
+        "effect": {
+         "enum": [
+          "allow",
+          "deny",
+          "no-match",
+          "conditional",
+          "not-applicable"
+         ]
+        },
+        "detail": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "sets": {
+      "type": "object",
+      "properties": {
+       "satisfies": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "does_not": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "unknown": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "not_bound": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "involved": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "edge_sets": {
+      "type": "object",
+      "properties": {
+       "satisfies": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "does_not": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "unknown": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "not_bound": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "involved": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "notes": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "via": {
+      "type": "string"
+     },
+     "account": {
+      "type": "string"
+     },
+     "condition_context": {
+      "type": "string"
+     },
+     "ou_path": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "satisfied_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "not_satisfied_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "matrix": {
+   "type": "object",
+   "required": [
+    "rows",
+    "cols",
+    "cells"
+   ],
+   "properties": {
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "label",
+       "kind",
+       "ref"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "party",
+         "principal",
+         "workload"
+        ]
+       },
+       "ref": {
+        "type": "string"
+       },
+       "recon_class": {
+        "type": "string"
+       },
+       "findings": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "decision_lens": {
+        "type": "object",
+        "additionalProperties": {
+         "enum": [
+          "satisfies",
+          "does_not",
+          "unknown",
+          "not_bound",
+          "involved"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "cols": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "label",
+       "kind",
+       "ref"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "account",
+         "jewel"
+        ]
+       },
+       "ref": {
+        "type": "string"
+       },
+       "ou": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "cells": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "row",
+       "col",
+       "verdict"
+      ],
+      "properties": {
+       "row": {
+        "type": "string"
+       },
+       "col": {
+        "type": "string"
+       },
+       "verdict": {
+        "enum": [
+         "allow",
+         "conditional",
+         "deny",
+         "none"
+        ]
+       },
+       "paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "note": {
+        "type": "string"
+       },
+       "glyph": {
+        "enum": [
+         "latent",
+         "transit",
+         "home",
+         "unknown"
+        ]
+       },
+       "tag": {
+        "type": "string"
+       },
+       "severity": {
+        "enum": [
+         "critical",
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       "decision": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "coverage": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "scope",
+     "status"
+    ],
+    "properties": {
+     "scope": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "partial",
+       "denied",
+       "unknown",
+       "not_enabled"
+      ]
+     },
+     "reason": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "ref": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "layout_hints": {
+   "type": "object"
+  }
+ }
+}

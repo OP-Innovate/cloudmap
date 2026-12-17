@@ -1,0 +1,20 @@
+duckdb 2.0.0 | resources: 2639
+json via duckdb: [('AWS::EC2::SecurityGroup', 624, 1295), ('AWS::EC2::Instance', 500, 1290), ('AWS::EC2::Subnet', 420, 1288)]
+Traceback (most recent call last):
+  File "<stdin>", line 9, in <module>
+_duckdb.Error: Failed to prepare query "SELECT ROWID FROM "edge"": no such column: ROWID
+[default] edge: Failed to prepare query "SELECT ROWID FROM "edge"": no such column: ROWID
+[SET threads=1] edge: Failed to prepare query "SELECT ROWID FROM "edge"": no such column: ROWID
+[SET sqlite_all_varchar=true] edge: Failed to prepare query "SELECT ROWID FROM "edge"": no such column: ROWID
+sqlite_query(): Binder Error: Failed to find attached database "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/36
+sqlite_scan(): (2479,)
+sqlite functions: ['sqlite_attach', 'sqlite_query', 'sqlite_scan']
+OK   SELECT * FROM inv.edge LIMIT 1 -> [('AWS::EC2::Instance|aws|111122223333|ap-southeast-2|instance-31665a1a04457bea8
+OK   SELECT src_uid FROM inv.edge WHERE rel='in_vpc' LIMIT 1 -> [('AWS::EC2::NetworkAcl|aws|111122223333|ap-northeast-1|networkacl-0b46486ec450a
+FAIL SELECT count(*) FROM (SELECT src_uid FROM inv.edge) -> Failed to prepare query "SELECT ROWID FROM "edge"": no such column: ROWID
+FAIL SELECT count(*) FROM inv.attr -> Failed to prepare query "SELECT ROWID FROM "attr"": no such column: ROWID
+FAIL SELECT count(*) FROM inv.collection_attempt -> Failed to prepare query "SELECT ROWID FROM "collection_attempt"": no such column: ROWID
+OK   SELECT count(*) FROM inv.api_call -> [(544,)]
+OK   SELECT count(*) FROM inv.resource -> [(2639,)]
+OK   SELECT count(*) FROM sqlite_query('inv', 'SELECT * FROM edge') -> [(2479,)]
+OK   SELECT r.resource_type, count(*) FROM inv.resource r JOIN sqlite_query -> [('AWS::EC2::SecurityGroup', 624), ('AWS::EC2::Instance', 500)]

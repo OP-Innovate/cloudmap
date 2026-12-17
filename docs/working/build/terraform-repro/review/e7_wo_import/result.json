@@ -1,0 +1,32 @@
+{
+ "A": {
+  "plan_rc": 0,
+  "tail": [
+   "        password_wo                           = (write-only attribute)",
+   "      + password_wo_version                   = 1",
+   "Plan: 1 to import, 0 to add, 1 to change, 0 to destroy."
+  ],
+  "actions": [
+   "update"
+  ],
+  "importing": true,
+  "changed_attrs": [
+   "apply_immediately",
+   "password_wo_version"
+  ],
+  "canary_in_plan_json": false
+ },
+ "B": {
+  "plan_rc": 0,
+  "tail": [
+   "        password_wo                           = (write-only attribute)",
+   "Plan: 1 to import, 0 to add, 0 to change, 0 to destroy."
+  ],
+  "actions": [
+   "no-op"
+  ],
+  "importing": true,
+  "changed_attrs": [],
+  "canary_in_plan_json": false
+ }
+}

@@ -1,0 +1,41 @@
+    <div class="scope-bar">
+      <div class="seg scope" role="group" aria-label="Map scope">
+        <button type="button" data-scope="org" aria-pressed="true">Organization · 8 accounts</button>
+        <button type="button" data-scope="acct" aria-pressed="false">Account · prod</button>
+      </div>
+      <span class="crumb" id="crumb">Organization · o-a1b2c3d4e5 · 8 accounts</span>
+    </div>
+    <div class="ciso" id="tiles-org" aria-label="Executive summary for the sample organization">
+      <div class="tile"><span class="k">Critical · high</span><span class="v"><b class="t-crit">3</b><i>/</i><b class="t-high">7</b></span><span class="s">10 findings across the organization</span></div>
+      <div class="tile"><span class="k">Accounts scanned</span><span class="v">8<small>/ 8</small></span><span class="s">through one read-only hub role</span></div>
+      <div class="tile"><span class="k">External parties</span><span class="v">9</span><span class="s">1 unidentified · 1 vendor without ExternalId</span></div>
+      <div class="tile"><span class="k">Cross-boundary paths</span><span class="v">5</span><span class="s">3 end in admin or prod data</span></div>
+    </div>
+    <div class="ciso" id="tiles-acct" aria-label="Executive summary for the sample prod account">
+      <div class="tile"><span class="k">Critical · high</span><span class="v"><b class="t-crit">3</b><i>/</i><b class="t-high">5</b></span><span class="s">13 findings in this account</span></div>
+      <div class="tile"><span class="k">Internet-exposed</span><span class="v">6</span><span class="s">resources reachable from 0.0.0.0/0</span></div>
+      <div class="tile"><span class="k">Attack paths</span><span class="v">4</span><span class="s">2 end in full account control</span></div>
+      <div class="tile"><span class="k">Detection coverage</span><span class="v">1<small>/ 3</small></span><span class="s">org trail on · GuardDuty off here · flow logs off</span></div>
+    </div>
+    <div class="map-frame" id="frame-org">
+      <div class="map-toolbar">
+        <div class="seg" id="seg-org" role="group" aria-label="Organization map view"></div>
+        <span class="sample">sample data · invented organization</span>
+      </div>
+      <div class="map-scroll"><svg id="orgmap" class="cmap" viewBox="0 0 1200 910" role="group" aria-label="Interactive map of a sample AWS organization with a Transit Gateway hub"></svg></div>
+      <div class="map-panels">
+        <div class="panel" id="org-detail" aria-live="polite"></div>
+        <div class="panel" id="org-context"></div>
+      </div>
+    </div>
+    <div class="map-frame" id="frame-acct">
+      <div class="map-toolbar">
+        <div class="seg" id="seg-acct" role="group" aria-label="Account map view"></div>
+        <span class="sample">sample data · prod account of the invented organization</span>
+      </div>
+      <div class="map-scroll"><svg id="envmap" class="cmap" viewBox="0 0 1200 660" role="group" aria-label="Interactive map of the sample prod account"></svg></div>
+      <div class="map-panels">
+        <div class="panel" id="acct-detail" aria-live="polite"></div>
+        <div class="panel" id="acct-context"></div>
+      </div>
+    </div>

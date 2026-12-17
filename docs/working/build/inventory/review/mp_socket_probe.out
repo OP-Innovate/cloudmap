@@ -1,0 +1,6 @@
+3.13.15 spawn OK [0, 1, 4, 9]
+3.13.15 forkserver FAILED: Blocked socket blocked: args=(<AddressFamily.AF_UNIX: 1>,) kwargs={}
+3.13.15 fork OK [0, 1, 4, 9]
+3.14.7 spawn OK [0, 1, 4, 9]
+3.14.7 forkserver FAILED: Blocked socket blocked: args=(<AddressFamily.AF_UNIX: 1>,) kwargs={}
+3.14.7 fork OK [0, 1, 4, 9]

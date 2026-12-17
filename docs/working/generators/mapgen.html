@@ -1,0 +1,40 @@
+    <div class="dz-rec mg-decision" id="map-decision"><span class="k">Your decision · 20 Nov 2026</span>
+      <p><b>The 3D stack is the default map, and Explorer and the reachability matrix are additional views.</b> All three are generated from one intermediate file by one generator. The other designs stay below as archived options in case you change your mind.</p></div>
+    <div class="sub">How the mapper produces the three views</div>
+    <div class="mg-flow" role="img" aria-label="Pipeline: sealed inventory and derived.db feed the view-model builder, which writes one view.json file; the generator reads it and renders the 3D stack, Explorer and Matrix into one offline HTML file">
+      <div class="mg-step"><span class="k">Input</span><b>Sealed inventory</b><span>&lt;org&gt;-&lt;scan&gt;.cmap.sqlite, plus derived.db (findings, paths, resolver residuals, recon, coverage)</span></div>
+      <div class="mg-arrow" aria-hidden="true">→</div>
+      <div class="mg-step"><span class="k">Step 1</span><b>View-model builder</b><span>cloudmap map: one read-only pass that turns the inventory into the drawing model, with no layout decisions baked in</span></div>
+      <div class="mg-arrow" aria-hidden="true">→</div>
+      <div class="mg-step mg-file"><span class="k">Intermediate file</span><b>&lt;scan&gt;.view.json</b><span>schema cmap-view/1, deterministic and diffable. The one source for every view</span></div>
+      <div class="mg-arrow" aria-hidden="true">→</div>
+      <div class="mg-step"><span class="k">Step 2</span><b>Generator</b><span>reads only view.json, never AWS and never the inventory, and renders the views it is asked for</span></div>
+      <div class="mg-arrow" aria-hidden="true">→</div>
+      <div class="mg-step"><span class="k">Output</span><b>One offline HTML</b><span>3D stack (default) · Explorer · Matrix, with selection shared between them</span></div>
+    </div>
+    <div class="cmp-cols">
+      <div>
+        <div class="sub">What view.json holds (cmap-view/1)</div>
+        <ul class="gap-list">
+          <li><b>scan</b>: org ID, scan ID, time, sealed-inventory hash, regions read and coverage, and recon dataset dates ("0 non-AWS requests").</li>
+          <li><b>planes</b>: identity, network, accounts and data, each with its nodes. <b>globe</b>: the WWW body plus outside parties as regions, each with kind (identity, data, recon, network), recon class and scanned footprint. <b>onprem</b>: VPN peers and advertised ranges (placeholder interior for the future connector).</li>
+          <li><b>nodes</b>: id, type, official icon key, name, account, OU path, region, VPC or subnet, CIDR, layer tokens, findings and a source reference back to the inventory row (evidence).</li>
+          <li><b>edges</b>: id, connection type from the shared palette (TGW attachment, internet path, VPN, endpoint, NAT egress, trust, SSO assignment, data access, grant, latent), from and to, direction, route entries and a gate (allowed, blocked or unknown).</li>
+          <li><b>org</b>: the OU tree with SCPs and RCPs attached per level and the effective stack per account (feeds the expanded Accounts plane).</li>
+          <li><b>paths</b>: ranked attack paths. <b>findings</b>: checks with severity. <b>decisions</b>: resolver verdicts with satisfies, does-not, unknown and not-bound sets per condition.</li>
+          <li><b>matrix</b>: rows (outside parties, principals), columns (accounts, crown jewels) and cells with verdict glyph, path count and links to the path IDs.</li>
+          <li><b>layout hints</b>: optional, computed (OU packing, plane order, globe sides). A viewer's own arrangement stays in their browser and is never written back.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="sub">One generator, three views, shared state</div>
+        <ul class="gap-list">
+          <li><b>3D stack</b> (default): planes, the globe and on-prem, layers and presets, region tour, arrange, expand-a-plane (OU tree), fly-to and the resolver mode.</li>
+          <li><b>Explorer</b>: the flat, focus-and-context sheet. Route tables, security groups, the OU and SCP chain and the eight-layer resolver. It is also the print and PDF view, and the stack's "focus one plane" rendering.</li>
+          <li><b>Matrix</b>: who reaches what across 300 accounts. A real table for screen readers, exportable to CSV and diffable between scans.</li>
+          <li><b>Linked selection</b>: picking a node, path, finding or matrix cell in any view selects it in the others. "Show on stack" flies the 3D camera to it.</li>
+          <li><b>CLI</b>: <code>cloudmap map scan.cmap.sqlite --views stack,explorer,matrix</code> writes the HTML. <code>--export-view view.json</code> writes the intermediate file. <code>cloudmap map --from view.json</code> renders without the inventory, for sharing a redacted view.</li>
+          <li><b>Archived designs</b> (chart, zones, metro, radial, prototype) can return as extra renderers of the same view.json, without touching the scanner.</li>
+        </ul>
+      </div>
+    </div>

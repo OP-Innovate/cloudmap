@@ -1,0 +1,382 @@
+{
+ "ec2:DescribeVpnConnections": {
+  "sensitive": [
+   ".VpnConnections[].Options.TunnelOptions[].PreSharedKey",
+   ".VpnConnections[].CustomerGatewayConfiguration"
+  ],
+  "named_not_sensitive": [
+   ".VpnConnections[].PreSharedKeyArn"
+  ]
+ },
+ "directconnect:DescribeVirtualInterfaces": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".nextToken"
+  ]
+ },
+ "cognito-idp:DescribeUserPoolClient": {
+  "sensitive": [
+   ".UserPoolClient.ClientId",
+   ".UserPoolClient.ClientSecret"
+  ],
+  "named_not_sensitive": [
+   ".UserPoolClient.RefreshTokenValidity",
+   ".UserPoolClient.AccessTokenValidity",
+   ".UserPoolClient.IdTokenValidity",
+   ".UserPoolClient.TokenValidityUnits",
+   ".UserPoolClient.TokenValidityUnits.AccessToken",
+   ".UserPoolClient.TokenValidityUnits.IdToken",
+   ".UserPoolClient.TokenValidityUnits.RefreshToken",
+   ".UserPoolClient.AnalyticsConfiguration.UserDataShared"
+  ]
+ },
+ "cognito-idp:DescribeIdentityProvider": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".IdentityProvider.ProviderDetails"
+  ]
+ },
+ "cognito-idp:ListUsers": {
+  "sensitive": [
+   ".Users[].Username",
+   ".Users[].Attributes[].Value"
+  ],
+  "named_not_sensitive": [
+   ".PaginationToken"
+  ]
+ },
+ "appsync:ListApiKeys": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".nextToken"
+  ]
+ },
+ "lambda:ListFunctions": {
+  "sensitive": [
+   ".Functions[].Environment.Variables",
+   ".Functions[].Environment.Variables{}",
+   ".Functions[].Environment.Error.Message",
+   ".Functions[].ImageConfigResponse.Error.Message",
+   ".Functions[].RuntimeVersionConfig.Error.Message"
+  ],
+  "named_not_sensitive": [
+   ".Functions[].Environment",
+   ".Functions[].CapacityProviderConfig.LambdaManagedInstancesCapacityProviderConfig.PerExecutionEnvironmentMaxConcurrency",
+   ".Functions[].CapacityProviderConfig.LambdaManagedInstancesCapacityProviderConfig.ExecutionEnvironmentMemoryGiBPerVCpu"
+  ]
+ },
+ "lambda:GetFunctionConfiguration": {
+  "sensitive": [
+   ".Environment.Variables",
+   ".Environment.Variables{}",
+   ".Environment.Error.Message",
+   ".ImageConfigResponse.Error.Message",
+   ".RuntimeVersionConfig.Error.Message"
+  ],
+  "named_not_sensitive": [
+   ".Environment",
+   ".CapacityProviderConfig.LambdaManagedInstancesCapacityProviderConfig.PerExecutionEnvironmentMaxConcurrency",
+   ".CapacityProviderConfig.LambdaManagedInstancesCapacityProviderConfig.ExecutionEnvironmentMemoryGiBPerVCpu"
+  ]
+ },
+ "ec2:DescribeLaunchTemplateVersions": {
+  "sensitive": [
+   ".LaunchTemplateVersions[].LaunchTemplateData.UserData"
+  ],
+  "named_not_sensitive": [
+   ".LaunchTemplateVersions[].LaunchTemplateData.MetadataOptions.HttpTokens",
+   ".NextToken"
+  ]
+ },
+ "ec2:DescribeSpotFleetRequests": {
+  "sensitive": [
+   ".SpotFleetRequestConfigs[].SpotFleetRequestConfig.LaunchSpecifications[].UserData"
+  ],
+  "named_not_sensitive": [
+   ".NextToken",
+   ".SpotFleetRequestConfigs[].SpotFleetRequestConfig.ClientToken"
+  ]
+ },
+ "ec2:DescribeSpotInstanceRequests": {
+  "sensitive": [
+   ".SpotInstanceRequests[].LaunchSpecification.UserData"
+  ],
+  "named_not_sensitive": [
+   ".NextToken"
+  ]
+ },
+ "autoscaling:DescribeLaunchConfigurations": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".LaunchConfigurations",
+   ".LaunchConfigurations[].UserData",
+   ".LaunchConfigurations[].MetadataOptions.HttpTokens",
+   ".NextToken"
+  ]
+ },
+ "ecs:DescribeTaskDefinition": {
+  "sensitive": [
+   ".taskDefinition.containerDefinitions[].repositoryCredentials",
+   ".taskDefinition.containerDefinitions[].environment"
+  ],
+  "named_not_sensitive": [
+   ".taskDefinition",
+   ".taskDefinition.containerDefinitions[].linuxParameters"
+  ]
+ },
+ "ecs:DescribeTasks": {
+  "sensitive": [
+   ".tasks[].overrides.containerOverrides[].environment"
+  ],
+  "named_not_sensitive": []
+ },
+ "codebuild:BatchGetProjects": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".projects[].environment.environmentVariables",
+   ".projects[].environment.registryCredential",
+   ".projects[].environment.imagePullCredentialsType",
+   ".projects[].webhook.lastModifiedSecret"
+  ]
+ },
+ "batch:DescribeJobDefinitions": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".jobDefinitions[].containerProperties.linuxParameters",
+   ".jobDefinitions[].containerProperties.repositoryCredentials",
+   ".jobDefinitions[].nodeProperties.nodeRangeProperties[].container.linuxParameters",
+   ".jobDefinitions[].nodeProperties.nodeRangeProperties[].container.repositoryCredentials",
+   ".jobDefinitions[].nodeProperties.nodeRangeProperties[].ecsProperties.taskProperties[].containers[].linuxParameters",
+   ".jobDefinitions[].nodeProperties.nodeRangeProperties[].ecsProperties.taskProperties[].containers[].repositoryCredentials",
+   ".jobDefinitions[].nodeProperties.nodeRangeProperties[].eksProperties.podProperties.imagePullSecrets",
+   ".jobDefinitions[].ecsProperties.taskProperties[].containers[].linuxParameters"
+  ]
+ },
+ "apprunner:DescribeService": {
+  "sensitive": [
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.BuildCommand",
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.StartCommand",
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.RuntimeEnvironmentVariables{}",
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.RuntimeEnvironmentSecrets{}",
+   ".Service.SourceConfiguration.ImageRepository.ImageConfiguration.RuntimeEnvironmentVariables{}",
+   ".Service.SourceConfiguration.ImageRepository.ImageConfiguration.StartCommand",
+   ".Service.SourceConfiguration.ImageRepository.ImageConfiguration.RuntimeEnvironmentSecrets{}"
+  ],
+  "named_not_sensitive": [
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.RuntimeEnvironmentVariables",
+   ".Service.SourceConfiguration.CodeRepository.CodeConfiguration.CodeConfigurationValues.RuntimeEnvironmentSecrets",
+   ".Service.SourceConfiguration.ImageRepository.ImageConfiguration.RuntimeEnvironmentVariables",
+   ".Service.SourceConfiguration.ImageRepository.ImageConfiguration.RuntimeEnvironmentSecrets"
+  ]
+ },
+ "elasticbeanstalk:DescribeConfigurationSettings": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".ConfigurationSettings[].EnvironmentName"
+  ]
+ },
+ "cloudfront:GetDistributionConfig": {
+  "sensitive": [
+   ".DistributionConfig.Origins.Items[].CustomHeaders.Items[].HeaderValue",
+   ".DistributionConfig.Comment",
+   ".DistributionConfig.TenantConfig.ParameterDefinitions[].Definition.StringSchema.Comment"
+  ],
+  "named_not_sensitive": [
+   ".DistributionConfig.Origins.Items[].Id",
+   ".DistributionConfig.OriginGroups.Items[].Id",
+   ".DistributionConfig.TenantConfig.ParameterDefinitions[].Definition",
+   ".DistributionConfig.ConnectionFunctionAssociation.Id"
+  ]
+ },
+ "cloudfront:ListDistributions": {
+  "sensitive": [
+   ".DistributionList.Items[].Origins.Items[].CustomHeaders.Items[].HeaderValue",
+   ".DistributionList.Items[].Comment"
+  ],
+  "named_not_sensitive": [
+   ".DistributionList.Items[].Id",
+   ".DistributionList.Items[].Origins.Items[].Id",
+   ".DistributionList.Items[].OriginGroups.Items[].Id",
+   ".DistributionList.Items[].ConnectionFunctionAssociation.Id"
+  ]
+ },
+ "apigateway:GetStages": {
+  "sensitive": [],
+  "named_not_sensitive": []
+ },
+ "events:ListTargetsByRule": {
+  "sensitive": [
+   ".Targets[].RedshiftDataParameters.Sql",
+   ".Targets[].RedshiftDataParameters.Sqls",
+   ".Targets[].AppSyncParameters.GraphQLOperation"
+  ],
+  "named_not_sensitive": [
+   ".Targets[].Id",
+   ".Targets[].Input",
+   ".Targets[].KinesisParameters",
+   ".Targets[].RunCommandParameters",
+   ".Targets[].EcsParameters",
+   ".Targets[].BatchParameters",
+   ".Targets[].BatchParameters.JobDefinition",
+   ".Targets[].SqsParameters"
+  ]
+ },
+ "sagemaker:DescribeModel": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".PrimaryContainer.ImageConfig.RepositoryAuthConfig.RepositoryCredentialsProviderArn",
+   ".PrimaryContainer.Environment",
+   ".Containers[].ImageConfig.RepositoryAuthConfig.RepositoryCredentialsProviderArn",
+   ".Containers[].Environment",
+   ".DeploymentRecommendation.RealTimeInferenceRecommendations[].Environment"
+  ]
+ },
+ "emr:DescribeCluster": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".Cluster.Id",
+   ".Cluster.Configurations",
+   ".Cluster.Configurations[].Configurations",
+   ".Cluster.KerberosAttributes.KdcAdminPassword",
+   ".Cluster.KerberosAttributes.CrossRealmTrustPrincipalPassword",
+   ".Cluster.KerberosAttributes.ADDomainJoinPassword"
+  ]
+ },
+ "glue:GetJobs": {
+  "sensitive": [
+   ".Jobs[].CodeGenConfigurationNodes"
+  ],
+  "named_not_sensitive": [
+   ".Jobs[].CodeGenConfigurationNodes{}.DropNullFields.NullTextList[].Datatype.Id",
+   ".Jobs[].CodeGenConfigurationNodes{}.PIIDetection.DetectionParameters",
+   ".Jobs[].CodeGenConfigurationNodes{}.DynamicTransform.Parameters",
+   ".Jobs[].CodeGenConfigurationNodes{}.Recipe.RecipeSteps[].Action.Parameters",
+   ".Jobs[].SourceControlDetails.AuthToken",
+   ".NextToken"
+  ]
+ },
+ "ssm:ListCommands": {
+  "sensitive": [
+   ".Commands[].Parameters"
+  ],
+  "named_not_sensitive": [
+   ".NextToken"
+  ]
+ },
+ "sns:ListEndpointsByPlatformApplication": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".NextToken"
+  ]
+ },
+ "sns:ListSubscriptions": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".NextToken"
+  ]
+ },
+ "identitystore:ListUsers": {
+  "sensitive": [
+   ".Users[].UserName",
+   ".Users[].ExternalIds[].Issuer",
+   ".Users[].ExternalIds[].Id",
+   ".Users[].Name.Formatted",
+   ".Users[].Name.FamilyName",
+   ".Users[].Name.GivenName",
+   ".Users[].Name.MiddleName",
+   ".Users[].Name.HonorificPrefix"
+  ],
+  "named_not_sensitive": [
+   ".Users[].Emails",
+   ".Users[].PhoneNumbers",
+   ".NextToken"
+  ]
+ },
+ "quicksight:DescribeAssetBundleExportJob": {
+  "sensitive": [
+   ".DownloadUrl"
+  ],
+  "named_not_sensitive": []
+ },
+ "security-ir:GetCaseAttachmentDownloadUrl": {
+  "sensitive": [
+   ".attachmentPresignedUrl"
+  ],
+  "named_not_sensitive": []
+ },
+ "sts:AssumeRole": {
+  "sensitive": [
+   ".Credentials.SecretAccessKey"
+  ],
+  "named_not_sensitive": [
+   ".Credentials",
+   ".Credentials.SessionToken",
+   ".SessionTokenUtilization",
+   ".SessionTokenSize"
+  ]
+ },
+ "cloudformation:DescribeStacks": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".Stacks[].Parameters",
+   ".NextToken"
+  ]
+ },
+ "amplify:ListApps": {
+  "sensitive": [
+   ".apps[].basicAuthCredentials",
+   ".apps[].buildSpec",
+   ".apps[].autoBranchCreationConfig.basicAuthCredentials",
+   ".apps[].autoBranchCreationConfig.buildSpec"
+  ],
+  "named_not_sensitive": [
+   ".apps[].environmentVariables",
+   ".apps[].autoBranchCreationConfig.environmentVariables",
+   ".apps[].autoBranchCreationConfig.pullRequestEnvironmentName",
+   ".nextToken"
+  ]
+ },
+ "dms:DescribeEndpoints": {
+  "sensitive": [
+   ".Endpoints[].MongoDbSettings.Password",
+   ".Endpoints[].KafkaSettings.SslClientKeyPassword",
+   ".Endpoints[].KafkaSettings.SaslPassword",
+   ".Endpoints[].RedshiftSettings.Password",
+   ".Endpoints[].PostgreSQLSettings.Password",
+   ".Endpoints[].MySQLSettings.Password",
+   ".Endpoints[].OracleSettings.AsmPassword",
+   ".Endpoints[].OracleSettings.Password"
+  ],
+  "named_not_sensitive": [
+   ".Endpoints[].ExternalTableDefinition",
+   ".Endpoints[].S3Settings.ExternalTableDefinition",
+   ".Endpoints[].MongoDbSettings.SecretsManagerAccessRoleArn",
+   ".Endpoints[].MongoDbSettings.SecretsManagerSecretId",
+   ".Endpoints[].RedshiftSettings.SecretsManagerAccessRoleArn",
+   ".Endpoints[].RedshiftSettings.SecretsManagerSecretId",
+   ".Endpoints[].PostgreSQLSettings.SecretsManagerAccessRoleArn",
+   ".Endpoints[].PostgreSQLSettings.SecretsManagerSecretId"
+  ]
+ },
+ "account:GetAlternateContact": {
+  "sensitive": [
+   ".AlternateContact.Name",
+   ".AlternateContact.Title",
+   ".AlternateContact.EmailAddress",
+   ".AlternateContact.PhoneNumber"
+  ],
+  "named_not_sensitive": []
+ },
+ "cognito-idp:ListUserImportJobs": {
+  "sensitive": [],
+  "named_not_sensitive": [
+   ".UserImportJobs[].PreSignedUrl",
+   ".UserImportJobs[].PasswordHashingAlgorithm",
+   ".PaginationToken"
+  ]
+ },
+ "datapipeline:GetPipelineDefinition": {
+  "sensitive": [],
+  "named_not_sensitive": []
+ }
+}

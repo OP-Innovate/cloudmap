@@ -1,0 +1,443 @@
+"""The one call wrapper. Every AWS call of a scan goes through CallEngine.execute():
+
+  memoised lookup in the work queue -> circuit breaker -> time budget -> per-principal attempts (planner order,
+  deny cache) -> token bucket -> botocore paginator (pages merged) -> outcome classification -> outer retries on
+  throttling -> capture-time redaction -> one idempotent commit -> operation ledger.
+
+It never raises for AWS-side problems: the collector receives a dict (ok) or a CallError.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import threading
+import time
+from dataclasses import dataclass, field
+
+from botocore import xform_name
+from botocore.exceptions import (BotoCoreError, ClientError, ConnectTimeoutError, EndpointConnectionError,
+                                 NoCredentialsError, ParamValidationError, ReadTimeoutError, UnknownServiceError)
+
+from ..collectors.base import Call, CallError
+from .guard import ReadOnlyViolation
+from .offline import OfflineViolation
+from .queue import canon_dumps, unit_key
+
+DENIED = {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "AuthorizationError",
+          "UnauthorizedException", "Forbidden", "AuthorizationErrorException", "NotAuthorized",
+          "AccessDeniedForDependencyException", "InsufficientPermissionsException"}
+THROTTLED = {"Throttling", "ThrottlingException", "ThrottledException", "RequestLimitExceeded", "TooManyRequestsException",
+             "SlowDown", "RequestThrottled", "RequestThrottledException", "ProvisionedThroughputExceededException",
+             "BandwidthLimitExceeded", "LimitExceededException", "PriorRequestNotComplete", "EC2ThrottledException"}
+OPTED_OUT = {"OptInRequired", "RegionDisabledException", "InvalidClientTokenId", "UnrecognizedClientException",
+             "AuthFailure"}
+NOT_ENABLED = {"AWSOrganizationsNotInUseException", "SubscriptionRequiredException", "InvalidAccessException",
+               "NoSuchConfigurationRecorderException", "BadRequestException", "ServiceNotEnabledException",
+               "OrganizationNotInUseException", "AccessNotEnabled", "NotSubscribed", "ResourceNotReadyException",
+               "OrganizationAccessDeniedException", "ServiceAccessNotEnabledException"}
+UNAVAILABLE = {"UnsupportedOperation", "InvalidAction", "UnknownOperationException", "NotImplemented",
+               "ServiceUnavailable", "ServiceUnavailableException", "InternalFailure", "InternalError",
+               "InternalServerError", "InternalServiceError", "InternalServerException", "UnsupportedOperationException"}
+INVALID = {"ValidationError", "ValidationException", "InvalidParameter", "InvalidParameterValue",
+           "InvalidParameterValueException", "InvalidParameterCombination", "MissingParameter", "InvalidInput",
+           "InvalidRequest", "InvalidRequestException", "InvalidArgument", "MalformedPolicyDocument", "SerializationException"}
+EXPIRED = {"ExpiredToken", "ExpiredTokenException", "RequestExpired", "TokenRefreshRequired"}
+# error codes that mean "this setting is not configured" (counted clean; api_call.error_kind = 'absent')
+ABSENT_CODES = {"NoSuchBucketPolicy", "NoSuchTagSet", "NoSuchTagSetError", "ServerSideEncryptionConfigurationNotFoundError",
+                "NoSuchPublicAccessBlockConfiguration", "ReplicationConfigurationNotFoundError", "NoSuchLifecycleConfiguration",
+                "NoSuchCORSConfiguration", "NoSuchWebsiteConfiguration", "OwnershipControlsNotFoundError",
+                "ObjectLockConfigurationNotFoundError", "NoSuchEntity", "NoSuchAccessPointPolicy",
+                "NoSuchBucketMetricsConfiguration", "PolicyNotFound", "PolicyNotFoundException"}
+
+ERROR_KIND = {"denied": "access_denied", "throttled": "throttled", "not_enabled": "not_enabled", "opted_out": "opt_in_required",
+              "unavailable": "unsupported", "not_found": "not_found", "invalid": "validation", "error": "other"}
+
+
+def classify_code(code: str, message: str = "", http: int | None = None) -> str:
+    if code in DENIED or code.endswith("AccessDenied") or code.endswith("AccessDeniedException"):
+        return "denied"
+    if code in THROTTLED:
+        return "throttled"
+    if code in OPTED_OUT:
+        return "opted_out"
+    if code in NOT_ENABLED or "NotEnabled" in code or "NotInUse" in code or "NotSubscribed" in code:
+        return "not_enabled"
+    low = (message or "").lower()
+    if code in UNAVAILABLE or "not yet implemented" in low or "not implemented" in low or code in ("404", "501"):
+        return "unavailable"
+    if code.startswith("NoSuch") or "NotFound" in code or code.endswith("NotFoundFault") or code.endswith("NotFoundException"):
+        return "not_found"
+    if code in INVALID or code.startswith("Invalid") or code.startswith("Malformed"):
+        return "invalid"
+    if code in EXPIRED:
+        return "error"
+    if http is not None and http >= 500:
+        return "unavailable"
+    if http == 403:
+        return "denied"
+    return "error"
+
+
+def classify_exception(e: BaseException) -> dict:
+    """-> {outcome, code, message, http_status, request_id, error_kind}"""
+    if isinstance(e, ClientError):
+        err = e.response.get("Error", {}) or {}
+        md = e.response.get("ResponseMetadata", {}) or {}
+        code = str(err.get("Code") or md.get("HTTPStatusCode") or "Unknown")
+        msg = str(err.get("Message") or "")
+        http = md.get("HTTPStatusCode")
+        out = classify_code(code, msg, http)
+        kind = ERROR_KIND[out]
+        if code in EXPIRED:
+            kind = "expired_token"
+        elif out == "unavailable" and http and http >= 500 and code not in UNAVAILABLE:
+            kind = "server"
+        return {"outcome": out, "code": code, "message": msg, "http_status": http,
+                "request_id": md.get("RequestId"), "error_kind": kind}
+    if isinstance(e, (EndpointConnectionError, ConnectTimeoutError, ReadTimeoutError)):
+        return {"outcome": "unavailable", "code": type(e).__name__, "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "network"}
+    if isinstance(e, UnknownServiceError):
+        return {"outcome": "unavailable", "code": "UnknownService", "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "unsupported"}
+    if isinstance(e, ParamValidationError):
+        return {"outcome": "invalid", "code": "ParamValidationError", "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "validation"}
+    if isinstance(e, (ReadOnlyViolation, OfflineViolation)):
+        return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "other"}
+    if isinstance(e, NoCredentialsError):
+        return {"outcome": "error", "code": "NoCredentials", "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "other"}
+    if type(e).__name__ == "ResponseParserError":     # unparseable body (an HTML 5xx page): the endpoint failed
+        return {"outcome": "unavailable", "code": "ResponseParserError", "message": str(e)[:500], "http_status": None,
+                "request_id": None, "error_kind": "server"}
+    if isinstance(e, BotoCoreError):
+        return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
+                "request_id": None, "error_kind": "other"}
+    return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
+            "request_id": None, "error_kind": "other"}
+
+
+def now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+_CAPTURE = threading.local()
+
+
+def capture_hook(client, **kw) -> None:
+    """after-call: per-page http status / request id / retry count into a thread-local list."""
+    def after_call(http_response=None, parsed=None, model=None, **kw):
+        lst = getattr(_CAPTURE, "pages", None)
+        if lst is not None and isinstance(parsed, dict):
+            md = parsed.get("ResponseMetadata", {}) or {}
+            lst.append({"http_status": md.get("HTTPStatusCode") or getattr(http_response, "status_code", None),
+                        "request_id": md.get("RequestId"), "retries": md.get("RetryAttempts", 0)})
+    client.meta.events.register("after-call.*.*", after_call, unique_id="cmap-capture-after-call")
+
+
+def _jsonable(o):
+    import base64
+    from decimal import Decimal
+    if isinstance(o, dict):
+        return {k: _jsonable(v) for k, v in o.items() if k != "ResponseMetadata"}
+    if isinstance(o, (list, tuple)):
+        return [_jsonable(v) for v in o]
+    if isinstance(o, dt.datetime):
+        if o.tzinfo is None:
+            o = o.replace(tzinfo=dt.timezone.utc)
+        o = o.astimezone(dt.timezone.utc)
+        return o.isoformat(timespec="microseconds" if o.microsecond else "seconds").replace("+00:00", "Z")
+    if isinstance(o, (bytes, bytearray)):
+        return base64.b64encode(bytes(o)).decode("ascii")
+    if isinstance(o, Decimal):
+        return int(o) if o == o.to_integral_value() else float(o)
+    if hasattr(o, "read"):   # streaming body: never read (data plane)
+        return None
+    return o
+
+
+@dataclass
+class Unit:
+    """One ledger entry (a memoised call) as the writer sees it."""
+    ukey: str
+    account_id: str
+    region: str
+    call_region: str
+    service: str
+    operation: str
+    params: str
+    collector: str
+    collector_version: str
+    state: str                     # done | skipped
+    outcome: str
+    body_sha256: str | None
+    error_code: str | None
+    error_message: str | None
+    attempts: list
+    pages: int
+    absent: bool = False
+    skip_reason: str | None = None
+    from_cache: bool = False
+    body: object = None
+
+
+@dataclass
+class EngineStats:
+    executed: int = 0
+    cached: int = 0
+    skipped: int = 0
+    throttled_retries: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+class BudgetExhausted(Exception):
+    pass
+
+
+class CallEngine:
+    def __init__(self, factory, planner, queue, redactor, limiter, breaker, *, partition="aws",
+                 deadline: float | None = None, outer_retries: int = 4, backoff: float | None = None,
+                 kill_after: int | None = None):
+        self.factory, self.planner, self.queue, self.redactor = factory, planner, queue, redactor
+        self.limiter, self.breaker, self.partition = limiter, breaker, partition
+        self.deadline = deadline
+        self.outer_retries = outer_retries
+        self.backoff = backoff if backoff is not None else float(os.environ.get("CMAP_BACKOFF", "0.25"))
+        self.ledger: dict[str, Unit] = {}
+        self.ledger_lock = threading.Lock()
+        self.stats = EngineStats()
+        self.kill_after = kill_after         # tests: os._exit after N fresh commits (simulated crash)
+        factory.client_hooks.insert(0, capture_hook)
+        self._models = {}
+
+    # ---- helpers
+    def _op_model(self, service, op):
+        k = (service, op)
+        if k not in self._models:
+            try:
+                sm = _SM_CACHE.get(service)
+                if sm is None:
+                    sm = _SM_CACHE[service] = _model_session().get_service_model(service)
+                self._models[k] = sm.operation_model(op)
+            except Exception:  # noqa: BLE001
+                self._models[k] = None
+        return self._models[k]
+
+    def protocol(self, service: str) -> str:
+        try:
+            sm = _SM_CACHE.get(service) or _model_session().get_service_model(service)
+            _SM_CACHE[service] = sm
+            p = sm.metadata.get("protocol", "other")
+        except Exception:  # noqa: BLE001
+            return "other"
+        return p if p in ("json", "rest-json", "rest-xml", "query", "ec2", "smithy-rpc-v2-cbor") else "other"
+
+    def iam_action(self, service: str, op: str) -> str:
+        try:
+            sm = _SM_CACHE.get(service) or _model_session().get_service_model(service)
+            prefix = sm.signing_name or sm.endpoint_prefix or service
+        except Exception:  # noqa: BLE001
+            prefix = service
+        prefix = {"elasticloadbalancing": "elasticloadbalancing", "sso": "sso"}.get(prefix, prefix)
+        if service == "s3control":
+            prefix = "s3"
+        if service == "sso-admin":
+            prefix = "sso"
+        return f"{prefix}:{op}"
+
+    def _record(self, u: Unit) -> None:
+        with self.ledger_lock:
+            if u.ukey not in self.ledger:
+                self.ledger[u.ukey] = u
+
+    @staticmethod
+    def _to_error(u_outcome, code, msg, http=None, rid=None) -> CallError:
+        return CallError(outcome=u_outcome, code=code or "", message=msg or "", http_status=http, request_id=rid)
+
+    def _result_of(self, u: Unit):
+        if u.outcome == "ok":
+            return u.body if u.body is not None else {}
+        last = u.attempts[-1] if u.attempts else {}
+        return self._to_error(u.outcome if u.outcome != "skipped" else "error", u.error_code, u.error_message,
+                              last.get("http_status"), (last.get("request_ids") or [None])[0])
+
+    # ---- the wrapper
+    def execute(self, ctx, call: Call, collector=None):
+        svc, op = call.service, call.op
+        coll_name = getattr(collector, "name", None) or getattr(collector, "service", None) or "cloudmap"
+        coll_ver = str(getattr(collector, "version", None) or "0.1.0")
+        absent_codes = ABSENT_CODES | set(getattr(collector, "absent_codes", None) or ())
+        api_region = call.region or ctx.region
+        client_region = self.factory.global_region() if api_region == "global" else api_region
+        om = self._op_model(svc, op)
+        params_red = self.redactor.redact(_jsonable(dict(call.params or {})), svc, op,
+                                          om.input_shape if om is not None else None)
+        pcanon = canon_dumps(params_red)
+        ukey = unit_key(ctx.account, api_region, svc, op, pcanon)
+        try:
+            ctx.current_ukey = ukey
+        except AttributeError:
+            pass
+        bkey_op = (ctx.account, api_region, svc, op)
+        bkey_svc = (ctx.account, api_region, svc)
+
+        def mk(state, outcome, body=None, code=None, msg=None, attempts=(), pages=0, skip=None, cached=False, sha=None):
+            return Unit(ukey=ukey, account_id=ctx.account, region=api_region, call_region=client_region, service=svc,
+                        operation=op, params=pcanon, collector=coll_name, collector_version=coll_ver, state=state,
+                        outcome=outcome, body_sha256=sha, error_code=code, error_message=msg, attempts=list(attempts),
+                        pages=pages, absent=bool(outcome == "not_found" and code in absent_codes), skip_reason=skip,
+                        from_cache=cached, body=body)
+
+        # 1. memoised (resume / duplicate call)
+        with self.ledger_lock:
+            seen = self.ledger.get(ukey)
+        if seen is not None:
+            return self._result_of(seen)
+        cached = self.queue.lookup(ukey)
+        if cached is not None:
+            u = mk(cached["state"], cached["outcome"], cached["body"], cached["error_code"], cached["error_message"],
+                   cached["attempts"], cached["pages"], cached=True, sha=cached["body_sha256"])
+            u.collector = cached["collector"]
+            self._feed_breaker(bkey_op, bkey_svc, u.outcome, u.error_code or "")
+            for a in u.attempts:
+                if a.get("outcome") == "denied":
+                    self.planner.record_deny(a.get("principal"), svc, op, ctx.account, a.get("error_code"))
+            self._record(u)
+            with self.stats.lock:
+                self.stats.cached += 1
+            return self._result_of(u)
+
+        # 2. circuit breaker
+        for bk in (bkey_svc, bkey_op):
+            tripped = self.breaker.is_open(bk)
+            if tripped:
+                u = mk("skipped", tripped[0], code="CircuitOpen", msg=f"circuit open after {tripped[0]} ({tripped[1]})",
+                       skip="circuit_open")
+                self._record(u)
+                with self.stats.lock:
+                    self.stats.skipped += 1
+                return self._to_error(tripped[0], "CircuitOpen", u.error_message)
+
+        # 3. time budget
+        if self.deadline is not None and time.monotonic() > self.deadline:
+            u = mk("skipped", "skipped", code="BudgetExhausted", msg="not reached (time budget)", skip="budget_exhausted")
+            self._record(u)
+            with self.stats.lock:
+                self.stats.skipped += 1
+            return self._to_error("error", "BudgetExhausted", "not reached (time budget)")
+
+        # 4. attempts per principal
+        attempts = []
+        final = None
+        body = None
+        cands = self.planner.candidates(ctx.account, svc, op, getattr(ctx, "include_bootstrap", False))
+        if not cands:
+            dcode = self.planner.deny_code(ctx.account, svc, op)
+            final = {"outcome": "denied", "code": dcode or "NoPrincipal",
+                     "message": ("denied for every principal earlier in this scan (deny cache)" if dcode
+                                 else "no principal reaches this account"), "http_status": None,
+                     "request_id": None, "error_kind": "access_denied"}
+        for principal, session in cands:
+            att, body = self._attempt(principal, session, svc, op, dict(call.params or {}), call.paginate, client_region,
+                                      ctx.account, api_region, om)
+            attempts.append(att)
+            final = att
+            if att["outcome"] == "denied":
+                self.planner.record_deny(principal, svc, op, ctx.account, att.get("error_code"))
+                continue
+            break
+        outcome = final["outcome"] if attempts else final["outcome"]
+        code = (final.get("error_code") if attempts else final["code"])
+        msg = (final.get("error_message") if attempts else final["message"])
+        pages = final.get("pages", 0) if attempts else 0
+        red_body = None
+        if outcome == "ok":
+            red_body = self.redactor.redact(_jsonable(body), svc, op, om.output_shape if om is not None else None)
+            if red_body is None:
+                red_body = {}
+        u = mk("done", outcome, red_body, code, self.redactor.redact_text(msg), attempts, pages)
+        self.queue.commit_unit({"ukey": ukey, "account_id": ctx.account, "region": api_region, "call_region": client_region,
+                                "service": svc, "operation": op, "params": pcanon, "collector": coll_name, "state": "done",
+                                "outcome": outcome, "body": red_body, "error_code": code, "error_message": u.error_message,
+                                "attempts": attempts, "pages": pages})
+        if red_body is not None:
+            import hashlib
+            u.body_sha256 = hashlib.sha256(canon_dumps(red_body).encode("utf-8", "surrogatepass")).hexdigest()
+        self._feed_breaker(bkey_op, bkey_svc, outcome, code or "")
+        self._record(u)
+        with self.stats.lock:
+            self.stats.executed += 1
+            n = self.stats.executed
+        if self.kill_after is not None and n >= self.kill_after:
+            os._exit(137)   # simulated crash (tests): committed units survive, nothing else is flushed
+        return self._result_of(u)
+
+    CONNECT_CODES = ("EndpointConnectionError", "UnknownService", "ConnectTimeoutError")
+
+    def _feed_breaker(self, bkey_op, bkey_svc, outcome, code):
+        if outcome == "opted_out":
+            self.breaker.record(bkey_svc, "opted_out", code)
+        elif code in self.CONNECT_CODES:
+            self.breaker.open_now(bkey_svc, "unavailable", code)
+        self.breaker.record(bkey_op, outcome, code)
+
+    def _attempt(self, principal, session, svc, op, params, paginate, client_region, account, api_region, om):
+        started = now_iso()
+        t0 = time.monotonic()
+        att = {"principal": principal.id, "started_at": started, "retries": 0, "request_ids": [], "pages": 0}
+        body = None
+        bucket = self.limiter.bucket(account, api_region, svc)
+        for n in range(self.outer_retries + 1):
+            _CAPTURE.pages = []
+            try:
+                client = self.factory.client(session, principal.id, svc, client_region, account=account)
+                bucket.acquire()
+                pyname = xform_name(op)
+                if paginate and client.can_paginate(pyname):
+                    body = client.get_paginator(pyname).paginate(**params).build_full_result()
+                else:
+                    body = getattr(client, pyname)(**params)
+                pages = list(_CAPTURE.pages)
+                att.update(outcome="ok", error_code=None, error_message=None, error_kind=None,
+                           http_status=(pages[-1]["http_status"] if pages else 200),
+                           pages=max(1, len(pages)))
+                att["request_ids"] = [p["request_id"] for p in pages if p.get("request_id")]
+                att["retries"] += sum(int(p.get("retries") or 0) for p in pages)
+                bucket.on_success()
+                break
+            except Exception as e:  # noqa: BLE001  (never stop: everything becomes an outcome)
+                c = classify_exception(e)
+                pages = list(_CAPTURE.pages)
+                att.update(outcome=c["outcome"], error_code=c["code"], error_message=c["message"],
+                           error_kind=c["error_kind"], http_status=c["http_status"], pages=len(pages))
+                if c["request_id"]:
+                    att["request_ids"] = [c["request_id"]]
+                body = None
+                if c["outcome"] == "throttled" and n < self.outer_retries:
+                    bucket.on_throttle()
+                    att["retries"] += 1
+                    with self.stats.lock:
+                        self.stats.throttled_retries += 1
+                    time.sleep(self.backoff * (2 ** n))
+                    continue
+                if c["error_kind"] == "expired_token" and n == 0:
+                    att["retries"] += 1
+                    continue
+                break
+            finally:
+                _CAPTURE.pages = None
+        att["duration_ms"] = int((time.monotonic() - t0) * 1000)
+        return att, body
+
+
+_SM_CACHE: dict = {}
+_MS = []
+
+
+def _model_session():
+    if not _MS:
+        from .sessions import new_session
+        _MS.append(new_session())
+    return _MS[0]

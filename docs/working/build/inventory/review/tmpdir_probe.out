@@ -1,0 +1,10 @@
+temp_store now (1,)
+sqlite 3.37.2 scenario A: temp files in ['/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/inventory/review/tmpdir_probe_target']  target_used=True
+temp_store now (1,)
+sqlite 3.37.2 scenario B: temp files in ['/var/tmp']  target_used=False
+temp_store now (1,)
+sqlite 3.37.2 scenario C: temp files in ['/var/tmp']  target_used=False
+3.53.4 temp_store=MEMORY spill files: 0 in []
+3.37.2 temp_store=MEMORY spill files: 0 in []
+3.53.4 temp_store=FILE spill files: 1 in ['/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/inventory/review/tmpdir_probe_target']
+3.37.2 temp_store=FILE spill files: 2 in ['/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/inventory/review/tmpdir_probe_target']

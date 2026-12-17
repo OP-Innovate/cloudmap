@@ -1,0 +1,24 @@
+{
+ "aws_private_dns": [
+  "ec2.internal",
+  "compute.internal"
+ ],
+ "iana_special_use": [
+  "alt",
+  "home.arpa",
+  "example",
+  "example.com",
+  "example.net",
+  "example.org",
+  "invalid",
+  "local",
+  "localhost",
+  "onion",
+  "test",
+  "resolver.arpa",
+  "service.arpa",
+  "ipv4only.arpa"
+ ],
+ "iana_updated": "2026-05-22",
+ "schema": 1
+}

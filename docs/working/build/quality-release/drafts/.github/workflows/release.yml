@@ -1,0 +1,121 @@
+# DRAFT (quality-release part, revised in review 2026-11-20). Gate, build once without secrets, attest,
+# publish from a protected environment with Trusted Publishing, then create the GitHub release.
+# Distribution names: PyPI "cloudmap" belongs to an unrelated project, so the distributions are
+# DIST (proposed cloudmap-aws) and DIST-repro (proposed cloudmap-aws-repro); both PyPI projects register
+# this repository + release.yml + environment "pypi" (and "testpypi") as trusted publisher before 1.0.
+# No caches anywhere in this workflow (cache poisoning); no ${{ }} expansion inside run: scripts.
+name: release
+on:
+  push:
+    tags: ["v*"]                    # tag ruleset: only the maintainer may create v* tags; tags are signed
+  workflow_dispatch:
+    inputs:
+      target: { description: "testpypi dry run", type: choice, options: [testpypi], default: testpypi }
+permissions: {}
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }   # read the ci run for the tagged commit
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: tools/release/check_tag.py "$GITHUB_REF_NAME"   # tag == version; signature against allowed_signers;
+                                                             # CHANGELOG entry; schema/compat table present
+      - run: tools/release/check_dod.py release/dod-1.0.json --commit "$GITHUB_SHA"
+        env: { GH_TOKEN: "${{ github.token }}" }   # every gate PASS for this exact commit; manual gates signed off
+                                                   # in release/signoff-1.0.toml; ci run on this SHA concluded success
+
+  build:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - id: v
+        run: tools/release/version.py >> "$GITHUB_OUTPUT"
+      - run: make release-artifacts   # SOURCE_DATE_EPOCH = tag commit time; builds DIST and DIST-repro sdists + wheels
+                                      # twice in fresh venvs from hashed build constraints and compares sha256;
+                                      # deterministic CycloneDX (serialNumber = UUIDv5(lock sha256, version),
+                                      # timestamp = SOURCE_DATE_EPOCH) embedded via hatchling sbom-files;
+                                      # dist/SHA256SUMS; dist/<dist>-<v>-requirements.txt (uv export --hashes
+                                      # --no-dev --no-emit-project + our own wheel/sdist hashes appended)
+      - uses: actions/upload-artifact@PIN_SHA
+        with: { name: dist, path: dist/, retention-days: 30 }
+
+  rebuild-check:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    container:
+      image: ubuntu:24.04@sha256:PIN_DIGEST   # independent environment: catches a tampered build runner
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/download-artifact@PIN_SHA
+        with: { name: dist, path: dist-ref }
+      - run: tools/release/verify_repro.sh dist-ref   # rebuild and compare sha256 of every wheel and sdist
+
+  attest:
+    needs: [build, rebuild-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read, id-token: write, attestations: write }
+    steps:
+      - uses: actions/download-artifact@PIN_SHA
+        with: { name: dist, path: dist }
+      - uses: actions/attest@PIN_SHA       # v4: build provenance for every file in dist/
+        with: { subject-path: "dist/*" }
+      - uses: actions/attest@PIN_SHA       # v4: SBOM attestation bound to the wheels
+        with:
+          subject-path: "dist/*.whl"
+          sbom-path: "dist/sbom.cdx.json"
+
+  publish:
+    needs: [build, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && 'testpypi' || 'pypi' }}   # required reviewer = maintainer
+    permissions: { id-token: write }       # the only job that can mint a PyPI OIDC token
+    steps:
+      - uses: actions/download-artifact@PIN_SHA
+        with: { name: dist, path: dist }
+      - run: |
+          mkdir -p upload/core upload/repro
+          cp dist/cloudmap_aws-*.whl dist/cloudmap_aws-*.tar.gz upload/core/
+          cp dist/cloudmap_aws_repro-*.whl dist/cloudmap_aws_repro-*.tar.gz upload/repro/
+      - uses: pypa/gh-action-pypi-publish@PIN_SHA   # core first: the repro distribution pins DIST==<same>
+        with:
+          packages-dir: upload/core/
+          skip-existing: true                         # a re-run after a partial failure completes the release
+          repository-url: ${{ github.event_name == 'workflow_dispatch' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
+      - uses: pypa/gh-action-pypi-publish@PIN_SHA
+        with:
+          packages-dir: upload/repro/
+          skip-existing: true
+          repository-url: ${{ github.event_name == 'workflow_dispatch' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
+
+  github-release:
+    needs: [build, publish]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@PIN_SHA
+        with: { name: dist, path: dist }
+      - run: tools/release/notes.py "$VERSION" > notes.md   # CHANGELOG + schema/compat table + verify recipe
+        env: { VERSION: "${{ needs.build.outputs.version }}" }
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --notes-file notes.md --verify-tag
+        env: { GH_TOKEN: "${{ github.token }}" }

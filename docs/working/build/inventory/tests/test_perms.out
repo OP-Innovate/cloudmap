@@ -1,0 +1,6 @@
+WAL: db 0o600  -wal 0o600  -shm 0o600  -journal absent  (umask 022, db pre-created 0600)
+DELETE: db 0o600  -wal absent  -shm absent  -journal 0o600  (umask 022, db pre-created 0600)
+db created by sqlite3.connect with umask 022: 0o644
+sqlite 3.37.2
+WAL: db 0o600  -wal 0o600  -shm 0o600  -journal absent
+DELETE: db 0o600  -wal absent  -shm absent  -journal 0o600

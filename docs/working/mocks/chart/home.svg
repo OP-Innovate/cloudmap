@@ -1,0 +1,713 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="chart-h-t chart-h-d">
+<title id="chart-h-t">cloudmap chart: organization o-a1b2c3d4e5 (sample data)</title><desc id="chart-h-d">Nested-containment chart of an invented AWS Organization: nine outside parties in a band at the top, each drawn as a pipe into exactly what it can reach, with its effective reach in plain words; OU bands with a guardrail flag at the top and the SCP inheritance rail at the foot; the network account as the central hub; an Identity Center channel; a latent door into dev; a Domains strip with evidence; recon labels from offline data.</desc>
+<style>
+.chart-bg{fill:var(--surface)}
+.chart-fa{font:700 17px var(--font-display);font-stretch:112%}
+.chart-fl{font:600 11px var(--font-display);letter-spacing:.12em}
+.chart-fo{font:700 11.5px var(--font-display);letter-spacing:.1em}
+.chart-fc{font:600 11px var(--font-display);letter-spacing:.08em}
+.chart-ft{font:600 11px var(--font-mono);letter-spacing:.02em}
+.chart-fm{font:400 11px var(--font-mono)}
+.chart-fmb{font:600 11px var(--font-mono)}
+.chart-fn{font:600 12px var(--font-body)}
+.chart-fb{font:400 11px var(--font-body)}
+.chart-fbm{font:500 11px var(--font-body)}
+.chart-fbs{font:600 11px var(--font-body)}
+.chart-fv{font:700 14px var(--font-display);letter-spacing:.08em}
+.chart-fq{font:500 12px var(--font-body)}
+.chart-ink{fill:var(--ink)}.chart-mut{fill:var(--muted)}.chart-cri{fill:var(--crit)}.chart-hi{fill:var(--high)}
+.chart-okt{fill:var(--ok)}.chart-acc{fill:var(--accent)}.chart-srf{fill:var(--surface)}.chart-ovp{fill:var(--overprint)}
+.chart-th{paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round}
+.chart-org{fill:none;stroke:var(--ink);stroke-width:1.4}
+.chart-band{fill:var(--paper)}
+.chart-out{fill:color-mix(in srgb,var(--overprint) 4%,var(--surface));stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
+.chart-acct{fill:var(--surface);stroke:var(--ink);stroke-width:1.1;stroke-dasharray:6 4}
+.chart-hub{fill:color-mix(in srgb,var(--accent) 6%,var(--surface));stroke:var(--ink);stroke-width:1.1;stroke-dasharray:6 4}
+.chart-vpc{fill:var(--water);stroke:var(--water-line);stroke-width:1.2}
+.chart-sub{fill:var(--surface);stroke:var(--water-line);stroke-width:1}
+.chart-pub{fill:var(--zone);stroke:var(--water-line);stroke-width:1}
+.chart-tile{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.chart-tmiss{fill:var(--surface);stroke:var(--overprint);stroke-width:1.3;stroke-dasharray:4 3}
+.chart-card{fill:var(--surface);stroke:var(--ink);stroke-width:1;stroke-dasharray:3 2}
+.chart-cardx{fill:var(--surface);stroke:var(--overprint);stroke-width:1.4;stroke-dasharray:3 2}
+.chart-unk{fill:var(--surface);stroke:var(--muted);stroke-width:1.1;stroke-dasharray:1.5 2.5}
+.chart-box{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.chart-stamp{fill:none;stroke:var(--ink);stroke-width:1}
+.chart-stamp2{fill:none;stroke:var(--ink);stroke-width:.6}
+.chart-rule{fill:none;stroke:var(--rule);stroke-width:1}
+.chart-rail{fill:none;stroke:var(--muted);stroke-width:1.2}
+.chart-hair{fill:none;stroke:var(--muted);stroke-width:.9}
+.chart-hbg{fill:var(--surface)}.chart-hln{stroke:var(--overprint);stroke-width:1.6;opacity:.5}
+.chart-p{fill:none;stroke-linejoin:round;stroke-linecap:butt}
+.chart-pm{stroke:var(--muted)}.chart-px{stroke:var(--overprint)}.chart-pi{stroke:var(--ink)}.chart-pok{stroke:var(--ok)}
+.chart-pc{stroke:var(--surface)}
+.chart-spoke{fill:none;stroke:var(--ink);stroke-width:1.8}
+.chart-trust{fill:none;stroke:var(--overprint);stroke-width:1.6;stroke-dasharray:5 3}
+.chart-ring{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.chart-tgw{fill:var(--ink)}
+.chart-am{fill:var(--muted)}.chart-ax{fill:var(--overprint)}.chart-ai{fill:var(--ink)}.chart-aok{fill:var(--ok)}
+.chart-gok{fill:none;stroke:var(--ok);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chart-gx{fill:none;stroke:var(--overprint);stroke-width:1.8;stroke-linecap:round}
+.chart-gi{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.chart-scrit{fill:var(--crit)}.chart-shigh{fill:var(--high)}
+.chart-bdg{fill:var(--surface);stroke-width:1.1}.chart-bdgc{stroke:var(--crit)}.chart-bdgh{stroke:var(--high)}
+.chart-buoy{fill:var(--surface);stroke-width:1.1}.chart-buoym{stroke:var(--muted)}.chart-buoyx{stroke:var(--overprint)}
+.chart-k-ours{fill:var(--accent)}.chart-kt-ours{fill:var(--surface)}
+.chart-k-named{fill:var(--surface);stroke:var(--ink);stroke-width:1}.chart-kt-named{fill:var(--ink)}
+.chart-k-vendor{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1}.chart-kt-vendor{fill:var(--accent)}
+.chart-k-cloud{fill:var(--water);stroke:var(--water-line);stroke-width:1}.chart-kt-cloud{fill:var(--ink)}
+.chart-k-special{fill:var(--paper);stroke:var(--muted);stroke-width:1}.chart-kt-special{fill:var(--muted)}
+.chart-k-unid{fill:var(--overprint)}.chart-kt-unid{fill:var(--surface)}
+.chart-chip{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.chart-chipm{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.chart-chipx{fill:var(--surface);stroke:var(--overprint);stroke-width:1.2;stroke-dasharray:3 2}
+.chart-sel{fill:none;stroke:var(--accent);stroke-width:2.2}
+.chart-dim{opacity:.32}
+.chart-lsat{fill:color-mix(in srgb,var(--ok) 10%,var(--surface));stroke:var(--ok);stroke-width:2.2}
+.chart-lsatv{fill:color-mix(in srgb,var(--ok) 14%,var(--water));stroke:var(--ok);stroke-width:2.2}
+.chart-lnot{fill:color-mix(in srgb,var(--overprint) 7%,var(--surface));stroke:var(--overprint);stroke-width:2;stroke-dasharray:5 3}
+.chart-lnotv{fill:color-mix(in srgb,var(--overprint) 7%,var(--water));stroke:var(--overprint);stroke-width:2;stroke-dasharray:5 3}
+.chart-drawer{fill:var(--surface);stroke:var(--ink);stroke-width:1.2}
+.chart-gate{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.chart-gatex{fill:color-mix(in srgb,var(--overprint) 5%,var(--surface));stroke:var(--overprint);stroke-width:1.2;stroke-dasharray:4 3}
+.chart-vcond{fill:color-mix(in srgb,var(--med) 12%,var(--surface));stroke:var(--med);stroke-width:1.4}
+.chart-med{fill:var(--med)}
+.chart-flow{fill:none;stroke:var(--ink);stroke-width:2}
+.chart-tab{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.chart-tabon{fill:var(--ink)}
+.chart-q{fill:var(--paper);stroke:var(--rule);stroke-width:1}
+.chart-qf{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.chart-lat{fill:none;stroke:var(--overprint);stroke-width:1.3;stroke-dasharray:4 3}
+.chart-stub{fill:none;stroke:var(--overprint);stroke-width:2;stroke-dasharray:5 3}
+.chart-stop{fill:none;stroke:var(--overprint);stroke-width:2.6}
+.chart-lnb{fill:var(--surface);stroke:var(--ink);stroke-width:1.8;stroke-dasharray:9 3 2 3}
+.chart-nbp{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-dasharray:9 3 2 3}
+.chart-byp{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.chart-bypm{fill:none;stroke:var(--muted);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.chart-hz{fill:none;stroke:var(--overprint);stroke-width:1.6;stroke-dasharray:5 3}
+</style>
+<defs><pattern id="chart-h-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="chart-hbg"/><line x1="0" y1="0" x2="0" y2="6" class="chart-hln"/></pattern></defs>
+<rect x="0.0" y="0.0" width="1200.0" height="900.0" class="chart-bg"/>
+<text x="16.0" y="21.0" class="chart-fa chart-ink">Organization chart</text>
+<text x="197.0" y="21.0" class="chart-fm chart-mut">o-a1b2c3d4e5 · 8 accounts · 4 OUs · us-east-1, eu-west-1</text>
+<text x="16.0" y="37.0" class="chart-fb chart-mut">sample data · invented organization · scan 2026-11-19 06:12 UTC · sealed inventory 9f3c…a1e0</text>
+<path d="M523 27.5 L528 32.5 L523 37.5 L518 32.5 Z" class="chart-scrit"/>
+<text x="532.0" y="37.0" class="chart-fbs chart-ink">3 critical</text>
+<path d="M594.5 27.5 L600 37 L589 37 Z" class="chart-shigh"/>
+<text x="604.0" y="37.0" class="chart-fbs chart-ink">9 high</text>
+<text x="647.0" y="37.0" class="chart-fbs chart-ink">5 attack paths</text>
+<rect x="830.0" y="5.0" width="358.0" height="35.0" rx="2" class="chart-stamp"/>
+<rect x="832.5" y="7.5" width="353.0" height="30.0" rx="1" class="chart-stamp2"/>
+<text x="842.0" y="19.5" class="chart-fmb chart-ink">RECON TIER 0a · OFFLINE · 0 non-AWS requests</text>
+<text x="842.0" y="32.5" class="chart-fb chart-mut">toml 2026-11-02 · catalog 2026.11 · ip-ranges 2026-11-12</text>
+<text x="16.0" y="54.0" class="chart-fl chart-ovp">IN PLAIN WORDS</text>
+<text x="134.5" y="54.0" class="chart-fbs chart-ink">3 outside parties can become admin (Okta, GitHub Actions, Northwind MSP) · 1 unidentified account can write your deploy source · every VPC and on-prem reach each other uninspected</text>
+<rect x="12.0" y="60.0" width="1176.0" height="130.0" rx="6" class="chart-out"/>
+<text x="24.0" y="75.0" class="chart-fl chart-mut">OUTSIDE THE ORGANIZATION · 9 PARTIES</text>
+<text x="310.5" y="75.0" class="chart-fb chart-mut">+1 latent door: 18.200.0.0/16 → dev-app, no route in</text>
+<text x="780.0" y="75.0" class="chart-fb chart-mut" text-anchor="end">classified offline, precedence</text>
+<rect x="788.0" y="64.0" width="36.0" height="15.0" rx="2" class="chart-k-ours"/>
+<text x="792.0" y="75.3" class="chart-fmb chart-kt-ours">OURS</text>
+<rect x="829.0" y="64.0" width="43.0" height="15.0" rx="2" class="chart-k-named"/>
+<text x="833.0" y="75.3" class="chart-fmb chart-kt-named">NAMED</text>
+<rect x="877.0" y="64.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="881.0" y="75.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<rect x="932.0" y="64.0" width="85.0" height="15.0" rx="2" class="chart-k-cloud"/>
+<text x="936.0" y="75.3" class="chart-fmb chart-kt-cloud">CLOUD RANGE</text>
+<rect x="1022.0" y="64.0" width="57.0" height="15.0" rx="2" class="chart-k-special"/>
+<text x="1026.0" y="75.3" class="chart-fmb chart-kt-special">SPECIAL</text>
+<rect x="1084.0" y="64.0" width="92.0" height="15.0" rx="2" class="chart-k-unid"/>
+<text x="1088.0" y="75.3" class="chart-fmb chart-kt-unid">UNIDENTIFIED</text>
+<rect x="12.0" y="216.0" width="1176.0" height="562.0" rx="3" class="chart-org"/>
+<rect x="20.0" y="222.0" width="150.0" height="526.0" rx="2" class="chart-band"/>
+<rect x="178.0" y="222.0" width="132.0" height="526.0" rx="2" class="chart-band"/>
+<rect x="318.0" y="222.0" width="416.0" height="526.0" rx="2" class="chart-band"/>
+<rect x="742.0" y="222.0" width="282.0" height="526.0" rx="2" class="chart-band"/>
+<rect x="1032.0" y="222.0" width="148.0" height="526.0" rx="2" class="chart-band"/>
+<rect x="24.0" y="246.0" width="142.0" height="216.0" rx="4" class="chart-acct"/>
+<rect x="182.0" y="246.0" width="124.0" height="156.0" rx="4" class="chart-acct"/>
+<rect x="182.0" y="410.0" width="124.0" height="158.0" rx="4" class="chart-acct"/>
+<rect x="324.0" y="246.0" width="176.0" height="404.0" rx="4" class="chart-acct"/>
+<rect x="508.0" y="246.0" width="220.0" height="404.0" rx="4" class="chart-hub"/>
+<rect x="748.0" y="246.0" width="270.0" height="210.0" rx="4" class="chart-acct"/>
+<rect x="748.0" y="480.0" width="270.0" height="170.0" rx="4" class="chart-acct"/>
+<rect x="1038.0" y="246.0" width="136.0" height="404.0" rx="4" class="chart-acct"/>
+<rect x="332.0" y="442.0" width="160.0" height="142.0" rx="6" class="chart-vpc"/>
+<rect x="756.0" y="252.0" width="120.0" height="168.0" rx="6" class="chart-vpc"/>
+<rect x="760.0" y="294.0" width="112.0" height="44.0" rx="3" class="chart-pub"/>
+<rect x="760.0" y="344.0" width="112.0" height="72.0" rx="3" class="chart-sub"/>
+<rect x="756.0" y="486.0" width="120.0" height="128.0" rx="6" class="chart-vpc"/>
+<line x1="605.8" y1="419.3" x2="563.0" y2="347.0" class="chart-spoke"/>
+<line x1="630.7" y1="419.6" x2="673.0" y2="352.0" class="chart-spoke"/>
+<line x1="597.7" y1="452.9" x2="492.0" y2="520.0" class="chart-spoke"/>
+<line x1="636.8" y1="425.0" x2="756.0" y2="330.0" class="chart-spoke"/>
+<line x1="638.8" y1="452.0" x2="756.0" y2="520.0" class="chart-spoke"/>
+<circle cx="618.0" cy="440.0" r="36.0" class="chart-ring"/>
+<rect x="815.0" y="240.0" width="50.0" height="24.0" rx="5" style="fill:url(#chart-h-hatch);stroke:var(--overprint);stroke-width:.8"/>
+<rect x="765.0" y="295.0" width="104.0" height="41.0" rx="5" style="fill:url(#chart-h-hatch);stroke:var(--overprint);stroke-width:.8"/>
+<g>
+<rect x="34.0" y="256.0" width="116.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="40.0" y="270.0" class="chart-ft chart-mut">IDENTITY CENTER</text>
+<text x="40.0" y="285.5" class="chart-fn chart-ink">Okta SAML</text>
+<text x="40.0" y="299.0" class="chart-fb chart-mut">→ 3 accounts</text>
+</g>
+<g>
+<rect x="34.0" y="314.0" width="116.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="40.0" y="328.0" class="chart-ft chart-mut">IAM ROLE</text>
+<text x="40.0" y="343.5" class="chart-fn chart-ink">datadog</text>
+<text x="40.0" y="357.0" class="chart-fb chart-mut">SecurityAudit</text>
+</g>
+<g>
+<rect x="34.0" y="372.0" width="116.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="40.0" y="386.0" class="chart-ft chart-mut">EC2</text>
+<text x="40.0" y="401.5" class="chart-fn chart-ink">legacy-ad</text>
+<text x="40.0" y="415.0" class="chart-fb chart-mut">runs in mgmt</text>
+</g>
+<text x="36.0" y="442.0" class="chart-fc chart-ink">MANAGEMENT</text>
+<text x="36.0" y="455.0" class="chart-fm chart-mut">111100000000</text>
+<g>
+<rect x="36.0" y="474.0" width="130.0" height="94.0" rx="4" class="chart-unk"/>
+<text x="42.0" y="488.0" class="chart-ft chart-mut">COVERAGE</text>
+<text x="42.0" y="503.0" class="chart-fb chart-ink">8 of 8 accounts read</text>
+<text x="42.0" y="518.0" class="chart-fb chart-ink">2 regions read</text>
+<text x="47.0" y="534.0" class="chart-fmb chart-mut" text-anchor="middle">?</text>
+<text x="55.0" y="534.0" class="chart-fb chart-ink">other regions:</text>
+<text x="42.0" y="548.0" class="chart-fbs chart-ink">unknown, not</text>
+<text x="42.0" y="561.0" class="chart-fbs chart-ink">assumed empty</text>
+</g>
+<g>
+<rect x="190.0" y="256.0" width="108.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="196.0" y="270.0" class="chart-ft chart-mut">CLOUDTRAIL</text>
+<text x="196.0" y="285.5" class="chart-fn chart-ink">org-trail</text>
+<text x="196.0" y="299.0" class="chart-fb chart-mut">organization trail</text>
+</g>
+<g>
+<rect x="190.0" y="314.0" width="108.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="196.0" y="328.0" class="chart-ft chart-mut">S3</text>
+<text x="196.0" y="343.5" class="chart-fn chart-ink">org-trail-logs</text>
+<text x="196.0" y="357.0" class="chart-fb chart-mut">Object Lock</text>
+</g>
+<text x="190.0" y="382.0" class="chart-fc chart-ink">LOG-ARCHIVE</text>
+<text x="190.0" y="395.0" class="chart-fm chart-mut">222200000001</text>
+<g>
+<rect x="190.0" y="420.0" width="108.0" height="53.5" rx="4" class="chart-tile"/>
+<text x="196.0" y="434.0" class="chart-ft chart-mut">GUARDDUTY</text>
+<text x="196.0" y="451.0" class="chart-ft chart-mut">SECURITY HUB</text>
+<text x="196.0" y="466.5" class="chart-fn chart-ink">delegated admin</text>
+</g>
+<g>
+<rect x="190.0" y="480.0" width="108.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="196.0" y="494.0" class="chart-ft chart-mut">CLOUDMAP</text>
+<text x="196.0" y="509.5" class="chart-fn chart-ink">scanner hub</text>
+<text x="196.0" y="523.0" class="chart-fb chart-mut">read-only roles</text>
+</g>
+<text x="190.0" y="548.0" class="chart-fc chart-ink">AUDIT</text>
+<text x="190.0" y="561.0" class="chart-fm chart-mut">222200000002</text>
+<g>
+<rect x="332.0" y="256.0" width="62.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="338.0" y="270.0" class="chart-ft chart-mut">S3</text>
+<text x="338.0" y="285.5" class="chart-fn chart-ink">artifacts</text>
+<text x="338.0" y="299.0" class="chart-fb chart-mut">deploy src</text>
+</g>
+<g>
+<rect x="400.0" y="256.0" width="92.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="406.0" y="270.0" class="chart-ft chart-mut">IAM ROLE</text>
+<text x="406.0" y="285.5" class="chart-fn chart-ink">snowflake-int</text>
+<text x="406.0" y="299.0" class="chart-fb chart-mut">ExternalId set</text>
+</g>
+<path d="M446.0 306.0 L446.0 322.0" class="chart-p chart-pc" style="stroke-width:8"/>
+<path d="M446.0 306.0 L446.0 322.0" class="chart-p chart-pm" style="stroke-width:4"/>
+<path d="M446.0 306.0 L446.0 322.0" class="chart-p chart-pc" style="stroke-width:1.2"/>
+<path d="M446.0 322.0 L440.5 311.3 L451.5 311.3 Z" class="chart-am"/>
+<g>
+<rect x="400.0" y="322.0" width="92.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="406.0" y="336.0" class="chart-ft chart-mut">S3</text>
+<text x="406.0" y="351.5" class="chart-fn chart-ink">datalake</text>
+<text x="406.0" y="365.0" class="chart-fb chart-mut">confidential</text>
+</g>
+<text x="336.0" y="340.0" class="chart-fb chart-mut">prod deploys</text>
+<text x="336.0" y="353.0" class="chart-fb chart-mut">from it</text>
+<g>
+<rect x="332.0" y="382.0" width="160.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="338.0" y="396.0" class="chart-ft chart-mut">ROUTE 53 ZONE</text>
+<text x="338.0" y="411.5" class="chart-fn chart-ink">example.com</text>
+<text x="338.0" y="425.0" class="chart-fb chart-mut">5 records ▸ Domains</text>
+</g>
+<text x="340.0" y="460.0" class="chart-ft chart-mut">VPC SHARED</text>
+<text x="340.0" y="474.0" class="chart-fm chart-ink">10.3.0.0/16</text>
+<text x="340.0" y="489.0" class="chart-fb chart-mut">subnets RAM-shared</text>
+<text x="340.0" y="502.0" class="chart-fb chart-mut">to Workloads</text>
+<g>
+<rect x="340.0" y="510.0" width="144.0" height="63.5" rx="4" class="chart-tile"/>
+<text x="346.0" y="524.0" class="chart-ft chart-mut">INTERFACE ENDPOINT</text>
+<text x="346.0" y="539.5" class="chart-fn chart-ink">vpce-0a1b (S3)</text>
+<text x="346.0" y="553.0" class="chart-fb chart-mut">SG 443 only from</text>
+<text x="346.0" y="566.5" class="chart-fb chart-mut">10.1.0.0/16 (prod)</text>
+</g>
+<text x="332.0" y="630.0" class="chart-fc chart-ink">SHARED-SERVICES</text>
+<text x="332.0" y="643.0" class="chart-fm chart-mut">222200000004</text>
+<g>
+<rect x="516.0" y="256.0" width="94.0" height="92.0" rx="4" class="chart-tmiss"/>
+<text x="522.0" y="270.0" class="chart-ft chart-mut">VPC</text>
+<text x="522.0" y="285.5" class="chart-fn chart-ink">inspection</text>
+<text x="522.0" y="299.0" class="chart-fb chart-mut">Network Firewall</text>
+<path d="M524.1 306.1 L529.9 311.9 M529.9 306.1 L524.1 311.9" class="chart-gx"/>
+<text x="535.0" y="313.0" class="chart-fbs chart-ovp">bypassed:</text>
+<text x="522.0" y="326.5" class="chart-fb chart-mut">no route uses it</text>
+<text x="522.0" y="340.0" class="chart-fb chart-mut">(5 VPC + 1 VPN)</text>
+</g>
+<g>
+<rect x="626.0" y="256.0" width="94.0" height="96.0" rx="4" class="chart-tile"/>
+<text x="632.0" y="270.0" class="chart-ft chart-mut">VPC</text>
+<text x="632.0" y="285.5" class="chart-fn chart-ink">egress</text>
+<text x="632.0" y="299.0" class="chart-fm chart-ink">10.0.0.0/22</text>
+<text x="632.0" y="312.5" class="chart-fb chart-mut">NAT + IGW</text>
+<text x="632.0" y="326.0" class="chart-fm chart-ink">3.120.0.10</text>
+<rect x="632.0" y="332.0" width="36.0" height="15.0" rx="2" class="chart-k-ours"/>
+<text x="636.0" y="343.3" class="chart-fmb chart-kt-ours">OURS</text>
+<text x="673.0" y="343.3" class="chart-fm chart-mut">EIP</text>
+</g>
+<circle cx="618.0" cy="440.0" r="24.0" class="chart-tgw"/>
+<text x="618.0" y="444.0" class="chart-fmb chart-srf" text-anchor="middle">TGW</text>
+<text x="618.0" y="495.0" class="chart-fb chart-mut" text-anchor="middle">rt-default · flat</text>
+<g>
+<rect x="516.0" y="528.0" width="204.0" height="86.0" rx="4" class="chart-tile"/>
+<text x="522.0" y="542.0" class="chart-ft chart-mut">ROUTE TABLE</text>
+<text x="522.0" y="556.0" class="chart-fb chart-ink">rt-default is the only TGW table:</text>
+<text x="522.0" y="569.5" class="chart-fb chart-ink">5 VPCs + 1 VPN associate and</text>
+<text x="522.0" y="583.0" class="chart-fb chart-ink">propagate, so every spoke reaches</text>
+<text x="522.0" y="596.5" class="chart-fb chart-ink">every other spoke and on-prem</text>
+</g>
+<text x="516.0" y="630.0" class="chart-fc chart-ink">NETWORK · HUB</text>
+<text x="516.0" y="643.0" class="chart-fm chart-mut">222200000003</text>
+<text x="630.0" y="630.0" class="chart-fb chart-mut">TGW RAM-shared to</text>
+<text x="630.0" y="643.0" class="chart-fb chart-mut">Workloads, Infra</text>
+<text x="764.0" y="272.0" class="chart-ft chart-mut">VPC PROD</text>
+<text x="764.0" y="286.0" class="chart-fm chart-ink">10.1.0.0/16</text>
+<g>
+<rect x="768.0" y="298.0" width="98.0" height="36.5" rx="4" class="chart-tile"/>
+<text x="774.0" y="312.0" class="chart-ft chart-mut">ALB</text>
+<text x="774.0" y="327.5" class="chart-fn chart-ink">web tier</text>
+</g>
+<g>
+<rect x="768.0" y="348.0" width="92.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="774.0" y="362.0" class="chart-ft chart-mut">RDS</text>
+<text x="774.0" y="377.5" class="chart-fn chart-ink">orders-db</text>
+<text x="774.0" y="391.0" class="chart-fb chart-mut">unencrypted</text>
+</g>
+<text x="768.0" y="411.0" class="chart-fb chart-mut">5432 ← 10.0.0.0/8</text>
+<g>
+<rect x="884.0" y="256.0" width="126.0" height="77.0" rx="4" class="chart-tile"/>
+<text x="890.0" y="270.0" class="chart-ft chart-mut">IAM ROLE</text>
+<text x="890.0" y="285.5" class="chart-fn chart-ink">ci-deploy</text>
+<text x="890.0" y="299.0" class="chart-fb chart-mut">PowerUserAccess</text>
+<text x="890.0" y="312.5" class="chart-fm chart-mut">+ iam:PassRole *</text>
+<text x="890.0" y="326.0" class="chart-fbs chart-ovp">→ admin via PassRole</text>
+</g>
+<text x="756.0" y="436.0" class="chart-fc chart-ink">PROD</text>
+<text x="756.0" y="449.0" class="chart-fm chart-mut">222200000005</text>
+<text x="764.0" y="504.0" class="chart-ft chart-mut">VPC DEV</text>
+<text x="764.0" y="518.0" class="chart-fm chart-ink">10.2.0.0/16</text>
+<rect x="763.0" y="527.0" width="102.0" height="46.0" rx="5" class="chart-lat"/>
+<g>
+<rect x="768.0" y="532.0" width="92.0" height="36.5" rx="4" class="chart-tile"/>
+<text x="774.0" y="546.0" class="chart-ft chart-mut">EC2</text>
+<text x="774.0" y="561.5" class="chart-fn chart-ink">dev-app</text>
+</g>
+<text x="764.0" y="591.0" class="chart-fb chart-mut">SG all ← 10.0.0.0/8</text>
+<text x="764.0" y="605.0" class="chart-fb chart-mut">(reachable via TGW)</text>
+<g>
+<rect x="884.0" y="490.0" width="126.0" height="50.0" rx="4" class="chart-tile"/>
+<text x="890.0" y="504.0" class="chart-ft chart-mut">IAM ROLE</text>
+<text x="890.0" y="519.5" class="chart-fn chart-ink">msp-support</text>
+<text x="890.0" y="533.0" class="chart-fb chart-mut">AdministratorAccess</text>
+</g>
+<text x="890.0" y="553.0" class="chart-fb chart-ovp">allow rule, no route in</text>
+<line x1="1006.0" y1="561.0" x2="884.0" y2="561.0" class="chart-stub"/>
+<line x1="880.0" y1="554.0" x2="880.0" y2="568.0" class="chart-stop"/>
+<text x="890.0" y="578.0" class="chart-fb chart-mut">SG 22/tcp from</text>
+<text x="890.0" y="592.0" class="chart-fm chart-ink">18.200.0.0/16</text>
+<rect x="890.0" y="597.0" width="85.0" height="15.0" rx="2" class="chart-k-cloud"/>
+<text x="894.0" y="608.3" class="chart-fmb chart-kt-cloud">CLOUD RANGE</text>
+<text x="890.0" y="625.0" class="chart-fb chart-mut">EC2 eu-west-1</text>
+<text x="756.0" y="630.0" class="chart-fc chart-ink">DEV</text>
+<text x="756.0" y="643.0" class="chart-fm chart-mut">222200000006</text>
+<text x="1046.0" y="266.0" class="chart-fb chart-mut">no VPC attached</text>
+<text x="1046.0" y="279.0" class="chart-fb chart-mut">to the TGW</text>
+<g>
+<rect x="1044.0" y="497.0" width="124.0" height="65.5" rx="4" class="chart-tile"/>
+<text x="1050.0" y="511.0" class="chart-ft chart-mut">IAM ROLE</text>
+<text x="1050.0" y="526.5" class="chart-fn chart-ink">Organization</text>
+<text x="1050.0" y="542.0" class="chart-fn chart-ink">AccountAccessRole</text>
+<text x="1050.0" y="555.5" class="chart-fb chart-ovp">trusts mgmt + dev</text>
+</g>
+<text x="1046.0" y="622.0" class="chart-fc chart-ink">SANDBOX-1</text>
+<text x="1046.0" y="635.0" class="chart-fm chart-mut">222200000007</text>
+<line x1="1018.0" y1="530.0" x2="1035.0" y2="530.0" class="chart-trust"/>
+<path d="M1044.0 530.0 L1035.9 525.9 L1035.9 534.1 Z" class="chart-ax"/>
+<path d="M76.0 164.0 L76.0 256.0" class="chart-p chart-pc" style="stroke-width:12"/>
+<path d="M76.0 164.0 L76.0 256.0" class="chart-p chart-px" style="stroke-width:8"/>
+<path d="M76.0 164.0 L76.0 256.0" class="chart-p chart-pc" style="stroke-width:5.2"/>
+<path d="M76.0 256.0 L69.2 242.8 L82.8 242.8 Z" class="chart-ax"/>
+<path d="M196.0 164.0 L196.0 196.0 Q196.0 203.0 189.0 203.0 L181.0 203.0 Q174.0 203.0 174.0 210.0 L174.0 332.0 Q174.0 339.0 167.0 339.0 L150.0 339.0" class="chart-p chart-pc" style="stroke-width:8"/>
+<path d="M196.0 164.0 L196.0 196.0 Q196.0 203.0 189.0 203.0 L181.0 203.0 Q174.0 203.0 174.0 210.0 L174.0 332.0 Q174.0 339.0 167.0 339.0 L150.0 339.0" class="chart-p chart-pm" style="stroke-width:4"/>
+<path d="M196.0 164.0 L196.0 196.0 Q196.0 203.0 189.0 203.0 L181.0 203.0 Q174.0 203.0 174.0 210.0 L174.0 332.0 Q174.0 339.0 167.0 339.0 L150.0 339.0" class="chart-p chart-pc" style="stroke-width:1.2"/>
+<path d="M150.0 339.0 L160.7 333.5 L160.7 344.5 Z" class="chart-am"/>
+<path d="M344.5 164.0 L344.5 256.0" class="chart-p chart-pc" style="stroke-width:10"/>
+<path d="M344.5 164.0 L344.5 256.0" class="chart-p chart-px" style="stroke-width:6"/>
+<path d="M344.5 164.0 L344.5 256.0" class="chart-p chart-pc" style="stroke-width:3.2"/>
+<path d="M344.5 256.0 L338.4 244.0 L350.6 244.0 Z" class="chart-ax"/>
+<path d="M464.5 164.0 L464.5 256.0" class="chart-p chart-pc" style="stroke-width:8"/>
+<path d="M464.5 164.0 L464.5 256.0" class="chart-p chart-pm" style="stroke-width:4"/>
+<path d="M464.5 164.0 L464.5 256.0" class="chart-p chart-pc" style="stroke-width:1.2"/>
+<path d="M464.5 256.0 L459.0 245.3 L470.0 245.3 Z" class="chart-am"/>
+<path d="M615.0 164.0 L615.0 416.0" class="chart-p chart-pc" style="stroke-width:11"/>
+<path d="M615.0 164.0 L615.0 416.0" class="chart-p chart-px" style="stroke-width:7"/>
+<path d="M615.0 416.0 L608.6 403.4 L621.4 403.4 Z" class="chart-ax"/>
+<path d="M735.0 164.0 L735.0 196.0 Q735.0 203.0 742.0 203.0 L817.0 203.0 Q824.0 203.0 824.0 210.0 L824.0 243.0" class="chart-p chart-pc" style="stroke-width:9"/>
+<path d="M735.0 164.0 L735.0 196.0 Q735.0 203.0 742.0 203.0 L817.0 203.0 Q824.0 203.0 824.0 210.0 L824.0 243.0" class="chart-p chart-px" style="stroke-width:5"/>
+<path d="M824.0 243.0 L818.2 231.7 L829.8 231.7 Z" class="chart-ax"/>
+<path d="M855.0 164.0 L855.0 298.0" class="chart-p chart-pc" style="stroke-width:7"/>
+<path d="M855.0 164.0 L855.0 298.0" class="chart-p chart-pm" style="stroke-width:3"/>
+<path d="M855.0 298.0 L849.9 288.0 L860.1 288.0 Z" class="chart-am"/>
+<path d="M975.0 164.0 L975.0 256.0" class="chart-p chart-pc" style="stroke-width:12"/>
+<path d="M975.0 164.0 L975.0 256.0" class="chart-p chart-px" style="stroke-width:8"/>
+<path d="M975.0 164.0 L975.0 256.0" class="chart-p chart-pc" style="stroke-width:5.2"/>
+<path d="M975.0 256.0 L968.2 242.8 L981.8 242.8 Z" class="chart-ax"/>
+<path d="M1095.0 164.0 L1095.0 196.0 Q1095.0 203.0 1088.0 203.0 L1035.0 203.0 Q1028.0 203.0 1028.0 210.0 L1028.0 508.0 Q1028.0 515.0 1021.0 515.0 L1010.0 515.0" class="chart-p chart-pc" style="stroke-width:12"/>
+<path d="M1095.0 164.0 L1095.0 196.0 Q1095.0 203.0 1088.0 203.0 L1035.0 203.0 Q1028.0 203.0 1028.0 210.0 L1028.0 508.0 Q1028.0 515.0 1021.0 515.0 L1010.0 515.0" class="chart-p chart-px" style="stroke-width:8"/>
+<path d="M1095.0 164.0 L1095.0 196.0 Q1095.0 203.0 1088.0 203.0 L1035.0 203.0 Q1028.0 203.0 1028.0 210.0 L1028.0 508.0 Q1028.0 515.0 1021.0 515.0 L1010.0 515.0" class="chart-p chart-pc" style="stroke-width:5.2"/>
+<path d="M1010.0 515.0 L1023.2 508.2 L1023.2 521.8 Z" class="chart-ax"/>
+<g>
+<rect x="818.0" y="243.0" width="44.0" height="18.0" rx="3" class="chart-tile"/>
+<text x="840.0" y="256.0" class="chart-fmb chart-ink" text-anchor="middle">IGW</text>
+</g>
+<path d="M34.0 281.0 L31.5 281.0 Q29.0 281.0 29.0 283.5 L29.0 662.0 Q29.0 668.0 35.0 668.0 L1101.8 668.0 Q1106.0 668.0 1106.0 663.8 L1106.0 659.5" class="chart-p chart-pc" style="stroke-width:10"/>
+<path d="M738.0 668.0 L738.0 478.0 Q738.0 472.0 744.0 472.0 L939.8 472.0 Q943.0 472.0 943.0 468.8 L943.0 465.5" class="chart-p chart-pc" style="stroke-width:10"/>
+<path d="M943.0 668.0 L943.0 659.5" class="chart-p chart-pc" style="stroke-width:10"/>
+<path d="M34.0 281.0 L31.5 281.0 Q29.0 281.0 29.0 283.5 L29.0 662.0 Q29.0 668.0 35.0 668.0 L1101.8 668.0 Q1106.0 668.0 1106.0 663.8 L1106.0 659.5" class="chart-p chart-pm" style="stroke-width:6"/>
+<path d="M738.0 668.0 L738.0 478.0 Q738.0 472.0 744.0 472.0 L939.8 472.0 Q943.0 472.0 943.0 468.8 L943.0 465.5" class="chart-p chart-pm" style="stroke-width:6"/>
+<path d="M943.0 668.0 L943.0 659.5" class="chart-p chart-pm" style="stroke-width:6"/>
+<path d="M34.0 281.0 L31.5 281.0 Q29.0 281.0 29.0 283.5 L29.0 662.0 Q29.0 668.0 35.0 668.0 L1101.8 668.0 Q1106.0 668.0 1106.0 663.8 L1106.0 659.5" class="chart-p chart-pc" style="stroke-width:3.2"/>
+<path d="M738.0 668.0 L738.0 478.0 Q738.0 472.0 744.0 472.0 L939.8 472.0 Q943.0 472.0 943.0 468.8 L943.0 465.5" class="chart-p chart-pc" style="stroke-width:3.2"/>
+<path d="M943.0 668.0 L943.0 659.5" class="chart-p chart-pc" style="stroke-width:3.2"/>
+<path d="M943.0 465.5 L939.3 472.7 L946.7 472.7 Z" class="chart-am"/>
+<path d="M943.0 659.5 L939.3 666.7 L946.7 666.7 Z" class="chart-am"/>
+<path d="M1106.0 659.5 L1102.3 666.7 L1109.7 666.7 Z" class="chart-am"/>
+<g>
+<rect x="872.0" y="447.0" width="142.0" height="19.0" rx="9" class="chart-tile"/>
+<text x="878.0" y="460.5" class="chart-fmb chart-mut">SSO</text>
+<text x="904.0" y="460.5" class="chart-fbm chart-ink">AdministratorAccess</text>
+</g>
+<g>
+<rect x="872.0" y="641.0" width="142.0" height="19.0" rx="9" class="chart-tile"/>
+<text x="878.0" y="654.5" class="chart-fmb chart-mut">SSO</text>
+<text x="904.0" y="654.5" class="chart-fbm chart-ink">AdministratorAccess</text>
+</g>
+<g>
+<rect x="1034.0" y="641.0" width="142.0" height="19.0" rx="9" class="chart-tile"/>
+<text x="1040.0" y="654.5" class="chart-fmb chart-mut">SSO</text>
+<text x="1066.0" y="654.5" class="chart-fbm chart-ink">AdministratorAccess</text>
+</g>
+<text x="186.0" y="687.0" class="chart-ft chart-ink">IDENTITY CENTER</text>
+<rect x="297.3" y="675.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M306.3 677.0 L312.8 688.0 L299.8 688.0 Z" class="chart-shigh"/>
+<text x="316.3" y="687.0" class="chart-fmb chart-ink">1</text>
+<text x="338.3" y="687.0" class="chart-fb chart-ink">Okta group contractors → AdministratorAccess in prod, dev, sandbox-1</text>
+<g>
+<rect x="20.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="26.0" y="94.0" class="chart-ft chart-mut">SAML IDP</text>
+<text x="26.0" y="110.0" class="chart-fn chart-ink">Okta</text>
+<text x="26.0" y="124.0" class="chart-fm chart-mut">okta.com</text>
+<rect x="26.0" y="130.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="30.0" y="141.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="81.0" y="141.3" class="chart-fm chart-mut">catalog</text>
+<text x="26.0" y="158.0" class="chart-fbs chart-ovp">→ admin in 3 accts</text>
+</g>
+<rect x="32.5" y="168.0" width="87.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<text x="42.5" y="179.5" class="chart-fmb chart-ink" text-anchor="middle">?</text>
+<text x="51.5" y="180.0" class="chart-fbm chart-ink">MFA at Okta</text>
+<g>
+<rect x="140.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="146.0" y="94.0" class="chart-ft chart-mut">SAAS</text>
+<text x="146.0" y="110.0" class="chart-fn chart-ink">Datadog</text>
+<text x="146.0" y="124.0" class="chart-fm chart-mut">role trust</text>
+<rect x="146.0" y="130.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="150.0" y="141.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="201.0" y="141.3" class="chart-fm chart-mut">catalog</text>
+<text x="146.0" y="158.0" class="chart-fbs chart-ink">→ read-only audit</text>
+</g>
+<rect x="156.0" y="168.0" width="80.0" height="16.0" rx="8" class="chart-buoy chart-buoym"/>
+<path d="M162.6 175.8 l2.5 2.5 l4.7 -5.5" class="chart-gok"/>
+<text x="175.0" y="180.0" class="chart-fbm chart-ink">ExternalId</text>
+<g>
+<rect x="288.5" y="80.0" width="112.0" height="84.0" rx="4" class="chart-cardx"/>
+<text x="294.5" y="94.0" class="chart-ft chart-mut">AWS ACCOUNT</text>
+<text x="294.5" y="110.0" class="chart-fn chart-ink">999988887777</text>
+<text x="294.5" y="124.0" class="chart-fm chart-mut">bucket policy</text>
+<rect x="294.5" y="130.0" width="92.0" height="15.0" rx="2" class="chart-k-unid"/>
+<text x="298.5" y="141.3" class="chart-fmb chart-kt-unid">UNIDENTIFIED</text>
+<text x="294.5" y="158.0" class="chart-fbs chart-ovp">→ writes deploy src</text>
+</g>
+<rect x="300.0" y="168.0" width="89.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<path d="M306.9 172.9 L313.1 179.1 M313.1 172.9 L306.9 179.1" class="chart-gx"/>
+<text x="319.0" y="180.0" class="chart-fbm chart-ink">write access</text>
+<g>
+<rect x="408.5" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="414.5" y="94.0" class="chart-ft chart-mut">SAAS</text>
+<text x="414.5" y="110.0" class="chart-fn chart-ink">Snowflake</text>
+<text x="414.5" y="124.0" class="chart-fm chart-mut">role trust</text>
+<rect x="414.5" y="130.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="418.5" y="141.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="469.5" y="141.3" class="chart-fm chart-mut">catalog</text>
+<text x="414.5" y="158.0" class="chart-fbs chart-ink">→ reads datalake</text>
+</g>
+<rect x="424.5" y="168.0" width="80.0" height="16.0" rx="8" class="chart-buoy chart-buoym"/>
+<path d="M431.1 175.8 l2.5 2.5 l4.7 -5.5" class="chart-gok"/>
+<text x="443.5" y="180.0" class="chart-fbm chart-ink">ExternalId</text>
+<g>
+<rect x="559.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="565.0" y="94.0" class="chart-ft chart-mut">VPN · ON-PREM</text>
+<text x="565.0" y="110.0" class="chart-fn chart-ink">hq-datacenter</text>
+<text x="565.0" y="124.0" class="chart-fm chart-mut">10.50.0.0/16</text>
+<rect x="565.0" y="130.0" width="43.0" height="15.0" rx="2" class="chart-k-named"/>
+<text x="569.0" y="141.3" class="chart-fmb chart-kt-named">NAMED</text>
+<text x="613.0" y="141.3" class="chart-fm chart-mut">toml</text>
+<text x="565.0" y="158.0" class="chart-fbs chart-ovp">→ every VPC</text>
+</g>
+<rect x="568.5" y="168.0" width="93.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<path d="M575.4 172.9 L581.6 179.1 M581.6 172.9 L575.4 179.1" class="chart-gx"/>
+<text x="587.5" y="180.0" class="chart-fbm chart-ink">no inspection</text>
+<g>
+<rect x="679.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="685.0" y="94.0" class="chart-ft chart-mut">ANY ADDRESS</text>
+<text x="685.0" y="110.0" class="chart-fn chart-ink">Internet</text>
+<text x="685.0" y="124.0" class="chart-fm chart-mut">0.0.0.0/0</text>
+<rect x="685.0" y="130.0" width="57.0" height="15.0" rx="2" class="chart-k-special"/>
+<text x="689.0" y="141.3" class="chart-fmb chart-kt-special">SPECIAL</text>
+<text x="747.0" y="141.3" class="chart-fm chart-mut">any</text>
+<text x="685.0" y="158.0" class="chart-fbs chart-ovp">→ prod (own IGW)</text>
+</g>
+<rect x="698.5" y="168.0" width="73.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<path d="M705.4 172.9 L711.6 179.1 M711.6 172.9 L705.4 179.1" class="chart-gx"/>
+<text x="717.5" y="180.0" class="chart-fbm chart-ink">own IGW</text>
+<g>
+<rect x="799.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="805.0" y="94.0" class="chart-ft chart-mut">IP RANGE</text>
+<text x="805.0" y="110.0" class="chart-fn chart-ink">partner-office</text>
+<text x="805.0" y="124.0" class="chart-fm chart-mut">203.0.113.0/24</text>
+<rect x="805.0" y="130.0" width="43.0" height="15.0" rx="2" class="chart-k-named"/>
+<text x="809.0" y="141.3" class="chart-fmb chart-kt-named">NAMED</text>
+<text x="853.0" y="141.3" class="chart-fm chart-mut">toml</text>
+<text x="805.0" y="158.0" class="chart-fbs chart-ink">→ prod web tier</text>
+</g>
+<rect x="808.5" y="168.0" width="93.0" height="16.0" rx="8" class="chart-buoy chart-buoym"/>
+<path d="M815.1 175.8 l2.5 2.5 l4.7 -5.5" class="chart-gok"/>
+<text x="827.5" y="180.0" class="chart-fbm chart-ink">443/tcp only</text>
+<g>
+<rect x="919.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="925.0" y="94.0" class="chart-ft chart-mut">OIDC ISSUER</text>
+<text x="925.0" y="110.0" class="chart-fn chart-ink">GitHub Actions</text>
+<text x="925.0" y="124.0" class="chart-fm chart-mut">token.actions…</text>
+<rect x="925.0" y="130.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="929.0" y="141.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="980.0" y="141.3" class="chart-fm chart-mut">catalog</text>
+<text x="925.0" y="158.0" class="chart-fbs chart-ovp">→ admin over prod</text>
+</g>
+<rect x="930.0" y="168.0" width="90.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<path d="M936.9 172.9 L943.1 179.1 M943.1 172.9 L936.9 179.1" class="chart-gx"/>
+<text x="949.0" y="180.0" class="chart-fbm chart-ink">no sub claim</text>
+<g>
+<rect x="1039.0" y="80.0" width="112.0" height="84.0" rx="4" class="chart-card"/>
+<text x="1045.0" y="94.0" class="chart-ft chart-mut">AWS ACCOUNT</text>
+<text x="1045.0" y="110.0" class="chart-fn chart-ink">Northwind MSP</text>
+<text x="1045.0" y="124.0" class="chart-fm chart-mut">555544443333</text>
+<rect x="1045.0" y="130.0" width="43.0" height="15.0" rx="2" class="chart-k-named"/>
+<text x="1049.0" y="141.3" class="chart-fmb chart-kt-named">NAMED</text>
+<text x="1093.0" y="141.3" class="chart-fm chart-mut">toml</text>
+<text x="1045.0" y="158.0" class="chart-fbs chart-ovp">→ admin in dev</text>
+</g>
+<rect x="1047.5" y="168.0" width="95.0" height="16.0" rx="8" class="chart-buoy chart-buoyx"/>
+<path d="M1054.4 172.9 L1060.6 179.1 M1060.6 172.9 L1054.4 179.1" class="chart-gx"/>
+<text x="1066.5" y="180.0" class="chart-fbm chart-ink">no ExternalId</text>
+<rect x="92.0" y="225.0" width="74.0" height="16.0" rx="3" class="chart-chipm"/>
+<text x="97.0" y="237.0" class="chart-fbs chart-mut">SCP-exempt</text>
+<rect x="211.0" y="225.0" width="95.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M216.9 229.9 L223.1 236.1 M223.1 229.9 L216.9 236.1" class="chart-gx"/>
+<text x="229.0" y="237.0" class="chart-fbs chart-ovp">guardrails 1/2</text>
+<rect x="635.0" y="225.0" width="95.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M640.9 229.9 L647.1 236.1 M647.1 229.9 L640.9 236.1" class="chart-gx"/>
+<text x="653.0" y="237.0" class="chart-fbs chart-ovp">guardrails 1/2</text>
+<rect x="869.0" y="225.0" width="95.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M874.9 229.9 L881.1 236.1 M881.1 229.9 L874.9 236.1" class="chart-gx"/>
+<text x="887.0" y="237.0" class="chart-fbs chart-ovp">guardrails 0/2</text>
+<rect x="1081.0" y="225.0" width="95.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M1086.9 229.9 L1093.1 236.1 M1093.1 229.9 L1086.9 236.1" class="chart-gx"/>
+<text x="1099.0" y="237.0" class="chart-fbs chart-ovp">guardrails 0/2</text>
+<rect x="119.0" y="364.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M128.0 366.0 L134.5 377.0 L121.5 377.0 Z" class="chart-shigh"/>
+<text x="138.0" y="376.0" class="chart-fmb chart-ink">1</text>
+<rect x="365.0" y="248.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M374.0 250.0 L380.5 261.0 L367.5 261.0 Z" class="chart-shigh"/>
+<text x="384.0" y="260.0" class="chart-fmb chart-ink">2</text>
+<rect x="637.0" y="406.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgc"/>
+<path d="M646.0 408.0 L652.0 414.0 L646.0 420.0 L640.0 414.0 Z" class="chart-scrit"/>
+<text x="656.0" y="418.0" class="chart-fmb chart-ink">1</text>
+<rect x="785.0" y="239.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M794.0 241.0 L800.5 252.0 L787.5 252.0 Z" class="chart-shigh"/>
+<text x="804.0" y="251.0" class="chart-fmb chart-ink">1</text>
+<rect x="981.0" y="326.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgc"/>
+<path d="M990.0 328.0 L996.0 334.0 L990.0 340.0 L984.0 334.0 Z" class="chart-scrit"/>
+<text x="1000.0" y="338.0" class="chart-fmb chart-ink">1</text>
+<rect x="979.0" y="482.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgc"/>
+<path d="M988.0 484.0 L994.0 490.0 L988.0 496.0 L982.0 490.0 Z" class="chart-scrit"/>
+<text x="998.0" y="494.0" class="chart-fmb chart-ink">1</text>
+<rect x="1137.0" y="489.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M1146.0 491.0 L1152.5 502.0 L1139.5 502.0 Z" class="chart-shigh"/>
+<text x="1156.0" y="501.0" class="chart-fmb chart-ink">1</text>
+<rect x="981.0" y="596.5" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M990.0 598.5 L996.5 609.5 L983.5 609.5 Z" class="chart-shigh"/>
+<text x="1000.0" y="608.5" class="chart-fmb chart-ink">1</text>
+<line x1="20.0" y1="750.0" x2="1180.0" y2="750.0" class="chart-rail"/>
+<line x1="24.0" y1="694.0" x2="24.0" y2="750.0" class="chart-rail"/>
+<text x="30.0" y="704.0" class="chart-fo chart-ink">ROOT</text>
+<line x1="182.0" y1="694.0" x2="182.0" y2="750.0" class="chart-rail"/>
+<text x="188.0" y="704.0" class="chart-fo chart-ink">SECURITY OU</text>
+<line x1="322.0" y1="694.0" x2="322.0" y2="750.0" class="chart-rail"/>
+<text x="328.0" y="704.0" class="chart-fo chart-ink">INFRASTRUCTURE OU</text>
+<line x1="746.0" y1="694.0" x2="746.0" y2="750.0" class="chart-rail"/>
+<text x="752.0" y="704.0" class="chart-fo chart-ink">WORKLOADS OU</text>
+<line x1="1036.0" y1="694.0" x2="1036.0" y2="750.0" class="chart-rail"/>
+<text x="1042.0" y="704.0" class="chart-fo chart-ink">SANDBOX OU</text>
+<rect x="30.0" y="709.0" width="74.0" height="16.0" rx="3" class="chart-chipm"/>
+<text x="35.0" y="721.0" class="chart-fbs chart-mut">SCP-exempt</text>
+<rect x="188.0" y="709.0" width="99.0" height="16.0" rx="3" class="chart-chip"/>
+<path d="M193.6 716.7 l2.5 2.5 l4.7 -5.5" class="chart-gok"/>
+<text x="206.0" y="721.0" class="chart-fbs chart-ink">deny-leave-org</text>
+<rect x="188.0" y="729.0" width="112.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M193.9 733.9 L200.1 740.1 M200.1 733.9 L193.9 740.1" class="chart-gx"/>
+<text x="206.0" y="741.0" class="chart-fbs chart-ovp">protect trail + GD</text>
+<rect x="328.0" y="709.0" width="99.0" height="16.0" rx="3" class="chart-chip"/>
+<path d="M333.6 716.7 l2.5 2.5 l4.7 -5.5" class="chart-gok"/>
+<text x="346.0" y="721.0" class="chart-fbs chart-ink">deny-leave-org</text>
+<rect x="432.0" y="709.0" width="112.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M437.9 713.9 L444.1 720.1 M444.1 713.9 L437.9 720.1" class="chart-gx"/>
+<text x="450.0" y="721.0" class="chart-fbs chart-ovp">protect trail + GD</text>
+<rect x="752.0" y="709.0" width="99.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M757.9 713.9 L764.1 720.1 M764.1 713.9 L757.9 720.1" class="chart-gx"/>
+<text x="770.0" y="721.0" class="chart-fbs chart-ovp">deny-leave-org</text>
+<rect x="856.0" y="709.0" width="112.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M861.9 713.9 L868.1 720.1 M868.1 713.9 L861.9 720.1" class="chart-gx"/>
+<text x="874.0" y="721.0" class="chart-fbs chart-ovp">protect trail + GD</text>
+<rect x="871.8" y="692.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M880.8 694.0 L887.3 705.0 L874.3 705.0 Z" class="chart-shigh"/>
+<text x="890.8" y="704.0" class="chart-fmb chart-ink">1</text>
+<rect x="1042.0" y="709.0" width="99.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M1047.9 713.9 L1054.1 720.1 M1054.1 713.9 L1047.9 720.1" class="chart-gx"/>
+<text x="1060.0" y="721.0" class="chart-fbs chart-ovp">deny-leave-org</text>
+<rect x="1042.0" y="729.0" width="112.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M1047.9 733.9 L1054.1 740.1 M1054.1 733.9 L1047.9 740.1" class="chart-gx"/>
+<text x="1060.0" y="741.0" class="chart-fbs chart-ovp">protect trail + GD</text>
+<text x="24.0" y="765.0" class="chart-fl chart-ink">AWS ORGANIZATION · o-a1b2c3d4e5</text>
+<text x="275.9" y="765.0" class="chart-ft chart-mut">ROOT</text>
+<rect x="312.8" y="754.0" width="88.0" height="16.0" rx="3" class="chart-chip"/>
+<text x="317.8" y="766.0" class="chart-fbs chart-ink">FullAWSAccess</text>
+<rect x="405.8" y="754.0" width="70.0" height="16.0" rx="3" class="chart-chip"/>
+<text x="410.8" y="766.0" class="chart-fbs chart-ink">region-deny</text>
+<text x="483.8" y="765.0" class="chart-fb chart-mut">only us-east-1, eu-west-1 · inherited by every OU above</text>
+<rect x="768.8" y="754.0" width="113.0" height="16.0" rx="3" class="chart-chipx"/>
+<path d="M774.8 758.9 L780.9 765.1 M780.9 758.9 L774.8 765.1" class="chart-gx"/>
+<text x="786.8" y="766.0" class="chart-fbs chart-ovp">no RCP perimeter</text>
+<text x="1176.0" y="765.0" class="chart-fbs chart-ink" text-anchor="end">other regions unknown</text>
+<text x="1054.0" y="765.0" class="chart-fmb chart-mut" text-anchor="middle">?</text>
+<rect x="12.0" y="784.0" width="1176.0" height="68.0" rx="6" class="chart-box"/>
+<text x="24.0" y="799.0" class="chart-fl chart-mut">DOMAINS</text>
+<text x="95.2" y="799.0" class="chart-fb chart-mut">zone example.com (Route 53, shared-services) · 5 records · every target classified offline, with its evidence</text>
+<text x="24.0" y="817.0" class="chart-fmb chart-ink">app.example.com</text>
+<rect x="135.0" y="806.0" width="36.0" height="15.0" rx="2" class="chart-k-ours"/>
+<text x="139.0" y="817.3" class="chart-fmb chart-kt-ours">OURS</text>
+<text x="24.0" y="832.0" class="chart-fm chart-mut">ALIAS</text>
+<line x1="63.0" y1="828.0" x2="81.0" y2="828.0" class="chart-hair"/>
+<path d="M87.0 828.0 L81.6 825.2 L81.6 830.8 Z" class="chart-am"/>
+<text x="89.0" y="832.0" class="chart-fm chart-ink">ALB web tier</text>
+<text x="178.0" y="832.0" class="chart-fb chart-mut">· prod</text>
+<text x="24.0" y="846.0" class="chart-fb chart-mut">alias target is the prod ALB</text>
+<text x="228.0" y="817.0" class="chart-fmb chart-ink">status.example.com</text>
+<rect x="360.0" y="806.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="364.0" y="817.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="228.0" y="832.0" class="chart-fm chart-mut">CNAME</text>
+<line x1="267.0" y1="828.0" x2="285.0" y2="828.0" class="chart-hair"/>
+<path d="M291.0 828.0 L285.6 825.2 L285.6 830.8 Z" class="chart-am"/>
+<text x="293.0" y="832.0" class="chart-fm chart-ink">example.statuspage.io</text>
+<text x="228.0" y="846.0" class="chart-fb chart-mut">catalog suffix statuspage.io</text>
+<text x="459.0" y="817.0" class="chart-fmb chart-ink">legacy.example.com</text>
+<rect x="591.0" y="806.0" width="85.0" height="15.0" rx="2" class="chart-k-cloud"/>
+<text x="595.0" y="817.3" class="chart-fmb chart-kt-cloud">CLOUD RANGE</text>
+<rect x="681.0" y="805.5" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M690.0 807.5 L696.5 818.5 L683.5 818.5 Z" class="chart-shigh"/>
+<text x="700.0" y="817.5" class="chart-fmb chart-ink">1</text>
+<text x="459.0" y="832.0" class="chart-fm chart-mut">A</text>
+<line x1="470.0" y1="828.0" x2="488.0" y2="828.0" class="chart-hair"/>
+<path d="M494.0 828.0 L488.6 825.2 L488.6 830.8 Z" class="chart-am"/>
+<text x="496.0" y="832.0" class="chart-fm chart-ovp">3.120.55.21</text>
+<text x="578.0" y="832.0" class="chart-fbs chart-ovp">EC2 us-east-1</text>
+<text x="459.0" y="846.0" class="chart-fbs chart-ovp">dangling: no EIP/ENI in 8/8 accounts</text>
+<text x="656.0" y="846.0" class="chart-fb chart-mut">· ip-ranges 2026-11-12</text>
+<text x="795.0" y="817.0" class="chart-fmb chart-ink">example.com</text>
+<rect x="878.0" y="806.0" width="50.0" height="15.0" rx="2" class="chart-k-vendor"/>
+<text x="882.0" y="817.3" class="chart-fmb chart-kt-vendor">VENDOR</text>
+<text x="795.0" y="832.0" class="chart-fm chart-mut">MX</text>
+<line x1="813.0" y1="828.0" x2="831.0" y2="828.0" class="chart-hair"/>
+<path d="M837.0 828.0 L831.6 825.2 L831.6 830.8 Z" class="chart-am"/>
+<text x="839.0" y="832.0" class="chart-fm chart-ink">Google Workspace</text>
+<text x="795.0" y="846.0" class="chart-fb chart-mut">catalog: Google MX hosts</text>
+<text x="970.0" y="817.0" class="chart-fmb chart-ink">vpn.example.com</text>
+<rect x="1081.0" y="806.0" width="43.0" height="15.0" rx="2" class="chart-k-named"/>
+<text x="1085.0" y="817.3" class="chart-fmb chart-kt-named">NAMED</text>
+<text x="970.0" y="832.0" class="chart-fm chart-mut">A</text>
+<line x1="981.0" y1="828.0" x2="999.0" y2="828.0" class="chart-hair"/>
+<path d="M1005.0 828.0 L999.6 825.2 L999.6 830.8 Z" class="chart-am"/>
+<text x="1007.0" y="832.0" class="chart-fm chart-ink">198.51.100.7</text>
+<text x="1096.0" y="832.0" class="chart-fb chart-mut">· hq-datacenter</text>
+<text x="970.0" y="846.0" class="chart-fb chart-mut">cloudmap.toml partner</text>
+<rect x="12.0" y="857.0" width="1176.0" height="42.0" rx="6" class="chart-box"/>
+<text x="24.0" y="871.0" class="chart-fl chart-mut">KEY</text>
+<path d="M64.0 867.0 L90.0 867.0" class="chart-p chart-pm" style="stroke-width:4"/>
+<text x="96.0" y="871.0" class="chart-fb chart-ink">network reach (VPN, IGW, SG)</text>
+<path d="M264.0 867.0 L290.0 867.0" class="chart-p chart-pm" style="stroke-width:6"/>
+<path d="M264.0 867.0 L290.0 867.0" class="chart-p chart-pc" style="stroke-width:3.2"/>
+<text x="296.0" y="871.0" class="chart-fb chart-ink">identity or policy reach (SAML, OIDC, trust, bucket policy)</text>
+<path d="M597.0 867.0 L611.0 867.0" class="chart-p chart-pm" style="stroke-width:3"/>
+<path d="M615.0 867.0 L629.0 867.0" class="chart-p chart-pm" style="stroke-width:5"/>
+<path d="M633.0 867.0 L647.0 867.0" class="chart-p chart-pm" style="stroke-width:7"/>
+<text x="653.0" y="871.0" class="chart-fb chart-ink">width = read · write · admin</text>
+<path d="M807.0 867.0 L833.0 867.0" class="chart-p chart-px" style="stroke-width:4"/>
+<text x="839.0" y="871.0" class="chart-fb chart-ink">magenta = finding on it</text>
+<line x1="970.0" y1="867.0" x2="992.0" y2="867.0" class="chart-stub"/>
+<line x1="994.0" y1="861.0" x2="994.0" y2="873.0" class="chart-stop"/>
+<text x="1002.0" y="871.0" class="chart-fb chart-ink">latent: allow rule, no route in</text>
+<path d="M64.0 886.2 l3.0 3.0 l5.5 -6.5" class="chart-gok"/>
+<text x="78.0" y="890.0" class="chart-fb chart-ink">control present</text>
+<path d="M163.4 882.4 L170.6 889.6 M170.6 882.4 L163.4 889.6" class="chart-gx"/>
+<text x="177.0" y="890.0" class="chart-fb chart-ink">missing</text>
+<text x="229.0" y="890.0" class="chart-fmb chart-ink" text-anchor="middle">?</text>
+<text x="239.0" y="890.0" class="chart-fb chart-ink">not visible to the scanner</text>
+<rect x="377.0" y="878.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgc"/>
+<path d="M386.0 880.0 L392.0 886.0 L386.0 892.0 L380.0 886.0 Z" class="chart-scrit"/>
+<text x="396.0" y="890.0" class="chart-fmb chart-ink">n</text>
+<text x="413.0" y="890.0" class="chart-fb chart-ink">critical</text>
+<rect x="456.0" y="878.0" width="30.0" height="16.0" rx="8" class="chart-bdg chart-bdgh"/>
+<path d="M465.0 880.0 L471.5 891.0 L458.5 891.0 Z" class="chart-shigh"/>
+<text x="475.0" y="890.0" class="chart-fmb chart-ink">n</text>
+<text x="492.0" y="890.0" class="chart-fb chart-ink">high</text>
+<rect x="527.0" y="879.0" width="26.0" height="13.0" rx="3" style="fill:url(#chart-h-hatch);stroke:var(--overprint);stroke-width:.8"/>
+<text x="559.0" y="890.0" class="chart-fb chart-ink">exposed now</text>
+<rect x="636.0" y="879.0" width="26.0" height="13.0" rx="3" class="chart-lat"/>
+<text x="668.0" y="890.0" class="chart-fb chart-ink">latent exposure</text>
+<rect x="757.0" y="879.0" width="26.0" height="13.0" rx="3" class="chart-unk"/>
+<text x="789.0" y="890.0" class="chart-fb chart-ink">unknown, never safe</text>
+<rect x="902.0" y="879.0" width="26.0" height="13.0" rx="2" class="chart-acct"/>
+<text x="934.0" y="890.0" class="chart-fb chart-ink">account</text>
+<rect x="986.0" y="879.0" width="26.0" height="13.0" rx="2" class="chart-tmiss"/>
+<text x="1018.0" y="890.0" class="chart-fb chart-ink">bypassed or missing</text>
+</svg>

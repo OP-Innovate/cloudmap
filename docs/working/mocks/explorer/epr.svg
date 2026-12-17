@@ -1,0 +1,640 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="explorer-e-title explorer-e-desc">
+<style>
+.explorer-frame{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-hair{fill:none;stroke:var(--rule);stroke-width:1}
+.explorer-contour{fill:none;stroke:var(--rule);stroke-width:1;stroke-dasharray:2 5}
+.explorer-org{fill:none;stroke:var(--ink);stroke-width:1.8}
+.explorer-acct{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-dasharray:5 4}
+.explorer-lane{fill:var(--paper);stroke:var(--ink);stroke-width:1.3;stroke-dasharray:6 4}
+.explorer-lane-fold{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}
+.explorer-tab{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.explorer-acct-fold{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+.explorer-outside{fill:var(--zone);stroke:var(--overprint);stroke-width:1;stroke-dasharray:1.5 3;stroke-opacity:.55}
+.explorer-vpcbox{fill:var(--water);stroke:var(--water-line);stroke-width:1.1}
+.explorer-brand{font:800 19px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-brand-hot{fill:var(--overprint)}
+.explorer-cap{font:600 11px var(--font-display);letter-spacing:.09em;fill:var(--muted)}
+.explorer-cap-ink{font:600 11px var(--font-display);letter-spacing:.09em;fill:var(--ink)}
+.explorer-sub{font:italic 400 11px var(--font-body);fill:var(--muted)}
+.explorer-halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.explorer-halo-p{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+.explorer-halo-zone{paint-order:stroke;stroke:var(--zone);stroke-width:4px;stroke-linejoin:round}
+.explorer-h{font:700 17px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-hv{font:700 19px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-t{font:400 12px var(--font-body);fill:var(--ink)}
+.explorer-tm{font:400 12px var(--font-body);fill:var(--muted)}
+.explorer-ti{font:italic 400 12px var(--font-body);fill:var(--muted)}
+.explorer-nm{font:500 12px var(--font-body);fill:var(--ink)}
+.explorer-nmb{font:600 12px var(--font-body);fill:var(--ink)}
+.explorer-m{font:500 11px var(--font-mono);fill:var(--ink)}
+.explorer-mm{font:500 11px var(--font-mono);fill:var(--muted)}
+.explorer-mh{font:500 11px var(--font-mono);fill:var(--overprint)}
+.explorer-mok{font:500 11px var(--font-mono);fill:var(--ok)}
+.explorer-macc{font:500 11px var(--font-mono);fill:var(--accent)}
+.explorer-tag{font:500 11px var(--font-mono);letter-spacing:.04em;fill:var(--muted)}
+.explorer-sound{font:italic 500 12px var(--font-body);fill:var(--ink)}
+.explorer-on-ink{fill:var(--paper)}
+.explorer-on-ink-m{fill:var(--paper);opacity:.78}
+.explorer-ink-hot{fill:var(--overprint)}
+.explorer-ink-ok{fill:var(--ok)}
+.explorer-box{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}
+.explorer-box-role{fill:var(--accent-soft)}
+.explorer-box-vpc{fill:var(--water);stroke:var(--water-line)}
+.explorer-box-ink{fill:var(--ink);stroke:var(--ink)}
+.explorer-box-miss{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 3}
+.explorer-box-ext{fill:var(--surface);stroke:var(--ink);stroke-width:1.1;stroke-dasharray:4 3}
+.explorer-box-hz{fill:var(--surface);stroke:var(--overprint);stroke-width:1.5;stroke-dasharray:2 3}
+.explorer-box-sel{fill:var(--surface);stroke:var(--accent);stroke-width:2.6}
+.explorer-focus{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:none}
+.explorer-pill{fill:var(--ink)}
+.explorer-choke{fill:var(--ink)}
+.explorer-choke-ring{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
+.explorer-choke-t{font:700 13px var(--font-display);fill:var(--paper)}
+.explorer-hatch-bg{fill:var(--surface)}
+.explorer-hatch-ln{stroke:var(--overprint);stroke-width:1.6;opacity:.5}
+.explorer-case{fill:none;stroke:var(--surface);stroke-width:6;stroke-linejoin:round}
+.explorer-case-p{fill:none;stroke:var(--paper);stroke-width:6;stroke-linejoin:round}
+.explorer-case-zone{fill:none;stroke:var(--zone);stroke-width:6;stroke-linejoin:round}
+.explorer-e{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
+.explorer-e-id{stroke:var(--accent)}
+.explorer-e-pipe{stroke-width:2}
+.explorer-e-hot{stroke:var(--overprint);stroke-width:2.3}
+.explorer-e-cond{stroke-dasharray:7 4}
+.explorer-e-lat{stroke-dasharray:1 4;stroke-linecap:round;stroke-width:2.2}
+.explorer-e-att{stroke:var(--muted);stroke-width:1.3}
+.explorer-e-trunk{stroke:var(--ink);stroke-width:2.2}
+.explorer-e-ok{stroke:var(--ok);stroke-width:2.8}
+.explorer-e-no{stroke:var(--overprint);stroke-width:1.7;stroke-dasharray:6 4}
+.explorer-e-bar{stroke:var(--overprint);stroke-width:2.8;fill:none;stroke-linecap:round}
+.explorer-elabel{font:500 11px var(--font-mono);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+.explorer-elabel-hot{fill:var(--overprint)}
+.explorer-elabel-acc{fill:var(--accent)}
+.explorer-elabel-ok{fill:var(--ok)}
+.explorer-elabel-mut{fill:var(--muted)}
+.explorer-f-ink{fill:var(--ink)}
+.explorer-f-hot{fill:var(--overprint)}
+.explorer-f-acc{fill:var(--accent)}
+.explorer-f-mut{fill:var(--muted)}
+.explorer-f-ok{fill:var(--ok)}
+.explorer-f-sur{fill:var(--surface)}
+.explorer-f-paper{fill:var(--paper)}
+.explorer-f-zone{fill:var(--zone)}
+.explorer-f-water{fill:var(--water)}
+.explorer-f-accsoft{fill:var(--accent-soft)}
+.explorer-f-rule{fill:var(--rule)}
+.explorer-o-ink{fill:none;stroke:var(--ink);stroke-width:1.3}
+.explorer-o-inks{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}
+.explorer-o-acc{fill:var(--surface);stroke:var(--accent);stroke-width:1.5}
+.explorer-o-hot{fill:var(--surface);stroke:var(--overprint);stroke-width:1.5}
+.explorer-o-mut{fill:var(--surface);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:1.5 2}
+.explorer-o-ok{fill:none;stroke:var(--ok);stroke-width:2.6}
+.explorer-o-no{fill:none;stroke:var(--overprint);stroke-width:1.6;stroke-dasharray:4 3}
+.explorer-absent{fill:none;stroke:var(--overprint);stroke-width:1.4;stroke-dasharray:2 1.8}
+.explorer-glyph-w{fill:none;stroke:var(--surface);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.explorer-glyph-i{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.explorer-q{font:700 11px var(--font-display);fill:var(--muted)}
+.explorer-b-crit{fill:var(--crit);stroke:var(--surface);stroke-width:1.5}
+.explorer-b-high{fill:var(--high);stroke:var(--surface);stroke-width:1.5}
+.explorer-badge-t{font:700 11px var(--font-display);fill:var(--surface)}
+.explorer-rb{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.explorer-rb-t{font:500 11px var(--font-mono);letter-spacing:.03em;fill:var(--ink)}
+.explorer-rb-ours{fill:var(--ink);stroke:var(--ink)}
+.explorer-rb-named{stroke:var(--ink)}
+.explorer-rb-vendor{stroke:var(--accent)}
+.explorer-rb-cloud{stroke:var(--ink);stroke-dasharray:4 2}
+.explorer-rb-special{stroke:var(--muted);stroke-dasharray:1.5 2}
+.explorer-rb-unid{stroke:var(--overprint);stroke-dasharray:3 2}
+.explorer-rb-t-ours{fill:var(--paper)}
+.explorer-rb-t-vendor{fill:var(--accent)}
+.explorer-rb-t-special{fill:var(--muted)}
+.explorer-rb-t-unid{fill:var(--overprint)}
+.explorer-rb-t-hot{fill:var(--overprint)}
+.explorer-rb-t-ok{fill:var(--ok)}
+.explorer-search{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
+.explorer-chip{fill:var(--accent-soft)}
+.explorer-chip-t{font:500 11.5px var(--font-mono);fill:var(--accent)}
+.explorer-btn{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-btn-on{fill:var(--ink);stroke:var(--ink)}
+.explorer-btn-t{font:500 12px var(--font-body);fill:var(--ink)}
+.explorer-btn-t-on{fill:var(--paper)}
+.explorer-key{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.explorer-sev{fill:none;stroke-width:1.2}
+.explorer-sev-crit{stroke:var(--crit)}
+.explorer-sev-high{stroke:var(--high)}
+.explorer-sev-t{font:500 11px var(--font-mono);letter-spacing:.05em}
+.explorer-sev-t-crit{fill:var(--crit)}
+.explorer-sev-t-high{fill:var(--high)}
+.explorer-bar-bg{fill:var(--rule)}
+.explorer-bar{fill:var(--ink)}
+.explorer-stamp{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.explorer-stamp-t{font:700 15px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-row-hot{fill:var(--zone)}
+.explorer-spine{fill:none;stroke:var(--ink);stroke-width:1.6}
+.explorer-spine-c{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:5 4}
+.explorer-verdict{fill:var(--paper);stroke:var(--ink);stroke-width:1.6}
+.explorer-verdict-hot{fill:var(--paper);stroke:var(--overprint);stroke-width:1.6}
+.explorer-scp{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.explorer-scp-inh{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.explorer-scp-miss{fill:var(--surface);stroke:var(--overprint);stroke-width:1.2;stroke-dasharray:3 2}
+.explorer-scp-t{font:500 11px var(--font-mono);fill:var(--ink)}
+.explorer-scp-t-miss{fill:var(--overprint)}
+.explorer-scp-t-inh{fill:var(--muted)}
+.explorer-ours{fill:var(--ink)}
+.explorer-ours-t{font:500 11px var(--font-mono);letter-spacing:.03em;fill:var(--paper)}
+.explorer-mini{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-mini-out{fill:var(--zone)}
+.explorer-mini-org{fill:none;stroke:var(--ink);stroke-width:1}
+.explorer-mini-lane{fill:var(--muted);opacity:.55}
+.explorer-mini-fold{fill:var(--rule)}
+.explorer-mini-hot{fill:var(--overprint)}
+.explorer-mini-view{fill:none;stroke:var(--accent);stroke-width:1.8}
+</style>
+<title id="explorer-e-title">cloudmap explorer: can ci-deploy read artifacts? CONDITIONAL (sample data)</title><desc id="explorer-e-desc">Resolver view for ci-deploy (prod) s3:GetObject on artifacts (shared-services), drawn in the same pinned lanes as the home map. The condition lens marks the one route that satisfies aws:SourceVpce = vpce-0a1b (prod over the Transit Gateway) and the five that do not, each failing route ending in a bar at the component that blocks it. Right: the permission stack in evaluation order with passed-by-absence marks. Bottom: the reverse lookup for workload app-1 per path, the SCP and RCP inheritance with a what-if and its collateral, and decision 1 compared.</desc>
+<defs><marker id="explorer-e-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-ink"/></marker><marker id="explorer-e-ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-hot"/></marker><marker id="explorer-e-ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-ok"/></marker><marker id="explorer-e-ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5" class="explorer-o-acc"/></marker><marker id="explorer-e-ao-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5" class="explorer-o-hot"/></marker><pattern id="explorer-e-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="explorer-hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="explorer-hatch-ln"/></pattern></defs>
+<rect x="0.5" y="0.5" width="1199" height="899" rx="10" class="explorer-frame"/>
+<text x="20" y="30" class="explorer-brand"><tspan>cloud</tspan><tspan class="explorer-brand-hot">map</tspan></text>
+<text x="134" y="30" class="explorer-cap">EXPLORER</text>
+<rect x="214" y="8" width="604" height="30" rx="7" class="explorer-search"/>
+<path d="M235.5,27.5 L240,32 M236.5,23 a5.5,5.5 0 1 1 -11,0 a5.5,5.5 0 1 1 11,0" class="explorer-o-ink"/>
+<text x="248" y="28" class="explorer-tm">can</text>
+<rect x="274" y="13" width="126" height="20" rx="4" class="explorer-chip"/>
+<text x="281" y="27" class="explorer-chip-t">ci-deploy · prod</text>
+<text x="407" y="28" class="explorer-tm">do</text>
+<rect x="428" y="13" width="98" height="20" rx="4" class="explorer-chip"/>
+<text x="435" y="27" class="explorer-chip-t">s3:GetObject</text>
+<text x="533" y="28" class="explorer-tm">on</text>
+<rect x="554" y="13" width="91" height="20" rx="4" class="explorer-chip"/>
+<text x="561" y="27" class="explorer-chip-t">artifacts/*</text>
+<text x="652" y="28" class="explorer-tm">?</text>
+<rect x="672" y="12" width="114.641" height="22" rx="11" class="explorer-verdict"/>
+<circle cx="686" cy="23" r="6" class="explorer-o-inks"/>
+<path d="M686,17 A6,6 0 0 1 686,29 z" class="explorer-f-ink"/>
+<text x="697" y="27" class="explorer-rb-t">CONDITIONAL</text>
+<text x="1180" y="22" class="explorer-mm" text-anchor="end">sample data · invented organization</text>
+<text x="1180" y="36" class="explorer-mm" text-anchor="end">resolver · offline · 0 non-AWS requests</text>
+<rect x="20" y="44" width="111" height="22" rx="0" class="explorer-btn-on"/>
+<text x="75.5" y="59" class="explorer-btn-t explorer-btn-t-on" text-anchor="middle">Can P do A on R?</text>
+<rect x="131" y="44" width="109" height="22" rx="0" class="explorer-btn"/>
+<text x="185.5" y="59" class="explorer-btn-t" text-anchor="middle">Who can A on R?</text>
+<rect x="240" y="44" width="102" height="22" rx="0" class="explorer-btn"/>
+<text x="291" y="59" class="explorer-btn-t" text-anchor="middle">What can P do?</text>
+<rect x="342" y="44" width="87" height="22" rx="0" class="explorer-btn"/>
+<text x="385.5" y="59" class="explorer-btn-t" text-anchor="middle">Why denied?</text>
+<rect x="429" y="44" width="65" height="22" rx="0" class="explorer-btn"/>
+<text x="461.5" y="59" class="explorer-btn-t" text-anchor="middle">What if…</text>
+<rect x="20" y="44" width="474" height="22" rx="4" class="explorer-hair"/>
+<rect x="504" y="44" width="242" height="22" rx="4" class="explorer-btn-on"/>
+<text x="513" y="59" class="explorer-m explorer-on-ink">lens: aws:SourceVpce = vpce-0a1b</text>
+<rect x="754" y="44" width="120" height="22" rx="4" class="explorer-btn-on"/>
+<circle cx="764" cy="54" r="2.8" class="explorer-f-paper"/>
+<line x1="764" y1="56" x2="764" y2="61" class="explorer-hatch-ln"/>
+<text x="771" y="59" class="explorer-m explorer-on-ink">layout: pinned</text>
+<text x="1180" y="59" class="explorer-mm" text-anchor="end">✓ 1 route satisfies · ✕ 5 do not</text>
+<line x1="0" y1="74" x2="1200" y2="74" class="explorer-hair"/>
+<line x1="814" y1="80" x2="814" y2="594" class="explorer-hair"/>
+<line x1="0" y1="598" x2="1200" y2="598" class="explorer-hair"/>
+<line x1="378" y1="604" x2="378" y2="894" class="explorer-hair"/>
+<line x1="902" y1="604" x2="902" y2="894" class="explorer-hair"/>
+<text x="24" y="94" class="explorer-cap-ink">CONDITION LENS</text>
+<text x="140.867" y="94" class="explorer-m">aws:SourceVpce == vpce-0a1b</text>
+<circle cx="520" cy="90" r="6" class="explorer-f-ok"/>
+<path d="M517.3,90 L519.4,92.4 L523,87.6" class="explorer-glyph-w"/>
+<text x="530" y="94" class="explorer-mm">satisfies</text>
+<circle cx="609" cy="90" r="6" class="explorer-f-hot"/>
+<path d="M606.6,87.6 L611.4,92.4 M611.4,87.6 L606.6,92.4" class="explorer-glyph-w"/>
+<text x="619" y="94" class="explorer-mm">does not</text>
+<circle cx="691" cy="90" r="6" class="explorer-o-inks"/>
+<path d="M691,84 A6,6 0 0 1 691,96 z" class="explorer-f-ink"/>
+<text x="701" y="94" class="explorer-mm">residual</text>
+<text x="120" y="108" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">0</tspan><tspan>  OUTSIDE</tspan></text>
+<text x="336.5" y="108" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">1</tspan><tspan>  DOORS</tspan></text>
+<text x="468" y="108" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">2</tspan><tspan>  TRANSIT</tspan></text>
+<text x="594" y="108" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">3</tspan><tspan>  LANDING</tspan></text>
+<text x="732" y="108" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">4</tspan><tspan>  JEWELS</tspan></text>
+<rect x="12" y="114" width="216" height="474" rx="6" class="explorer-outside"/>
+<rect x="252" y="114" width="554" height="474" rx="3" class="explorer-org"/>
+<rect x="258" y="136" width="542" height="18" rx="5" class="explorer-lane-fold"/>
+<rect x="258" y="158" width="542" height="18" rx="5" class="explorer-lane-fold"/>
+<rect x="258" y="200" width="542" height="62" rx="6" class="explorer-lane"/>
+<rect x="258" y="270" width="542" height="118" rx="6" class="explorer-lane"/>
+<rect x="258" y="416" width="542" height="90" rx="6" class="explorer-lane"/>
+<rect x="258" y="514" width="542" height="34" rx="6" class="explorer-lane"/>
+<rect x="258" y="554" width="542" height="18" rx="5" class="explorer-lane-fold"/>
+<rect x="534" y="280" width="120" height="106" rx="6" class="explorer-vpcbox"/>
+<rect x="534" y="424" width="120" height="78" rx="6" class="explorer-vpcbox"/>
+<path d="M224,234 H268 M405,234 H443" class="explorer-case-p"/>
+<path d="M224,234 H268 M405,234 H443" class="explorer-e explorer-e-no"/>
+<path d="M491.7,226 H520 V312 H539" class="explorer-case-p"/>
+<path d="M491.7,226 H520 V312 H539" class="explorer-e explorer-e-no"/>
+<path d="M534,534 H474 V258.3" class="explorer-case-p"/>
+<path d="M534,534 H474 V258.3" class="explorer-e explorer-e-no"/>
+<path d="M491.7,242 H508 V328 H539" class="explorer-case-p"/>
+<path d="M491.7,242 H508 V328 H539" class="explorer-e explorer-e-no"/>
+<path d="M539,306 V318 M539,322 V334" class="explorer-e-bar"/>
+<path d="M542,486 H430 V440 H405" class="explorer-case-p"/>
+<path d="M542,486 H430 V440 H405" class="explorer-e explorer-e-no"/>
+<path d="M268,440 H238 V562 H224" class="explorer-e explorer-e-no"/>
+<path d="M224,418 H238 M224,454 H238" class="explorer-e explorer-e-no"/>
+<path d="M224,580 H682 V391" class="explorer-case-p"/>
+<path d="M224,580 H682 V391" class="explorer-e explorer-e-no"/>
+<path d="M675,391 H689" class="explorer-e-bar"/>
+<path d="M542,454 H482 V254.7" class="explorer-case-p"/>
+<path d="M542,454 H482 V254.7" class="explorer-e explorer-e-ok"/>
+<path d="M493,234 H514 V320 H542" class="explorer-case-p"/>
+<path d="M493,234 H514 V320 H542" class="explorer-e explorer-e-ok" marker-end="url(#explorer-e-ah-ok)"/>
+<path d="M594,342 V352" class="explorer-e explorer-e-ok" marker-end="url(#explorer-e-ah-ok)"/>
+<path d="M646,367 H666" class="explorer-e explorer-e-ok" marker-end="url(#explorer-e-ah-ok)"/>
+<text x="262" y="129" class="explorer-cap-ink explorer-halo">AWS ORGANIZATION · O-A1B2C3D4E5</text>
+<text x="796" y="129" class="explorer-mm explorer-halo" text-anchor="end">other lanes folded, same positions</text>
+<text x="266" y="149" class="explorer-cap-ink">ROOT · MANAGEMENT · 111100000000</text>
+<text x="508.684" y="149" class="explorer-mm">folded · not on this decision</text>
+<text x="266" y="171" class="explorer-cap-ink">SECURITY OU</text>
+<text x="360.894" y="171" class="explorer-mm">log-archive, audit · folded</text>
+<text x="262" y="192" class="explorer-cap explorer-halo">INFRASTRUCTURE OU</text>
+<text x="262" y="408" class="explorer-cap explorer-halo">WORKLOADS OU</text>
+<text x="266" y="567" class="explorer-cap-ink">SANDBOX OU › SANDBOX-1 · 222200000007</text>
+<text x="541.632" y="567" class="explorer-mm">folded</text>
+<rect x="266" y="193" width="171.788" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="204" class="explorer-cap-ink">NETWORK · 222200000003</text>
+<rect x="530" y="263" width="225.716" height="14" rx="3" class="explorer-tab"/>
+<text x="536" y="274" class="explorer-cap-ink">SHARED-SERVICES · 222200000004</text>
+<rect x="266" y="409" width="142.815" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="420" class="explorer-cap-ink">PROD · 222200000005</text>
+<rect x="266" y="507" width="131.824" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="518" class="explorer-cap-ink">DEV · 222200000006</text>
+<text x="636" y="220" class="explorer-tag explorer-halo-p">ENDPOINT SG DROPS</text>
+<text x="636" y="235" class="explorer-mh explorer-halo-p">✕ 10.50.0.0/16 on-prem</text>
+<text x="636" y="249" class="explorer-mh explorer-halo-p">✕ 10.2.0.0/16 dev</text>
+<circle cx="490.5" cy="396" r="5.8" class="explorer-f-paper"/>
+<circle cx="490.5" cy="396" r="4.2" class="explorer-f-ok"/>
+<text x="498" y="400" class="explorer-elabel explorer-elabel-ok">via TGW</text>
+<text x="690" y="440" class="explorer-mh explorer-halo-p">✕ bucket Deny:</text>
+<text x="690" y="454" class="explorer-mh explorer-halo-p">no SourceVpce</text>
+<text x="690" y="469" class="explorer-mh explorer-halo-p">at the public</text>
+<text x="690" y="483" class="explorer-mh explorer-halo-p">S3 endpoint</text>
+<g data-fit="1">
+<rect x="268" y="220" width="137" height="28" rx="5" class="explorer-box"/>
+<text x="276" y="231" class="explorer-tag">S2S VPN</text>
+<text x="276" y="244.5" class="explorer-nm">to on-prem</text>
+</g>
+<circle cx="468" cy="234" r="25" class="explorer-choke-ring"/>
+<circle cx="468" cy="234" r="21" class="explorer-choke"/>
+<text x="468" y="233" class="explorer-choke-t" text-anchor="middle">TGW</text>
+<text x="468" y="246" class="explorer-m explorer-on-ink" text-anchor="middle">hub</text>
+<text x="541" y="292" class="explorer-tag">SHARED</text>
+<g data-fit="1">
+<rect x="542" y="299" width="104" height="43" rx="5" class="explorer-box"/>
+<text x="549" y="311" class="explorer-tag">ENDPOINT SG</text>
+<text x="549" y="325" class="explorer-nm">443 from</text>
+<text x="549" y="338" class="explorer-m">10.1.0.0/16</text>
+</g>
+<g data-fit="1">
+<rect x="542" y="352" width="104" height="30" rx="5" class="explorer-box explorer-box-role"/>
+<text x="550" y="364" class="explorer-tag">S3 ENDPOINT</text>
+<text x="550" y="377.5" class="explorer-nmb">vpce-0a1b</text>
+</g>
+<g data-fit="1">
+<rect x="666" y="282" width="132" height="106" rx="6" class="explorer-box"/>
+<rect x="666" y="282" width="132" height="106" rx="6" class="explorer-o-ink"/>
+<text x="673" y="295" class="explorer-tag">S3 · TARGET</text>
+<text x="673" y="309" class="explorer-nmb">artifacts</text>
+<circle cx="729" cy="305" r="5.5" class="explorer-o-inks"/>
+<path d="M729,299.5 A5.5,5.5 0 0 1 729,310.5 z" class="explorer-f-ink"/>
+<text x="673" y="326" class="explorer-mm">Deny s3:* unless</text>
+<text x="673" y="340" class="explorer-m">aws:SourceVpce</text>
+<text x="673" y="353.5" class="explorer-m">= vpce-0a1b</text>
+<text x="673" y="370" class="explorer-mm">for org</text>
+<text x="673" y="383" class="explorer-mm">principals only</text>
+</g>
+<text x="541" y="436" class="explorer-tag">PROD</text>
+<g data-fit="1">
+<rect x="542" y="442" width="104" height="56" rx="5" class="explorer-box-sel"/>
+<text x="549" y="454" class="explorer-tag">EC2</text>
+<circle cx="635" cy="451" r="6" class="explorer-f-ok"/>
+<path d="M632.3,451 L634.4,453.4 L638,448.6" class="explorer-glyph-w"/>
+<text x="549" y="468" class="explorer-nmb">app-1</text>
+<text x="549" y="481.5" class="explorer-m">10.1.10.0/24</text>
+<text x="549" y="494" class="explorer-mm">app-role</text>
+</g>
+<g data-fit="1">
+<rect x="268" y="428" width="137" height="24" rx="5" class="explorer-box explorer-box-ink"/>
+<text x="276" y="444" class="explorer-nmb explorer-on-ink">own IGW</text>
+</g>
+<circle cx="393" cy="440" r="6" class="explorer-f-hot"/>
+<path d="M390.6,437.6 L395.4,442.4 M395.4,437.6 L390.6,442.4" class="explorer-glyph-w"/>
+<g data-fit="1">
+<rect x="268" y="466" width="137" height="32" rx="5" class="explorer-box explorer-box-role"/>
+<rect x="268" y="466" width="137" height="32" rx="5" class="explorer-focus"/>
+<text x="276" y="478" class="explorer-tag">PRINCIPAL</text>
+<text x="276" y="492" class="explorer-nm">ci-deploy</text>
+</g>
+<g data-fit="1">
+<rect x="534" y="524" width="120" height="20" rx="4" class="explorer-box explorer-box-vpc"/>
+<rect x="534" y="524" width="120" height="20" rx="4" fill="url(#explorer-e-hatch)" class="explorer-hatchfill"/>
+<rect x="534" y="524" width="120" height="20" rx="4" class="explorer-o-no"/>
+<text x="541" y="538.5" class="explorer-tag explorer-halo">VPC · DEV</text>
+</g>
+<circle cx="643" cy="534" r="6" class="explorer-f-hot"/>
+<path d="M640.6,531.6 L645.4,536.4 M645.4,531.6 L640.6,536.4" class="explorer-glyph-w"/>
+<g data-fit="1">
+<rect x="16" y="220" width="208" height="28" rx="5" fill="url(#explorer-e-hatch)" class="explorer-hatchfill"/>
+<rect x="16" y="220" width="208" height="28" rx="5" class="explorer-o-no"/>
+<rect x="21" y="222" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="29,224.5 33.5,229 29,233.5 24.5,229" class="explorer-f-ink"/>
+<text x="38" y="232.5" class="explorer-rb-t ">NAMED</text>
+<text x="85.655" y="232.5" class="explorer-nmb explorer-halo">hq-datacenter</text>
+<text x="21" y="245" class="explorer-mm explorer-halo">10.50.0.0/16 · on-prem</text>
+</g>
+<circle cx="212" cy="229" r="6" class="explorer-f-hot"/>
+<path d="M209.6,226.6 L214.4,231.4 M214.4,226.6 L209.6,231.4" class="explorer-glyph-w"/>
+<g data-fit="1">
+<rect x="16" y="404" width="208" height="28" rx="5" fill="url(#explorer-e-hatch)" class="explorer-hatchfill"/>
+<rect x="16" y="404" width="208" height="28" rx="5" class="explorer-o-no"/>
+<rect x="21" y="406" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="29,408.5 33.5,413 29,417.5 24.5,413" class="explorer-f-ink"/>
+<text x="38" y="416.5" class="explorer-rb-t ">NAMED</text>
+<text x="85.655" y="416.5" class="explorer-nmb explorer-halo">partner-office</text>
+<text x="21" y="429" class="explorer-mm explorer-halo">203.0.113.0/24</text>
+</g>
+<circle cx="212" cy="413" r="6" class="explorer-f-hot"/>
+<path d="M209.6,410.6 L214.4,415.4 M214.4,410.6 L209.6,415.4" class="explorer-glyph-w"/>
+<g data-fit="1">
+<rect x="16" y="440" width="208" height="28" rx="5" fill="url(#explorer-e-hatch)" class="explorer-hatchfill"/>
+<rect x="16" y="440" width="208" height="28" rx="5" class="explorer-o-no"/>
+<rect x="21" y="442" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="29" cy="449" r="3.8" class="explorer-f-acc"/>
+<text x="38" y="452.5" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="92.986" y="452.5" class="explorer-nmb explorer-halo">GitHub runners</text>
+<text x="21" y="465" class="explorer-mm explorer-halo">as ci-deploy · internet</text>
+</g>
+<circle cx="212" cy="449" r="6" class="explorer-f-hot"/>
+<path d="M209.6,446.6 L214.4,451.4 M214.4,446.6 L209.6,451.4" class="explorer-glyph-w"/>
+<g data-fit="1">
+<rect x="16" y="556" width="208" height="30" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="558" width="102.638" height="14" rx="3" class="explorer-rb explorer-rb-cloud"/>
+<polygon points="29,560.5 33.5,568.5 24.5,568.5" class="explorer-f-ink"/>
+<text x="38" y="568.5" class="explorer-rb-t ">CLOUD RANGE</text>
+<text x="129.638" y="568.5" class="explorer-nmb explorer-halo">S3 public</text>
+<text x="21" y="581" class="explorer-mm explorer-halo">aws s3 us-east-1 · 3 routes</text>
+</g>
+<text x="16" y="130" class="explorer-tag">OVERVIEW · PINNED</text>
+<rect x="16" y="136" width="208" height="54" rx="3" class="explorer-mini"/>
+<rect x="20" y="140" width="26" height="46" rx="2" class="explorer-mini-out"/>
+<rect x="26" y="144" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="26" y="151.6" width="14" height="2.6" rx="1" class="explorer-mini-hot"/>
+<rect x="26" y="159.2" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="26" y="166.8" width="14" height="2.6" rx="1" class="explorer-mini-hot"/>
+<rect x="26" y="174.4" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="52" y="140" width="168" height="46" rx="2" class="explorer-mini-org"/>
+<rect x="56" y="143" width="160" height="2.28571" rx="1" class="explorer-mini-fold"/>
+<rect x="56" y="146.619" width="160" height="2.28571" rx="1" class="explorer-mini-fold"/>
+<rect x="56" y="150.238" width="160" height="4.57143" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="151.324" width="64" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="156.143" width="160" height="7.61905" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="158.752" width="88" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="165.095" width="160" height="7.61905" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="167.705" width="112" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="174.048" width="160" height="5.33333" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="175.514" width="96" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="180.714" width="160" height="2.28571" rx="1" class="explorer-mini-fold"/>
+<rect x="18" y="147.738" width="204" height="34.1429" rx="3" class="explorer-mini-view"/>
+<text x="826" y="94" class="explorer-cap">PERMISSION STACK · EVALUATION ORDER</text>
+<text x="826" y="112" class="explorer-m">ci-deploy (prod) → s3:GetObject → artifacts/*</text>
+<text x="826" y="127" class="explorer-mm">same org, cross-account: both sides must allow</text>
+<circle cx="835" cy="139" r="4.5" class="explorer-f-ink"/>
+<circle cx="835" cy="139" r="7.9" class="explorer-absent"/>
+<text x="848" y="143" class="explorer-mm">passed by absence</text>
+<circle cx="979" cy="139" r="4.5" class="explorer-o-inks"/>
+<path d="M979,134.5 A4.5,4.5 0 0 1 979,143.5 z" class="explorer-f-ink"/>
+<text x="989" y="143" class="explorer-mm">conditional</text>
+<circle cx="1078" cy="139" r="6" class="explorer-o-mut"/>
+<text x="1078" y="142.2" class="explorer-q" text-anchor="middle">?</text>
+<text x="1088" y="143" class="explorer-mm">unseen</text>
+<circle cx="1142" cy="139" r="4.5" class="explorer-f-sur"/>
+<path d="M1138.85,139 H1145.15" class="explorer-glyph-i"/>
+<text x="1152" y="143" class="explorer-mm">n/a</text>
+<line x1="840" y1="156" x2="840" y2="166" class="explorer-spine"/>
+<line x1="840" y1="166" x2="840" y2="445" class="explorer-spine-c"/>
+<circle cx="840" cy="156" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="156" r="5.5" class="explorer-o-inks"/>
+<path d="M840,150.5 A5.5,5.5 0 0 1 840,161.5 z" class="explorer-f-ink"/>
+<text x="856" y="160" class="explorer-nm">1  Explicit deny, any policy</text>
+<text x="870" y="174" class="explorer-mm">bucket OrgViaEndpoint: Deny s3:* unless</text>
+<text x="870" y="187.5" class="explorer-mm">aws:SourceVpce = vpce-0a1b · org principals</text>
+<text x="1186" y="160" class="explorer-rb-t" text-anchor="end">CONDITIONAL</text>
+<circle cx="840" cy="205" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="205" r="5.5" class="explorer-f-ink"/>
+<circle cx="840" cy="205" r="8.9" class="explorer-absent"/>
+<text x="856" y="209" class="explorer-nm">2  RCPs · resource path</text>
+<text x="870" y="223" class="explorer-mm">root › Infrastructure › shared-services</text>
+<text x="870" y="236.5" class="explorer-mm">RCPFullAWSAccess at each level · no deny RCP</text>
+<text x="1186" y="209" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="1122.06" cy="205" r="7.2" class="explorer-b-high"/>
+<text x="1122.06" y="209" class="explorer-badge-t" text-anchor="middle">H</text>
+<circle cx="840" cy="254" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="254" r="5.5" class="explorer-f-ink"/>
+<circle cx="840" cy="254" r="8.9" class="explorer-absent"/>
+<text x="856" y="258" class="explorer-nm">3  SCPs · principal path</text>
+<text x="870" y="272" class="explorer-mm">root › Workloads › prod · FullAWSAccess each</text>
+<text x="870" y="285.5" class="explorer-mm">region-deny: no match · no OU guardrail</text>
+<text x="1186" y="258" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="840" cy="303" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="303" r="5.5" class="explorer-f-ink"/>
+<text x="856" y="307" class="explorer-nm">4  Resource policy · artifacts</text>
+<text x="870" y="321" class="explorer-mm">sid OrgRead: aws:PrincipalOrgID ✓ on the map</text>
+<text x="1186" y="307" class="explorer-rb-t" text-anchor="end">ALLOW</text>
+<circle cx="840" cy="338.5" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="338.5" r="5.5" class="explorer-f-ink"/>
+<text x="856" y="342.5" class="explorer-nm">5  Identity policy · ci-deploy</text>
+<text x="870" y="356.5" class="explorer-mm">PowerUserAccess allows s3:*</text>
+<text x="1186" y="342.5" class="explorer-rb-t" text-anchor="end">ALLOW</text>
+<circle cx="840" cy="374" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="374" r="5.5" class="explorer-f-ink"/>
+<circle cx="840" cy="374" r="8.9" class="explorer-absent"/>
+<text x="856" y="378" class="explorer-nm">6  Permission boundary</text>
+<text x="870" y="392" class="explorer-mm">none attached · nothing narrows</text>
+<text x="1186" y="378" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="840" cy="409.5" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="409.5" r="6.5" class="explorer-o-mut"/>
+<text x="840" y="412.7" class="explorer-q" text-anchor="middle">?</text>
+<text x="856" y="413.5" class="explorer-nm">7  Session policy</text>
+<text x="870" y="427.5" class="explorer-mm">not visible at scan time · can only narrow</text>
+<text x="1186" y="413.5" class="explorer-rb-t explorer-rb-t-special" text-anchor="end">UNSEEN</text>
+<circle cx="840" cy="445" r="9.5" class="explorer-f-sur"/>
+<circle cx="840" cy="445" r="5.5" class="explorer-f-ink"/>
+<circle cx="840" cy="445" r="8.9" class="explorer-absent"/>
+<text x="856" y="449" class="explorer-nm">8  VPC endpoint policy · vpce-0a1b</text>
+<text x="870" y="463" class="explorer-mm">default full-access policy</text>
+<text x="870" y="476.5" class="explorer-mm">applies only on the endpoint route</text>
+<text x="1186" y="449" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<rect x="826" y="494" width="360" height="64" rx="6" class="explorer-verdict"/>
+<circle cx="846" cy="516" r="9" class="explorer-o-inks"/>
+<path d="M846,507 A9,9 0 0 1 846,525 z" class="explorer-f-ink"/>
+<text x="864" y="523" class="explorer-hv">CONDITIONAL</text>
+<text x="1176" y="521" class="explorer-tag" text-anchor="end">verdict</text>
+<text x="838" y="540" class="explorer-m">residual: aws:SourceVpce == vpce-0a1b</text>
+<text x="838" y="553" class="explorer-mm">true on 1 of 6 routes: prod subnets via TGW</text>
+<text x="826" y="588" class="explorer-tag">aria-live</text>
+<text x="900.969" y="588" class="explorer-sub">“Conditional, true on 1 of 6 routes.”</text>
+<text x="20" y="618" class="explorer-cap">REVERSE LOOKUP · SELECTED WORKLOAD</text>
+<text x="20" y="636" class="explorer-nmb">app-1</text>
+<text x="61" y="636" class="explorer-mm">EC2 · prod 10.1.10.0/24 · app-role</text>
+<text x="20" y="656" class="explorer-tag">WHAT ITS POSITION PRESENTS, PER PATH</text>
+<text x="20" y="672" class="explorer-mm">condition key</text>
+<text x="138" y="672" class="explorer-mok">via TGW→vpce-0a1b</text>
+<text x="290" y="672" class="explorer-mh">via own IGW</text>
+<line x1="20" y1="677" x2="370" y2="677" class="explorer-hair"/>
+<text x="20" y="691" class="explorer-m">aws:SourceVpce</text>
+<text x="138" y="691" class="explorer-m">vpce-0a1b</text>
+<text x="290" y="691" class="explorer-m">absent</text>
+<text x="20" y="705" class="explorer-m">aws:SourceVpc</text>
+<text x="138" y="705" class="explorer-m">shared VPC¹</text>
+<text x="290" y="705" class="explorer-m">absent</text>
+<text x="20" y="719" class="explorer-m">aws:VpcSourceIp</text>
+<text x="138" y="719" class="explorer-m">10.1.10.0/24</text>
+<text x="290" y="719" class="explorer-m">absent</text>
+<text x="20" y="733" class="explorer-m">aws:SourceIp</text>
+<text x="138" y="733" class="explorer-m">absent²</text>
+<text x="290" y="733" class="explorer-m">public IP³</text>
+<text x="20" y="761" class="explorer-mm">¹ the endpoint’s VPC, 10.3.0.0/16, not prod’s</text>
+<text x="20" y="774" class="explorer-mm">² requests via an endpoint carry VpcSourceIp</text>
+<text x="20" y="787" class="explorer-mm">³ prod’s own IGW egress, not hub NAT 3.120.0.10</text>
+<text x="20" y="812" class="explorer-tag">CONDITIONED PERMISSIONS FROM HERE</text>
+<circle cx="26" cy="826" r="5.5" class="explorer-f-ok"/>
+<path d="M23.525,826 L25.45,828.2 L28.75,823.8" class="explorer-glyph-w"/>
+<text x="38" y="830" class="explorer-m">s3:GetObject artifacts</text>
+<text x="212" y="830" class="explorer-mm">via TGW · SourceVpce ✓</text>
+<circle cx="26" cy="841" r="5.5" class="explorer-f-hot"/>
+<path d="M23.8,838.8 L28.2,843.2 M28.2,838.8 L23.8,843.2" class="explorer-glyph-w"/>
+<text x="38" y="845" class="explorer-m">s3:GetObject artifacts</text>
+<text x="212" y="845" class="explorer-mm">public S3 via own IGW</text>
+<circle cx="26" cy="856" r="5.5" class="explorer-f-ok"/>
+<path d="M23.525,856 L25.45,858.2 L28.75,853.8" class="explorer-glyph-w"/>
+<text x="38" y="860" class="explorer-m">tcp/5432 orders-db</text>
+<text x="212" y="860" class="explorer-mm">SG 5432 ← 10.0.0.0/8</text>
+<circle cx="26" cy="871" r="5.5" class="explorer-f-hot"/>
+<path d="M23.8,868.8 L28.2,873.2 M28.2,868.8 L23.8,873.2" class="explorer-glyph-w"/>
+<text x="38" y="875" class="explorer-m">AssumeRole ci-deploy</text>
+<text x="212" y="875" class="explorer-mm">trust = GitHub OIDC</text>
+<circle cx="26" cy="886" r="5.5" class="explorer-f-hot"/>
+<path d="M23.8,883.8 L28.2,888.2 M28.2,883.8 L23.8,888.2" class="explorer-glyph-w"/>
+<text x="38" y="890" class="explorer-m">any API, other regions</text>
+<text x="212" y="890" class="explorer-mm">root SCP region-deny</text>
+<text x="392" y="618" class="explorer-cap">OU INHERITANCE</text>
+<text x="509.867" y="618" class="explorer-mm">allow at every level · any deny wins</text>
+<text x="392" y="634" class="explorer-tag">SCPs · PRINCIPAL PATH · ci-deploy in prod → ALLOW ∅</text>
+<g data-fit="1">
+<rect x="392" y="640" width="160.667" height="58" rx="5" class="explorer-box"/>
+<text x="400" y="655" class="explorer-nmb">Root</text>
+<text x="400" y="668.5" class="explorer-mm">FullAWSAccess here</text>
+<text x="400" y="681" class="explorer-mm">region-deny here</text>
+<text x="400" y="693.5" class="explorer-mm">us-east-1: no match</text>
+</g>
+<circle cx="541.667" cy="651" r="5.5" class="explorer-f-ok"/>
+<path d="M539.192,651 L541.117,653.2 L544.417,648.8" class="explorer-glyph-w"/>
+<path d="M555.6666666666666,662 l4,6 l-4,6" class="explorer-o-ink"/>
+<g data-fit="1">
+<rect x="562.667" y="640" width="160.667" height="58" rx="5" class="explorer-box"/>
+<text x="570.667" y="655" class="explorer-nmb">Workloads OU</text>
+<text x="570.667" y="668.5" class="explorer-mm">FullAWSAccess here</text>
+<text x="570.667" y="681" class="explorer-mh">no deny-leave-org</text>
+<text x="570.667" y="693.5" class="explorer-mh">no CT/GD deny</text>
+</g>
+<circle cx="712.333" cy="651" r="5.5" class="explorer-f-ok"/>
+<path d="M709.858,651 L711.783,653.2 L715.083,648.8" class="explorer-glyph-w"/>
+<path d="M726.3333333333333,662 l4,6 l-4,6" class="explorer-o-ink"/>
+<g data-fit="1">
+<rect x="733.333" y="640" width="160.667" height="58" rx="5" class="explorer-box"/>
+<text x="741.333" y="655" class="explorer-nmb">prod</text>
+<text x="741.333" y="668.5" class="explorer-mm">FullAWSAccess here</text>
+<text x="741.333" y="681" class="explorer-mm">no account SCP</text>
+</g>
+<circle cx="883" cy="651" r="5.5" class="explorer-f-ok"/>
+<path d="M880.525,651 L882.45,653.2 L885.75,648.8" class="explorer-glyph-w"/>
+<text x="392" y="716" class="explorer-tag">RCPs · RESOURCE PATH · artifacts in shared-services → ALLOW ∅</text>
+<g data-fit="1">
+<rect x="392" y="722" width="160.667" height="46" rx="5" class="explorer-box"/>
+<text x="400" y="737" class="explorer-nmb">Root</text>
+<text x="400" y="750.5" class="explorer-mm">RCPFullAWSAccess here</text>
+<text x="400" y="763" class="explorer-mh">no perimeter RCP</text>
+</g>
+<circle cx="541.667" cy="733" r="5.5" class="explorer-f-ok"/>
+<path d="M539.192,733 L541.117,735.2 L544.417,730.8" class="explorer-glyph-w"/>
+<path d="M555.6666666666666,744 l4,6 l-4,6" class="explorer-o-ink"/>
+<g data-fit="1">
+<rect x="562.667" y="722" width="160.667" height="46" rx="5" class="explorer-box"/>
+<text x="570.667" y="737" class="explorer-nmb">Infrastructure OU</text>
+<text x="570.667" y="750.5" class="explorer-mm">RCPFullAWSAccess here</text>
+<text x="570.667" y="763" class="explorer-mm">no deny RCP</text>
+</g>
+<circle cx="712.333" cy="733" r="5.5" class="explorer-f-ok"/>
+<path d="M709.858,733 L711.783,735.2 L715.083,730.8" class="explorer-glyph-w"/>
+<path d="M726.3333333333333,744 l4,6 l-4,6" class="explorer-o-ink"/>
+<g data-fit="1">
+<rect x="733.333" y="722" width="160.667" height="46" rx="5" class="explorer-box"/>
+<text x="741.333" y="737" class="explorer-nmb">shared-services</text>
+<text x="741.333" y="750.5" class="explorer-mm">RCPFullAWSAccess here</text>
+<text x="741.333" y="763" class="explorer-mm">no deny RCP</text>
+</g>
+<circle cx="883" cy="733" r="5.5" class="explorer-f-ok"/>
+<path d="M880.525,733 L882.45,735.2 L885.75,730.8" class="explorer-glyph-w"/>
+<text x="392" y="784" class="explorer-mm">here = attached at that level · SCPs skip mgmt + service-linked roles</text>
+<rect x="392" y="792" width="65.314" height="18" rx="4" class="explorer-btn-on"/>
+<text x="399" y="805" class="explorer-rb-t explorer-rb-t-ours">WHAT IF</text>
+<text x="465.314" y="805" class="explorer-m">+ RCP at root: deny s3:* if aws:PrincipalOrgID ≠ o-a1b2c3d4e5</text>
+<text x="392" y="824" class="explorer-mm">= this decision: unchanged, still CONDITIONAL</text>
+<text x="392" y="838" class="explorer-mok">✓ 999988887777 → artifacts: ALLOW → DENY · closes CM-XACCT-007</text>
+<text x="392" y="852" class="explorer-mh">✕ collateral: cloudtrail.amazonaws.com → org-trail-logs: ALLOW → DENY</text>
+<text x="392" y="866" class="explorer-mm">  service principals carry no PrincipalOrgID: the org trail stops</text>
+<text x="392" y="880" class="explorer-m">fix: add BoolIfExists aws:PrincipalIsAWSService = false</text>
+<text x="914" y="618" class="explorer-cap">DECISION 1 · SAME STACK</text>
+<text x="914" y="636" class="explorer-m">any GitHub repo → ci-deploy →</text>
+<text x="914" y="650" class="explorer-m">iam:PassRole admin + RunInstances</text>
+<text x="914" y="664" class="explorer-mm">us-east-1 · trust checks aud only</text>
+<line x1="922" y1="684" x2="922" y2="817" class="explorer-spine"/>
+<circle cx="922" cy="684" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="684" r="5" class="explorer-f-ink"/>
+<text x="938" y="688" class="explorer-m">1 explicit deny · none hit</text>
+<text x="1186" y="688" class="explorer-rb-t" text-anchor="end">ALLOW</text>
+<circle cx="922" cy="703" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="703" r="5" class="explorer-f-ink"/>
+<circle cx="922" cy="703" r="8.4" class="explorer-absent"/>
+<text x="938" y="707" class="explorer-m">2 RCP · default only</text>
+<text x="1186" y="707" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="922" cy="722" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="722" r="5" class="explorer-f-ink"/>
+<circle cx="922" cy="722" r="8.4" class="explorer-absent"/>
+<text x="938" y="726" class="explorer-m">3 SCP · no OU guardrail</text>
+<text x="1186" y="726" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="922" cy="741" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="741" r="5" class="explorer-f-ink"/>
+<circle cx="922" cy="741" r="8.4" class="explorer-absent"/>
+<text x="938" y="745" class="explorer-m">4 trust · aud, no sub</text>
+<text x="1186" y="745" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="922" cy="760" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="760" r="5" class="explorer-f-ink"/>
+<text x="938" y="764" class="explorer-m">5 identity · PassRole *</text>
+<text x="1186" y="764" class="explorer-rb-t" text-anchor="end">ALLOW</text>
+<circle cx="922" cy="779" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="779" r="5" class="explorer-f-ink"/>
+<circle cx="922" cy="779" r="8.4" class="explorer-absent"/>
+<text x="938" y="783" class="explorer-m">6 boundary · none</text>
+<text x="1186" y="783" class="explorer-rb-t explorer-rb-t-hot" text-anchor="end">ALLOW ∅</text>
+<circle cx="922" cy="798" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="798" r="6.5" class="explorer-o-mut"/>
+<text x="922" y="801.2" class="explorer-q" text-anchor="middle">?</text>
+<text x="938" y="802" class="explorer-m">7 session · narrows only</text>
+<text x="1186" y="802" class="explorer-rb-t explorer-rb-t-special" text-anchor="end">UNSEEN</text>
+<circle cx="922" cy="817" r="9" class="explorer-f-sur"/>
+<circle cx="922" cy="817" r="5" class="explorer-f-sur"/>
+<path d="M918.5,817 H925.5" class="explorer-glyph-i"/>
+<text x="938" y="821" class="explorer-mm">8 endpoint · public path</text>
+<text x="1186" y="821" class="explorer-rb-t explorer-rb-t-special" text-anchor="end">N/A</text>
+<rect x="914" y="838" width="272" height="30" rx="5" class="explorer-verdict-hot"/>
+<circle cx="929" cy="853" r="7" class="explorer-f-hot"/>
+<text x="942" y="860" class="explorer-hv explorer-ink-hot">ALLOW</text>
+<text x="1031" y="858" class="explorer-mh">4 passed by absence</text>
+<polygon points="922,871.5 930.5,880 922,888.5 913.5,880" class="explorer-b-crit"/>
+<text x="922" y="884" class="explorer-badge-t" text-anchor="middle">C</text>
+<text x="936" y="884" class="explorer-mh">CM-IAM-004 · nothing stopped it</text>
+</svg>

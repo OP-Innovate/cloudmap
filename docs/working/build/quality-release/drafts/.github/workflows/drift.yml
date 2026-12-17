@@ -1,0 +1,39 @@
+# DRAFT (quality-release part, revised in review 2026-11-20). Weekly canary: newest moto/boto3/botocore
+# without the 14-day cooldown. The canary job runs unvetted packages, so it holds only contents: read;
+# the issue is filed by a second job that runs no third-party code (on hosted runners any step can read
+# the job's token from the runner's memory with sudo, as the 2025 tj-actions compromise showed).
+name: drift
+on:
+  schedule: [{ cron: "41 4 * * 1" }]
+  workflow_dispatch:
+permissions: {}
+
+jobs:
+  canary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: make drift-install              # newest moto/boto3/botocore into a throwaway venv (network)
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make drift-canary               # inside the netns: moto suite + botocore field-classification test +
+                                             # diff of the vendored service-reference snapshot; writes build/drift.md
+      - if: always()
+        uses: actions/upload-artifact@PIN_SHA
+        with: { name: drift-report, path: build/drift.md, retention-days: 30, if-no-files-found: ignore }
+
+  report:
+    needs: canary
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { issues: write }
+    steps:
+      - uses: actions/download-artifact@PIN_SHA
+        with: { name: drift-report, path: build }
+      - run: gh issue create --repo "$REPO" --title "drift canary failed $(date -u +%F)" --body-file build/drift.md
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }

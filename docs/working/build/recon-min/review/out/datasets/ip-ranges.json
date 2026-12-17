@@ -1,0 +1,44 @@
+{
+ "syncToken": "1763500000",
+ "createDate": "2026-11-12-20-13-05",
+ "prefixes": [
+  {
+   "ip_prefix": "52.0.0.0/11",
+   "region": "us-east-1",
+   "network_border_group": "us-east-1",
+   "service": "AMAZON"
+  },
+  {
+   "ip_prefix": "52.0.0.0/11",
+   "region": "us-east-1",
+   "network_border_group": "us-east-1",
+   "service": "EC2"
+  },
+  {
+   "ip_prefix": "52.20.0.0/16",
+   "region": "us-east-1",
+   "network_border_group": "us-east-1",
+   "service": "S3"
+  },
+  {
+   "ip_prefix": "130.176.0.0/18",
+   "region": "GLOBAL",
+   "network_border_group": "GLOBAL",
+   "service": "CLOUDFRONT_ORIGIN_FACING"
+  },
+  {
+   "ip_prefix": "205.251.192.0/19",
+   "region": "GLOBAL",
+   "network_border_group": "GLOBAL",
+   "service": "AMAZON"
+  }
+ ],
+ "ipv6_prefixes": [
+  {
+   "ipv6_prefix": "2600:1f18::/36",
+   "region": "us-east-1",
+   "network_border_group": "us-east-1",
+   "service": "EC2"
+  }
+ ]
+}

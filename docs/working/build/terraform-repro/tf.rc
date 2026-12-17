@@ -1,0 +1,7 @@
+provider_installation {
+  filesystem_mirror {
+    path    = "/tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/research2/reproduction/home/plugin-cache"
+    include = ["registry.terraform.io/hashicorp/aws", "registry.terraform.io/hashicorp/awscc"]
+  }
+}
+disable_checkpoint = true

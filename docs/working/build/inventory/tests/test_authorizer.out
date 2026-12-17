@@ -1,0 +1,14 @@
+sqlite 3.53.4
+inventory rows via attached in-memory copy: 2639
+denied: DELETE FROM -> not authorized
+denied: UPDATE inv.resource -> not authorized
+denied: CREATE TABLE -> not authorized
+denied: ATTACH 'x.db' -> not authorized
+write to derived main allowed: True
+sqlite 3.37.2
+inventory rows via attached in-memory copy: 2639
+denied: DELETE FROM -> not authorized
+denied: UPDATE inv.resource -> not authorized
+denied: CREATE TABLE -> not authorized
+denied: ATTACH 'x.db' -> not authorized
+write to derived main allowed: True

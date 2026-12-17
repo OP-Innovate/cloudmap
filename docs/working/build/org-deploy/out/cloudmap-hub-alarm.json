@@ -1,0 +1,98 @@
+{
+ "AWSTemplateFormatVersion": "2010-09-09",
+ "Description": "cloudmap hub-use alert (optional)",
+ "Parameters": {
+  "AlertEmail": {
+   "Type": "String"
+  }
+ },
+ "Resources": {
+  "Topic": {
+   "Type": "AWS::SNS::Topic",
+   "Properties": {
+    "TopicName": "cloudmap-hub-use",
+    "KmsMasterKeyId": "alias/aws/sns"
+   }
+  },
+  "Sub": {
+   "Type": "AWS::SNS::Subscription",
+   "Properties": {
+    "Protocol": "email",
+    "TopicArn": {
+     "Ref": "Topic"
+    },
+    "Endpoint": {
+     "Ref": "AlertEmail"
+    }
+   }
+  },
+  "TopicPolicy": {
+   "Type": "AWS::SNS::TopicPolicy",
+   "Properties": {
+    "Topics": [
+     {
+      "Ref": "Topic"
+     }
+    ],
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "events.amazonaws.com"
+       },
+       "Action": "sns:Publish",
+       "Resource": {
+        "Ref": "Topic"
+       },
+       "Condition": {
+        "ArnEquals": {
+         "aws:SourceArn": {
+          "Fn::GetAtt": [
+           "Rule",
+           "Arn"
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "Rule": {
+   "Type": "AWS::Events::Rule",
+   "Properties": {
+    "Name": "cloudmap-hub-assumed",
+    "State": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
+    "EventPattern": {
+     "source": [
+      "aws.sts"
+     ],
+     "detail-type": [
+      "AWS API Call via CloudTrail"
+     ],
+     "detail": {
+      "eventName": [
+       "AssumeRole"
+      ],
+      "requestParameters": {
+       "roleArn": [
+        "arn:aws:iam::833415551327:role/cloudmap-hub"
+       ]
+      }
+     }
+    },
+    "Targets": [
+     {
+      "Arn": {
+       "Ref": "Topic"
+      },
+      "Id": "mail"
+     }
+    ]
+   }
+  }
+ }
+}

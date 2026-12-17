@@ -1,0 +1,11 @@
+RFC 8785 Appendix B: 24/24 number vectors match
+NaN/Infinity rejected: yes
+RFC 8785 section 3.2.3 example: match
+RFC 8785 sorting example: match
+D1 big int exact: {"n":295147905179352825856}
+D2 lone surrogate escaped: {"s":"a\ud800b"}
+duplicate keys detected: yes
+cross-check vs rfc8785 0.1.4: 19995/19995 identical (5 docs with NaN/Inf skipped)
+fast path == slow path: 5000/5000
+throughput ec2-like (fast path): 83.3 MB/s (523800 bytes)
+throughput json-protocol with floats (slow path): 37.3 MB/s (195905 bytes)

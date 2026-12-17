@@ -1,0 +1,37 @@
+:root{
+  --paper:#F2F5F3;
+  --surface:#FFFFFF;
+  --ink:#13202A;
+  --muted:#55636D;
+  --rule:#CBD4D6;
+  --water:#E1ECF1;
+  --water-line:#9DBFCE;
+  --zone:#F8E9F1;
+  --accent:#0E5D7B;
+  --accent-soft:#DCEBF1;
+  --overprint:#B0137A;
+  --crit:#B0137A; --high:#BF430D; --med:#8F6200; --low:#3D6B8E; --ok:#2C7A4E;
+  --code-bg:#0F1B23; --code-ink:#D5E2E8; --code-kw:#7CC4E4; --code-str:#B8D98B; --code-ref:#F2A6D2; --code-com:#80949F; --code-rule:#22323D;
+  --font-display:"Archivo","Arial Narrow",Arial,system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0A1116; --surface:#0F1A21; --ink:#D8E2E7; --muted:#8C9DA8; --rule:#223039;
+    --water:#0F2732; --water-line:#2F5A6C; --zone:#2A1324;
+    --accent:#5DB3D6; --accent-soft:#12303D; --overprint:#EE68BE;
+    --crit:#EE68BE; --high:#F78A57; --med:#D9AE48; --low:#84ADCD; --ok:#5BBE88;
+    --code-bg:#060D12; --code-ink:#D5E2E8; --code-kw:#7CC4E4; --code-str:#B8D98B; --code-ref:#F2A6D2; --code-com:#80949F; --code-rule:#1A2A34;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0A1116; --surface:#0F1A21; --ink:#D8E2E7; --muted:#8C9DA8; --rule:#223039;
+  --water:#0F2732; --water-line:#2F5A6C; --zone:#2A1324;
+  --accent:#5DB3D6; --accent-soft:#12303D; --overprint:#EE68BE;
+  --crit:#EE68BE; --high:#F78A57; --med:#D9AE48; --low:#84ADCD; --ok:#5BBE88;
+  --code-bg:#060D12; --code-ink:#D5E2E8; --code-kw:#7CC4E4; --code-str:#B8D98B; --code-ref:#F2A6D2; --code-com:#80949F; --code-rule:#1A2A34;
+  color-scheme:dark;
+}
+

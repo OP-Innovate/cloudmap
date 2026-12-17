@@ -1,0 +1,15 @@
+light muted     #898781 vs #fcfcfb: 3.50:1
+light identity  #e87ba4 vs #fcfcfb: 2.62:1
+light high      #ec835a vs #fcfcfb: 2.57:1
+light medium    #fab219 vs #fcfcfb: 1.79:1
+light hop1_old  #104281 vs #fcfcfb: 9.66:1
+light hop3_old  #86b6ef vs #fcfcfb: 2.06:1
+light hop3_new  #5b93dc vs #fcfcfb: 3.08:1
+light ink3      #6f6d68 vs #fcfcfb: 5.03:1
+dark  hop1_old  #104281 vs #1a1a19: 1.76:1
+dark  hop2_old  #2a78d6 vs #1a1a19: 3.94:1
+dark  hop1_new  #c6dcf8 vs #1a1a19: 12.44:1
+dark  hop2_new  #86b6ef vs #1a1a19: 8.25:1
+dark  hop3_new  #3987e5 vs #1a1a19: 4.79:1
+dark  data      #008300 vs #1a1a19: 3.52:1
+dark  ink3      #a8a69d vs #1a1a19: 7.14:1

@@ -1,0 +1,786 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="explorer-h-title explorer-h-desc">
+<style>
+.explorer-frame{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-hair{fill:none;stroke:var(--rule);stroke-width:1}
+.explorer-contour{fill:none;stroke:var(--rule);stroke-width:1;stroke-dasharray:2 5}
+.explorer-org{fill:none;stroke:var(--ink);stroke-width:1.8}
+.explorer-acct{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-dasharray:5 4}
+.explorer-lane{fill:var(--paper);stroke:var(--ink);stroke-width:1.3;stroke-dasharray:6 4}
+.explorer-lane-fold{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}
+.explorer-tab{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.explorer-acct-fold{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+.explorer-outside{fill:var(--zone);stroke:var(--overprint);stroke-width:1;stroke-dasharray:1.5 3;stroke-opacity:.55}
+.explorer-vpcbox{fill:var(--water);stroke:var(--water-line);stroke-width:1.1}
+.explorer-brand{font:800 19px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-brand-hot{fill:var(--overprint)}
+.explorer-cap{font:600 11px var(--font-display);letter-spacing:.09em;fill:var(--muted)}
+.explorer-cap-ink{font:600 11px var(--font-display);letter-spacing:.09em;fill:var(--ink)}
+.explorer-sub{font:italic 400 11px var(--font-body);fill:var(--muted)}
+.explorer-halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.explorer-halo-p{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+.explorer-halo-zone{paint-order:stroke;stroke:var(--zone);stroke-width:4px;stroke-linejoin:round}
+.explorer-h{font:700 17px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-hv{font:700 19px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-t{font:400 12px var(--font-body);fill:var(--ink)}
+.explorer-tm{font:400 12px var(--font-body);fill:var(--muted)}
+.explorer-ti{font:italic 400 12px var(--font-body);fill:var(--muted)}
+.explorer-nm{font:500 12px var(--font-body);fill:var(--ink)}
+.explorer-nmb{font:600 12px var(--font-body);fill:var(--ink)}
+.explorer-m{font:500 11px var(--font-mono);fill:var(--ink)}
+.explorer-mm{font:500 11px var(--font-mono);fill:var(--muted)}
+.explorer-mh{font:500 11px var(--font-mono);fill:var(--overprint)}
+.explorer-mok{font:500 11px var(--font-mono);fill:var(--ok)}
+.explorer-macc{font:500 11px var(--font-mono);fill:var(--accent)}
+.explorer-tag{font:500 11px var(--font-mono);letter-spacing:.04em;fill:var(--muted)}
+.explorer-sound{font:italic 500 12px var(--font-body);fill:var(--ink)}
+.explorer-on-ink{fill:var(--paper)}
+.explorer-on-ink-m{fill:var(--paper);opacity:.78}
+.explorer-ink-hot{fill:var(--overprint)}
+.explorer-ink-ok{fill:var(--ok)}
+.explorer-box{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}
+.explorer-box-role{fill:var(--accent-soft)}
+.explorer-box-vpc{fill:var(--water);stroke:var(--water-line)}
+.explorer-box-ink{fill:var(--ink);stroke:var(--ink)}
+.explorer-box-miss{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 3}
+.explorer-box-ext{fill:var(--surface);stroke:var(--ink);stroke-width:1.1;stroke-dasharray:4 3}
+.explorer-box-hz{fill:var(--surface);stroke:var(--overprint);stroke-width:1.5;stroke-dasharray:2 3}
+.explorer-box-sel{fill:var(--surface);stroke:var(--accent);stroke-width:2.6}
+.explorer-focus{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:none}
+.explorer-pill{fill:var(--ink)}
+.explorer-choke{fill:var(--ink)}
+.explorer-choke-ring{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
+.explorer-choke-t{font:700 13px var(--font-display);fill:var(--paper)}
+.explorer-hatch-bg{fill:var(--surface)}
+.explorer-hatch-ln{stroke:var(--overprint);stroke-width:1.6;opacity:.5}
+.explorer-case{fill:none;stroke:var(--surface);stroke-width:6;stroke-linejoin:round}
+.explorer-case-p{fill:none;stroke:var(--paper);stroke-width:6;stroke-linejoin:round}
+.explorer-case-zone{fill:none;stroke:var(--zone);stroke-width:6;stroke-linejoin:round}
+.explorer-e{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
+.explorer-e-id{stroke:var(--accent)}
+.explorer-e-pipe{stroke-width:2}
+.explorer-e-hot{stroke:var(--overprint);stroke-width:2.3}
+.explorer-e-cond{stroke-dasharray:7 4}
+.explorer-e-lat{stroke-dasharray:1 4;stroke-linecap:round;stroke-width:2.2}
+.explorer-e-att{stroke:var(--muted);stroke-width:1.3}
+.explorer-e-trunk{stroke:var(--ink);stroke-width:2.2}
+.explorer-e-ok{stroke:var(--ok);stroke-width:2.8}
+.explorer-e-no{stroke:var(--overprint);stroke-width:1.7;stroke-dasharray:6 4}
+.explorer-e-bar{stroke:var(--overprint);stroke-width:2.8;fill:none;stroke-linecap:round}
+.explorer-elabel{font:500 11px var(--font-mono);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+.explorer-elabel-hot{fill:var(--overprint)}
+.explorer-elabel-acc{fill:var(--accent)}
+.explorer-elabel-ok{fill:var(--ok)}
+.explorer-elabel-mut{fill:var(--muted)}
+.explorer-f-ink{fill:var(--ink)}
+.explorer-f-hot{fill:var(--overprint)}
+.explorer-f-acc{fill:var(--accent)}
+.explorer-f-mut{fill:var(--muted)}
+.explorer-f-ok{fill:var(--ok)}
+.explorer-f-sur{fill:var(--surface)}
+.explorer-f-paper{fill:var(--paper)}
+.explorer-f-zone{fill:var(--zone)}
+.explorer-f-water{fill:var(--water)}
+.explorer-f-accsoft{fill:var(--accent-soft)}
+.explorer-f-rule{fill:var(--rule)}
+.explorer-o-ink{fill:none;stroke:var(--ink);stroke-width:1.3}
+.explorer-o-inks{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}
+.explorer-o-acc{fill:var(--surface);stroke:var(--accent);stroke-width:1.5}
+.explorer-o-hot{fill:var(--surface);stroke:var(--overprint);stroke-width:1.5}
+.explorer-o-mut{fill:var(--surface);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:1.5 2}
+.explorer-o-ok{fill:none;stroke:var(--ok);stroke-width:2.6}
+.explorer-o-no{fill:none;stroke:var(--overprint);stroke-width:1.6;stroke-dasharray:4 3}
+.explorer-absent{fill:none;stroke:var(--overprint);stroke-width:1.4;stroke-dasharray:2 1.8}
+.explorer-glyph-w{fill:none;stroke:var(--surface);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.explorer-glyph-i{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.explorer-q{font:700 11px var(--font-display);fill:var(--muted)}
+.explorer-b-crit{fill:var(--crit);stroke:var(--surface);stroke-width:1.5}
+.explorer-b-high{fill:var(--high);stroke:var(--surface);stroke-width:1.5}
+.explorer-badge-t{font:700 11px var(--font-display);fill:var(--surface)}
+.explorer-rb{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.explorer-rb-t{font:500 11px var(--font-mono);letter-spacing:.03em;fill:var(--ink)}
+.explorer-rb-ours{fill:var(--ink);stroke:var(--ink)}
+.explorer-rb-named{stroke:var(--ink)}
+.explorer-rb-vendor{stroke:var(--accent)}
+.explorer-rb-cloud{stroke:var(--ink);stroke-dasharray:4 2}
+.explorer-rb-special{stroke:var(--muted);stroke-dasharray:1.5 2}
+.explorer-rb-unid{stroke:var(--overprint);stroke-dasharray:3 2}
+.explorer-rb-t-ours{fill:var(--paper)}
+.explorer-rb-t-vendor{fill:var(--accent)}
+.explorer-rb-t-special{fill:var(--muted)}
+.explorer-rb-t-unid{fill:var(--overprint)}
+.explorer-rb-t-hot{fill:var(--overprint)}
+.explorer-rb-t-ok{fill:var(--ok)}
+.explorer-search{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
+.explorer-chip{fill:var(--accent-soft)}
+.explorer-chip-t{font:500 11.5px var(--font-mono);fill:var(--accent)}
+.explorer-btn{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-btn-on{fill:var(--ink);stroke:var(--ink)}
+.explorer-btn-t{font:500 12px var(--font-body);fill:var(--ink)}
+.explorer-btn-t-on{fill:var(--paper)}
+.explorer-key{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.explorer-sev{fill:none;stroke-width:1.2}
+.explorer-sev-crit{stroke:var(--crit)}
+.explorer-sev-high{stroke:var(--high)}
+.explorer-sev-t{font:500 11px var(--font-mono);letter-spacing:.05em}
+.explorer-sev-t-crit{fill:var(--crit)}
+.explorer-sev-t-high{fill:var(--high)}
+.explorer-bar-bg{fill:var(--rule)}
+.explorer-bar{fill:var(--ink)}
+.explorer-stamp{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.explorer-stamp-t{font:700 15px var(--font-display);font-stretch:112%;fill:var(--ink)}
+.explorer-row-hot{fill:var(--zone)}
+.explorer-spine{fill:none;stroke:var(--ink);stroke-width:1.6}
+.explorer-spine-c{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:5 4}
+.explorer-verdict{fill:var(--paper);stroke:var(--ink);stroke-width:1.6}
+.explorer-verdict-hot{fill:var(--paper);stroke:var(--overprint);stroke-width:1.6}
+.explorer-scp{fill:var(--surface);stroke:var(--ink);stroke-width:1}
+.explorer-scp-inh{fill:var(--paper);stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.explorer-scp-miss{fill:var(--surface);stroke:var(--overprint);stroke-width:1.2;stroke-dasharray:3 2}
+.explorer-scp-t{font:500 11px var(--font-mono);fill:var(--ink)}
+.explorer-scp-t-miss{fill:var(--overprint)}
+.explorer-scp-t-inh{fill:var(--muted)}
+.explorer-ours{fill:var(--ink)}
+.explorer-ours-t{font:500 11px var(--font-mono);letter-spacing:.03em;fill:var(--paper)}
+.explorer-mini{fill:var(--surface);stroke:var(--rule);stroke-width:1}
+.explorer-mini-out{fill:var(--zone)}
+.explorer-mini-org{fill:none;stroke:var(--ink);stroke-width:1}
+.explorer-mini-lane{fill:var(--muted);opacity:.55}
+.explorer-mini-fold{fill:var(--rule)}
+.explorer-mini-hot{fill:var(--overprint)}
+.explorer-mini-view{fill:none;stroke:var(--accent);stroke-width:1.8}
+</style>
+<title id="explorer-h-title">cloudmap explorer: every pipe into the organization (sample data)</title><desc id="explorer-h-desc">Pinned map of the invented organization o-a1b2c3d4e5. Outside parties sit on the left with recon badges, each on the row of the door it uses, so every pipe crosses the organization outline once at its own port. Accounts are lanes in OU order with root and OU policies separated, the Transit Gateway trunk feeds every spoke, the Identity Center rail runs down the east margin to the three admin roles, and the right panel ranks attack paths, choke points and DNS names with coverage and the 0 non-AWS requests provenance.</desc>
+<defs><marker id="explorer-h-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-ink"/></marker><marker id="explorer-h-ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-hot"/></marker><marker id="explorer-h-ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5 z" class="explorer-f-ok"/></marker><marker id="explorer-h-ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5" class="explorer-o-acc"/></marker><marker id="explorer-h-ao-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.5 L9,5 L1,8.5" class="explorer-o-hot"/></marker><pattern id="explorer-h-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="explorer-hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="explorer-hatch-ln"/></pattern></defs>
+<rect x="0.5" y="0.5" width="1199" height="899" rx="10" class="explorer-frame"/>
+<text x="20" y="30" class="explorer-brand"><tspan>cloud</tspan><tspan class="explorer-brand-hot">map</tspan></text>
+<text x="134" y="30" class="explorer-cap">EXPLORER</text>
+<rect x="214" y="8" width="560" height="30" rx="7" class="explorer-search"/>
+<path d="M235.5,27.5 L240,32 M236.5,23 a5.5,5.5 0 1 1 -11,0 a5.5,5.5 0 1 1 11,0" class="explorer-o-ink"/>
+<text x="248" y="28" class="explorer-tm">paths</text>
+<rect x="290" y="13" width="98" height="20" rx="4" class="explorer-chip"/>
+<text x="297" y="27" class="explorer-chip-t">from outside</text>
+<rect x="394" y="13" width="133" height="20" rx="4" class="explorer-chip"/>
+<text x="401" y="27" class="explorer-chip-t">into o-a1b2c3d4e5</text>
+<rect x="533" y="13" width="63" height="20" rx="4" class="explorer-chip"/>
+<text x="540" y="27" class="explorer-chip-t">inbound</text>
+<rect x="602" y="13" width="69.925" height="20" rx="4" class="explorer-chip"/>
+<text x="609" y="27" class="explorer-chip-t">hops ≤ 4</text>
+<rect x="746" y="14" width="18" height="18" rx="3" class="explorer-key"/>
+<text x="755" y="27" class="explorer-m" text-anchor="middle">/</text>
+<text x="1180" y="22" class="explorer-mm" text-anchor="end">sample data · invented organization</text>
+<text x="1180" y="36" class="explorer-mm" text-anchor="end">scan 2026-11-19 · sealed inventory</text>
+<rect x="20" y="44" width="76" height="22" rx="0" class="explorer-btn-on"/>
+<text x="58" y="59" class="explorer-btn-t explorer-btn-t-on" text-anchor="middle">Inbound</text>
+<rect x="96" y="44" width="84" height="22" rx="0" class="explorer-btn"/>
+<text x="138" y="59" class="explorer-btn-t" text-anchor="middle">Outbound</text>
+<rect x="180" y="44" width="76" height="22" rx="0" class="explorer-btn"/>
+<text x="218" y="59" class="explorer-btn-t" text-anchor="middle">Between</text>
+<rect x="20" y="44" width="236" height="22" rx="4" class="explorer-hair"/>
+<rect x="264" y="44" width="95.623" height="22" rx="4" class="explorer-btn"/>
+<text x="272" y="59" class="explorer-m">hops ≤ 4</text>
+<text x="335.623" y="59" class="explorer-m">−</text>
+<text x="347.623" y="59" class="explorer-m">+</text>
+<rect x="367.623" y="44" width="97.623" height="22" rx="4" class="explorer-btn"/>
+<text x="374.623" y="59" class="explorer-m">lens: none ▾</text>
+<rect x="473.246" y="44" width="125.623" height="22" rx="4" class="explorer-btn"/>
+<text x="480.246" y="59" class="explorer-m">group: account ▾</text>
+<rect x="606.869" y="44" width="120" height="22" rx="4" class="explorer-btn-on"/>
+<circle cx="616.869" cy="54" r="2.8" class="explorer-f-paper"/>
+<line x1="616.869" y1="56" x2="616.869" y2="61" class="explorer-hatch-ln"/>
+<text x="623.869" y="59" class="explorer-m explorer-on-ink">layout: pinned</text>
+<text x="808" y="59" class="explorer-mm" text-anchor="end">resolver:</text>
+<rect x="816" y="44" width="40" height="22" rx="4" class="explorer-btn"/>
+<text x="822" y="59" class="explorer-m">can?</text>
+<rect x="862" y="44" width="68" height="22" rx="4" class="explorer-btn"/>
+<text x="868" y="59" class="explorer-m">who can?</text>
+<rect x="936" y="44" width="75" height="22" rx="4" class="explorer-btn"/>
+<text x="942" y="59" class="explorer-m">what can?</text>
+<rect x="1017" y="44" width="89" height="22" rx="4" class="explorer-btn"/>
+<text x="1023" y="59" class="explorer-m">why denied?</text>
+<rect x="1112" y="44" width="68" height="22" rx="4" class="explorer-btn"/>
+<text x="1118" y="59" class="explorer-m">what if?</text>
+<line x1="0" y1="74" x2="1200" y2="74" class="explorer-hair"/>
+<text x="120" y="89" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">0</tspan><tspan>  OUTSIDE</tspan></text>
+<text x="120" y="101" class="explorer-sub" text-anchor="middle">not part of the organization</text>
+<text x="336.5" y="89" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">1</tspan><tspan>  DOORS</tspan></text>
+<text x="336.5" y="101" class="explorer-sub" text-anchor="middle">where outsiders get in</text>
+<text x="468" y="89" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">2</tspan><tspan>  TRANSIT</tspan></text>
+<text x="468" y="101" class="explorer-sub" text-anchor="middle">how traffic moves</text>
+<text x="610" y="89" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">3</tspan><tspan>  LANDING</tspan></text>
+<text x="610" y="101" class="explorer-sub" text-anchor="middle">where it arrives</text>
+<text x="776" y="89" class="explorer-cap" text-anchor="middle"><tspan class="explorer-sound">4</tspan><tspan>  JEWELS</tspan></text>
+<text x="776" y="101" class="explorer-sub" text-anchor="middle">what must not fall</text>
+<rect x="12" y="108" width="218" height="690" rx="6" class="explorer-outside"/>
+<line x1="411" y1="112" x2="411" y2="792" class="explorer-contour"/>
+<line x1="528" y1="112" x2="528" y2="792" class="explorer-contour"/>
+<line x1="695" y1="112" x2="695" y2="792" class="explorer-contour"/>
+<rect x="252" y="108" width="626" height="688" rx="3" class="explorer-org"/>
+<line x1="887" y1="80" x2="887" y2="796" class="explorer-hair"/>
+<rect x="258" y="152" width="614" height="77" rx="6" class="explorer-lane"/>
+<rect x="258" y="309" width="614" height="67" rx="6" class="explorer-lane"/>
+<rect x="258" y="385" width="614" height="109" rx="6" class="explorer-lane"/>
+<rect x="258" y="523" width="614" height="109" rx="6" class="explorer-lane"/>
+<rect x="258" y="641" width="614" height="77" rx="6" class="explorer-lane"/>
+<rect x="258" y="747" width="614" height="45" rx="6" class="explorer-lane"/>
+<rect x="258" y="258" width="300" height="22" rx="6" class="explorer-lane-fold"/>
+<rect x="566" y="258" width="306" height="22" rx="6" class="explorer-lane-fold"/>
+<path d="M468,372 V680 M468,443 H534 M468,562 H534 M468,680 H534" class="explorer-e explorer-e-trunk"/>
+<path d="M490,332 H534" class="explorer-e explorer-e-att explorer-e-lat"/>
+<path d="M490,360 H534" class="explorer-e explorer-e-att"/>
+<path d="M405,346 H441" class="explorer-e " marker-end="url(#explorer-h-ah)"/>
+<path d="M302,178 H414" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<path d="M580,178 H862 V773" class="explorer-case-p"/>
+<path d="M580,178 H862 V773" class="explorer-e explorer-e-id"/>
+<path d="M862,613 H848" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<path d="M862,667 H848" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<path d="M862,773 H848" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<path d="M405,475 H704" class="explorer-case-p"/>
+<path d="M405,475 H704" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<path d="M405,549 H534" class="explorer-case-p"/>
+<path d="M405,549 H534" class="explorer-e " marker-end="url(#explorer-h-ah)"/>
+<path d="M686,549 H704" class="explorer-e " marker-end="url(#explorer-h-ah)"/>
+<path d="M405,613 H704" class="explorer-case-p"/>
+<path d="M405,613 H704" class="explorer-e explorer-e-id explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M405,667 H704" class="explorer-case-p"/>
+<path d="M405,667 H704" class="explorer-e explorer-e-id explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M720,681 V725 H624 V759" class="explorer-case-p"/>
+<path d="M720,681 V725 H624 V759" class="explorer-e explorer-e-id explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M644,773 H704" class="explorer-e explorer-e-id explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M224,178 H274" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-cond" marker-end="url(#explorer-h-ao)"/>
+<path d="M224,210 H268" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-cond" marker-end="url(#explorer-h-ao)"/>
+<path d="M224,346 H268" class="explorer-e explorer-e-pipe" marker-end="url(#explorer-h-ah)"/>
+<path d="M224,411 H704" class="explorer-case-p"/>
+<path d="M224,411 H704" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M224,475 H268" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-cond" marker-end="url(#explorer-h-ao)"/>
+<path d="M224,549 H268" class="explorer-e explorer-e-pipe explorer-e-hot" marker-end="url(#explorer-h-ah-hot)"/>
+<path d="M224,581 H268" class="explorer-e explorer-e-pipe" marker-end="url(#explorer-h-ah)"/>
+<path d="M224,613 H268" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M224,667 H268" class="explorer-e explorer-e-id explorer-e-pipe explorer-e-hot" marker-end="url(#explorer-h-ao-hot)"/>
+<path d="M224,699 H542" class="explorer-case-p"/>
+<path d="M224,699 H542" class="explorer-e explorer-e-pipe explorer-e-lat explorer-e-hot" marker-end="url(#explorer-h-ah-hot)"/>
+<text x="262" y="123" class="explorer-cap-ink explorer-halo">AWS ORGANIZATION · O-A1B2C3D4E5</text>
+<text x="868" y="123" class="explorer-mm explorer-halo" text-anchor="end">4 OUs · 8 accounts</text>
+<text x="262" y="140" class="explorer-cap explorer-halo">ROOT</text>
+<text x="308.964" y="140" class="explorer-tag explorer-halo">SCP</text>
+<rect x="337.287" y="129" width="103" height="15" rx="3" class="explorer-scp"/>
+<text x="343.287" y="140" class="explorer-scp-t">FullAWSAccess</text>
+<rect x="445.287" y="129" width="89" height="15" rx="3" class="explorer-scp"/>
+<text x="451.287" y="140" class="explorer-scp-t">region-deny</text>
+<text x="547.287" y="140" class="explorer-tag explorer-halo">RCP</text>
+<rect x="575.61" y="129" width="124" height="15" rx="3" class="explorer-scp"/>
+<text x="581.61" y="140" class="explorer-scp-t">RCPFullAWSAccess</text>
+<rect x="704.61" y="129" width="124" height="15" rx="3" class="explorer-scp-miss"/>
+<text x="710.61" y="140" class="explorer-scp-t explorer-scp-t-miss">no perimeter RCP</text>
+<text x="262" y="244" class="explorer-cap explorer-halo">SECURITY OU</text>
+<text x="356.894" y="244" class="explorer-tag explorer-halo">SCP</text>
+<rect x="385.217" y="233" width="110" height="15" rx="3" class="explorer-scp"/>
+<text x="391.217" y="244" class="explorer-scp-t">deny-leave-org</text>
+<text x="262" y="295" class="explorer-cap explorer-halo">INFRASTRUCTURE OU</text>
+<text x="409.84" y="295" class="explorer-tag explorer-halo">SCP</text>
+<rect x="438.163" y="284" width="110" height="15" rx="3" class="explorer-scp"/>
+<text x="444.163" y="295" class="explorer-scp-t">deny-leave-org</text>
+<text x="262" y="509" class="explorer-cap explorer-halo">WORKLOADS OU</text>
+<text x="376.885" y="509" class="explorer-tag explorer-halo">SCP</text>
+<text x="405.208" y="509" class="explorer-mm explorer-halo">none</text>
+<rect x="482" y="498" width="131" height="15" rx="3" class="explorer-scp-miss"/>
+<text x="488" y="509" class="explorer-scp-t explorer-scp-t-miss">no deny-leave-org</text>
+<rect x="618" y="498" width="103" height="15" rx="3" class="explorer-scp-miss"/>
+<text x="624" y="509" class="explorer-scp-t explorer-scp-t-miss">no CT/GD deny</text>
+<circle cx="735" cy="505.5" r="7.2" class="explorer-b-high"/>
+<text x="735" y="509.5" class="explorer-badge-t" text-anchor="middle">H</text>
+<text x="262" y="733" class="explorer-cap explorer-halo">SANDBOX OU</text>
+<text x="356.903" y="733" class="explorer-tag explorer-halo">SCP</text>
+<text x="385.226" y="733" class="explorer-mm explorer-halo">none attached</text>
+<rect x="266" y="145" width="244.684" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="156" class="explorer-cap-ink">ROOT · MANAGEMENT · 111100000000</text>
+<rect x="705" y="145" width="159" height="14" rx="3" class="explorer-tab"/>
+<text x="858" y="156" class="explorer-mm" text-anchor="end">SCPs never apply here</text>
+<rect x="266" y="302" width="209.72" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="313" class="explorer-cap-ink">NETWORK · 222200000003 · HUB</text>
+<rect x="480" y="378" width="225.716" height="14" rx="3" class="explorer-tab"/>
+<text x="486" y="389" class="explorer-cap-ink">SHARED-SERVICES · 222200000004</text>
+<rect x="266" y="516" width="142.815" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="527" class="explorer-cap-ink">PROD · 222200000005</text>
+<rect x="266" y="634" width="131.824" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="645" class="explorer-cap-ink">DEV · 222200000006</text>
+<rect x="266" y="740" width="181.77" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="751" class="explorer-cap-ink">SANDBOX-1 · 222200000007</text>
+<rect x="266" y="251" width="194.752" height="14" rx="3" class="explorer-tab"/>
+<text x="272" y="262" class="explorer-cap-ink">LOG-ARCHIVE · 222200000001</text>
+<text x="268" y="275" class="explorer-mm">org-trail-logs · Object Lock · 0 paths</text>
+<rect x="574" y="251" width="145.806" height="14" rx="3" class="explorer-tab"/>
+<text x="580" y="262" class="explorer-cap-ink">AUDIT · 222200000002</text>
+<text x="576" y="275" class="explorer-mm">scanner hub · GuardDuty, SecHub admin</text>
+<circle cx="316.5" cy="169" r="5.8" class="explorer-f-paper"/>
+<circle cx="316.5" cy="169" r="4.2" class="explorer-f-acc"/>
+<text x="324" y="173" class="explorer-elabel explorer-elabel-acc">contractors</text>
+<circle cx="600.5" cy="169" r="5.8" class="explorer-f-paper"/>
+<circle cx="600.5" cy="169" r="4.2" class="explorer-f-acc"/>
+<text x="608" y="173" class="explorer-elabel explorer-elabel-acc">contractors → admin in 3 accounts</text>
+<circle cx="534.5" cy="402" r="5.8" class="explorer-f-paper"/>
+<circle cx="534.5" cy="402" r="4.2" class="explorer-f-hot"/>
+<text x="542" y="406" class="explorer-elabel explorer-elabel-hot">s3:PutObject · no RCP</text>
+<circle cx="534.5" cy="466" r="5.8" class="explorer-f-paper"/>
+<circle cx="534.5" cy="466" r="4.2" class="explorer-f-acc"/>
+<text x="542" y="470" class="explorer-elabel explorer-elabel-acc">s3:GetObject</text>
+<circle cx="413.5" cy="540" r="5.8" class="explorer-f-paper"/>
+<circle cx="413.5" cy="540" r="4.2" class="explorer-f-ink"/>
+<text x="421" y="544" class="explorer-elabel">443/tcp</text>
+<circle cx="534.5" cy="604" r="5.8" class="explorer-f-paper"/>
+<circle cx="534.5" cy="604" r="4.2" class="explorer-f-hot"/>
+<text x="542" y="608" class="explorer-elabel explorer-elabel-hot">PassRole * → admin</text>
+<circle cx="534.5" cy="658" r="5.8" class="explorer-f-paper"/>
+<circle cx="534.5" cy="658" r="4.2" class="explorer-f-hot"/>
+<text x="542" y="662" class="explorer-elabel explorer-elabel-hot">AdministratorAccess</text>
+<circle cx="403.5" cy="690" r="5.8" class="explorer-f-paper"/>
+<circle cx="403.5" cy="690" r="4.2" class="explorer-o-mut"/>
+<text x="411" y="694" class="explorer-elabel explorer-elabel-hot">22/tcp · no route</text>
+<circle cx="730.5" cy="697" r="5.8" class="explorer-f-paper"/>
+<circle cx="730.5" cy="697" r="4.2" class="explorer-f-hot"/>
+<text x="738" y="701" class="explorer-elabel explorer-elabel-hot">may assume</text>
+<text x="704" y="331" class="explorer-mh explorer-halo-p">TGW default RT:</text>
+<text x="704" y="345" class="explorer-mh explorer-halo-p">every spoke ↔ every</text>
+<text x="704" y="359" class="explorer-mh explorer-halo-p">spoke, uninspected</text>
+<circle cx="288" cy="178" r="18" class="explorer-choke-ring"/>
+<circle cx="288" cy="178" r="14" class="explorer-choke"/>
+<text x="288" y="182.5" class="explorer-choke-t" text-anchor="middle">IdC</text>
+<g data-fit="1">
+<rect x="414" y="164" width="166" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<text x="422" y="175" class="explorer-tag">PERMISSION SET</text>
+<text x="422" y="188.5" class="explorer-nm">AdministratorAccess</text>
+</g>
+<circle cx="568" cy="171" r="7.2" class="explorer-b-high"/>
+<text x="568" y="175" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="268" y="196" width="137" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<text x="276" y="207" class="explorer-tag">IAM ROLE · AUDIT</text>
+<text x="276" y="220.5" class="explorer-nm">datadog</text>
+</g>
+<g data-fit="1">
+<rect x="534" y="196" width="314" height="28" rx="5" class="explorer-acct-fold"/>
+<text x="542" y="207" class="explorer-tag">NOT ON A PATH</text>
+<text x="542" y="220.5" class="explorer-nm">legacy-ad (EC2) + 9 more</text>
+</g>
+<circle cx="836" cy="203" r="7.2" class="explorer-b-high"/>
+<text x="836" y="207" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="268" y="332" width="137" height="28" rx="5" class="explorer-box"/>
+<text x="276" y="343" class="explorer-tag">SITE-TO-SITE VPN</text>
+<text x="276" y="356.5" class="explorer-nm">hq-datacenter</text>
+</g>
+<circle cx="468" cy="346" r="26" class="explorer-choke-ring"/>
+<circle cx="468" cy="346" r="22" class="explorer-choke"/>
+<text x="468" y="345" class="explorer-choke-t" text-anchor="middle">TGW</text>
+<text x="468" y="358" class="explorer-m explorer-on-ink" text-anchor="middle">hub</text>
+<polygon points="434,317.5 442.5,326 434,334.5 425.5,326" class="explorer-b-crit"/>
+<text x="434" y="330" class="explorer-badge-t" text-anchor="middle">C</text>
+<g data-fit="1">
+<rect x="534" y="319" width="152" height="26" rx="5" class="explorer-box explorer-box-miss"/>
+<text x="542" y="329" class="explorer-tag">VPC · INSPECTION</text>
+<text x="542" y="342.5" class="explorer-ti">no route uses it</text>
+</g>
+<g data-fit="1">
+<rect x="534" y="347" width="152" height="27" rx="5" class="explorer-box explorer-box-vpc"/>
+<text x="542" y="357.5" class="explorer-tag">VPC · EGRESS</text>
+<text x="542" y="371" class="explorer-nm">NAT 3.120.0.10</text>
+<rect x="633" y="361" width="38.324" height="13" rx="3" class="explorer-ours"/>
+<text x="637.5" y="370.5" class="explorer-ours-t">OURS</text>
+</g>
+<g data-fit="1">
+<rect x="704" y="397" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="408" class="explorer-tag">S3 · DEPLOY SOURCE</text>
+<text x="712" y="421.5" class="explorer-nm">artifacts</text>
+</g>
+<circle cx="836" cy="416" r="7.2" class="explorer-b-high"/>
+<text x="836" y="420" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="534" y="429" width="152" height="28" rx="5" class="explorer-box"/>
+<text x="542" y="440" class="explorer-tag">VPC · RAM-SHARED</text>
+<text x="542" y="453.5" class="explorer-nm">10.3.0.0/16</text>
+</g>
+<g data-fit="1">
+<rect x="268" y="461" width="137" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<text x="276" y="472" class="explorer-tag">IAM ROLE</text>
+<text x="276" y="485.5" class="explorer-nm">snowflake-int</text>
+</g>
+<g data-fit="1">
+<rect x="704" y="461" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="472" class="explorer-tag">S3 · CONFIDENTIAL</text>
+<text x="712" y="485.5" class="explorer-nm">datalake</text>
+</g>
+<rect x="265" y="532" width="143" height="66" rx="7" fill="url(#explorer-h-hatch)" class="explorer-hatchfill"/>
+<g data-fit="1">
+<rect x="268" y="535" width="137" height="60" rx="5" class="explorer-box explorer-box-ink"/>
+<text x="276" y="562" class="explorer-tag explorer-on-ink-m">IGW · OWN</text>
+<text x="276" y="575.5" class="explorer-nm explorer-on-ink">bypasses the hub</text>
+</g>
+<circle cx="393" cy="558" r="7.2" class="explorer-b-high"/>
+<text x="393" y="562" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="268" y="599" width="137" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<rect x="268" y="599" width="137" height="28" rx="5" class="explorer-focus"/>
+<text x="276" y="609" class="explorer-tag">IAM ROLE · OIDC</text>
+<text x="276" y="622.5" class="explorer-nm">ci-deploy</text>
+</g>
+<polygon points="393,609.5 401.5,618 393,626.5 384.5,618" class="explorer-b-crit"/>
+<text x="393" y="622" class="explorer-badge-t" text-anchor="middle">C</text>
+<g data-fit="1">
+<rect x="534" y="535" width="152" height="32" rx="5" class="explorer-box explorer-box-vpc"/>
+<text x="542" y="548" class="explorer-tag">VPC · WEB TIER</text>
+<text x="542" y="561.5" class="explorer-nm">10.1.0.0/16</text>
+</g>
+<g data-fit="1">
+<rect x="534" y="571" width="164" height="20" rx="4" class="explorer-box"/>
+<text x="541" y="585" class="explorer-m">app.example.com</text>
+<rect x="651" y="574" width="38.324" height="15" rx="3" class="explorer-ours"/>
+<text x="655.5" y="585" class="explorer-ours-t">OURS</text>
+</g>
+<g data-fit="1">
+<rect x="704" y="535" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="546" class="explorer-tag">RDS · 5432 ← 10/8</text>
+<text x="712" y="559.5" class="explorer-nm">orders-db</text>
+</g>
+<g data-fit="1">
+<rect x="704" y="599" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="610" class="explorer-tag">ACCOUNT ADMIN</text>
+<text x="712" y="623.5" class="explorer-nm">prod</text>
+</g>
+<g data-fit="1">
+<rect x="268" y="653" width="137" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<text x="276" y="664" class="explorer-tag">IAM ROLE · VENDOR</text>
+<text x="276" y="677.5" class="explorer-nm">msp-support</text>
+</g>
+<polygon points="393,663.5 401.5,672 393,680.5 384.5,672" class="explorer-b-crit"/>
+<text x="393" y="676" class="explorer-badge-t" text-anchor="middle">C</text>
+<g data-fit="1">
+<rect x="534" y="674" width="152" height="42" rx="5" class="explorer-box explorer-box-vpc"/>
+<text x="542" y="685" class="explorer-tag">VPC 10.2.0.0/16</text>
+<rect x="542" y="690" width="136" height="22" rx="4" class="explorer-box"/>
+<text x="549" y="705"><tspan class="explorer-tag">EC2  </tspan><tspan class="explorer-nm">dev-app</tspan></text>
+</g>
+<g data-fit="1">
+<rect x="704" y="653" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="664" class="explorer-tag">ACCOUNT ADMIN</text>
+<text x="712" y="677.5" class="explorer-nm">dev</text>
+</g>
+<g data-fit="1">
+<rect x="414" y="759" width="230" height="28" rx="5" class="explorer-box explorer-box-role"/>
+<text x="422" y="770" class="explorer-tag">IAM ROLE · TRUSTS MGMT + DEV</text>
+<text x="422" y="783.5" class="explorer-nm">OrganizationAccountAccessRole</text>
+</g>
+<circle cx="632" cy="778" r="7.2" class="explorer-b-high"/>
+<text x="632" y="782" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="704" y="759" width="144" height="28" rx="5" class="explorer-box"/>
+<text x="712" y="770" class="explorer-tag">ACCOUNT ADMIN</text>
+<text x="712" y="783.5" class="explorer-nm">sandbox-1</text>
+</g>
+<circle cx="652.5" cy="764" r="5.8" class="explorer-f-paper"/>
+<circle cx="652.5" cy="764" r="4.2" class="explorer-f-hot"/>
+<text x="660" y="768" class="explorer-elabel explorer-elabel-hot">admin</text>
+<text x="18" y="124" class="explorer-cap explorer-halo-zone">9 PIPES IN · 1 LATENT</text>
+<g data-fit="1">
+<rect x="16" y="164" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="166" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="29" cy="173" r="3.8" class="explorer-f-acc"/>
+<text x="38" y="176.5" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="92.986" y="176.5" class="explorer-nmb">Okta</text>
+<text x="21" y="189" class="explorer-mm">SAML → Identity Center</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="196" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="198" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="29" cy="205" r="3.8" class="explorer-f-acc"/>
+<text x="38" y="208.5" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="92.986" y="208.5" class="explorer-nmb">Datadog</text>
+<text x="21" y="221" class="explorer-mm">SaaS · ExternalId ✓</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="236" width="208" height="44" rx="5" class="explorer-box-hz"/>
+<rect x="21" y="238" width="102.638" height="14" rx="3" class="explorer-rb explorer-rb-cloud"/>
+<polygon points="29,240.5 33.5,248.5 24.5,248.5" class="explorer-f-ink"/>
+<text x="38" y="248.5" class="explorer-rb-t ">CLOUD RANGE</text>
+<text x="129.638" y="248.5" class="explorer-m">3.120.55.21</text>
+<text x="21" y="261" class="explorer-mm">ec2 us-east-1 · not held</text>
+<text x="21" y="274.5" class="explorer-mh">← legacy.example.com</text>
+</g>
+<circle cx="212" cy="257" r="7.2" class="explorer-b-high"/>
+<text x="212" y="261" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="16" y="325" width="208" height="42" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="327" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="29,329.5 33.5,334 29,338.5 24.5,334" class="explorer-f-ink"/>
+<text x="38" y="337.5" class="explorer-rb-t ">NAMED</text>
+<text x="85.655" y="337.5" class="explorer-nmb">hq-datacenter</text>
+<text x="21" y="350" class="explorer-mm">10.50.0.0/16 · on-prem</text>
+<text x="21" y="363.5" class="explorer-mm">← vpn.example.com</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="397" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="399" width="109.972" height="14" rx="3" class="explorer-rb explorer-rb-unid"/>
+<circle cx="29" cy="406" r="4" class="explorer-f-hot"/>
+<path d="M27.4,404.5 q1.6,-2.4 3.2,0 q0,1.4 -1.6,2.2" class="explorer-glyph-w" style="stroke-width:1.2"/>
+<text x="38" y="409.5" class="explorer-rb-t explorer-rb-t-unid">UNIDENTIFIED</text>
+<text x="136.972" y="409.5" class="explorer-m">999988887777</text>
+<text x="21" y="422" class="explorer-mh">AWS account · PutObject</text>
+</g>
+<circle cx="212" cy="418" r="7.2" class="explorer-b-high"/>
+<text x="212" y="422" class="explorer-badge-t" text-anchor="middle">H</text>
+<g data-fit="1">
+<rect x="16" y="461" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="463" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="29" cy="470" r="3.8" class="explorer-f-acc"/>
+<text x="38" y="473.5" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="92.986" y="473.5" class="explorer-nmb">Snowflake</text>
+<text x="21" y="486" class="explorer-mm">ExternalId ✓ → datalake</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="535" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="537" width="131.965" height="14" rx="3" class="explorer-rb explorer-rb-special"/>
+<circle cx="29" cy="544" r="3.5" class="explorer-o-mut"/>
+<text x="38" y="547.5" class="explorer-rb-t explorer-rb-t-special">PRIVATE/SPECIAL</text>
+<rect x="158.965" y="537" width="56" height="14" rx="7" class="explorer-pill"/>
+<text x="163.965" y="547.5" class="explorer-nmb explorer-on-ink">Internet</text>
+<text x="21" y="560" class="explorer-mh">0.0.0.0/0 = anyone online</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="567" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="569" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="29,571.5 33.5,576 29,580.5 24.5,576" class="explorer-f-ink"/>
+<text x="38" y="579.5" class="explorer-rb-t ">NAMED</text>
+<text x="85.655" y="579.5" class="explorer-nmb">partner-office</text>
+<text x="21" y="592" class="explorer-mm">203.0.113.0/24 · 443/tcp</text>
+</g>
+<g data-fit="1">
+<rect x="16" y="599" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="601" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="29" cy="608" r="3.8" class="explorer-f-acc"/>
+<text x="38" y="611.5" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="92.986" y="611.5" class="explorer-nmb">GitHub Actions</text>
+<text x="21" y="624" class="explorer-mh">OIDC · any repo, aud only</text>
+</g>
+<polygon points="212,599 220.5,607.5 212,616 203.5,607.5" class="explorer-b-crit"/>
+<text x="212" y="611.5" class="explorer-badge-t" text-anchor="middle">C</text>
+<g data-fit="1">
+<rect x="16" y="653" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="655" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="29,657.5 33.5,662 29,666.5 24.5,662" class="explorer-f-ink"/>
+<text x="38" y="665.5" class="explorer-rb-t ">NAMED</text>
+<text x="85.655" y="665.5" class="explorer-nmb">Northwind MSP</text>
+<text x="21" y="678" class="explorer-mh">555544443333 · no ExternalId</text>
+</g>
+<polygon points="212,653 220.5,661.5 212,670 203.5,661.5" class="explorer-b-crit"/>
+<text x="212" y="665.5" class="explorer-badge-t" text-anchor="middle">C</text>
+<g data-fit="1">
+<rect x="16" y="685" width="208" height="28" rx="5" class="explorer-box-ext"/>
+<rect x="21" y="687" width="102.638" height="14" rx="3" class="explorer-rb explorer-rb-cloud"/>
+<polygon points="29,689.5 33.5,697.5 24.5,697.5" class="explorer-f-ink"/>
+<text x="38" y="697.5" class="explorer-rb-t ">CLOUD RANGE</text>
+<text x="129.638" y="697.5" class="explorer-m">18.200.0.0/16</text>
+<text x="21" y="710" class="explorer-mh">ec2 eu-west-1 · not held</text>
+</g>
+<circle cx="212" cy="706" r="7.2" class="explorer-b-high"/>
+<text x="212" y="710" class="explorer-badge-t" text-anchor="middle">H</text>
+<circle cx="252" cy="178" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="178" r="5" class="explorer-o-ink"/>
+<path d="M252,173 A5,5 0 0 1 252,183 z" class="explorer-f-ink"/>
+<circle cx="252" cy="210" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="210" r="5" class="explorer-o-ink"/>
+<path d="M252,205 A5,5 0 0 1 252,215 z" class="explorer-f-ink"/>
+<circle cx="252" cy="346" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="346" r="5" class="explorer-f-ink"/>
+<circle cx="252" cy="411" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="411" r="5" class="explorer-f-hot"/>
+<circle cx="252" cy="475" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="475" r="5" class="explorer-o-ink"/>
+<path d="M252,470 A5,5 0 0 1 252,480 z" class="explorer-f-ink"/>
+<circle cx="252" cy="549" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="549" r="5" class="explorer-f-hot"/>
+<circle cx="252" cy="581" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="581" r="5" class="explorer-f-ink"/>
+<circle cx="252" cy="613" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="613" r="5" class="explorer-f-hot"/>
+<circle cx="252" cy="667" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="667" r="5" class="explorer-f-hot"/>
+<circle cx="252" cy="699" r="7" class="explorer-f-sur"/>
+<circle cx="252" cy="699" r="5" class="explorer-o-mut"/>
+<text x="16" y="734" class="explorer-tag">OVERVIEW · PINNED · ALL IN VIEW</text>
+<rect x="16" y="740" width="208" height="52" rx="3" class="explorer-mini"/>
+<rect x="20" y="744" width="26" height="44" rx="2" class="explorer-mini-out"/>
+<rect x="26" y="748" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="26" y="755.2" width="14" height="2.6" rx="1" class="explorer-mini-hot"/>
+<rect x="26" y="762.4" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="26" y="769.6" width="14" height="2.6" rx="1" class="explorer-mini-hot"/>
+<rect x="26" y="776.8" width="14" height="2.6" rx="1" class="explorer-mini-fold"/>
+<rect x="52" y="744" width="168" height="44" rx="2" class="explorer-mini-org"/>
+<rect x="56" y="747" width="160" height="5.19658" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="748.398" width="80" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="753.333" width="160" height="2" rx="1" class="explorer-mini-fold"/>
+<rect x="56" y="756.419" width="160" height="3.89744" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="757.168" width="64" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="761.453" width="160" height="6.49573" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="763.501" width="88" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="769.085" width="160" height="6.49573" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="771.133" width="112" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="776.718" width="160" height="4.54701" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="777.791" width="96" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="56" y="782.402" width="160" height="2.59829" rx="1" class="explorer-mini-lane"/>
+<rect x="84.8" y="782.501" width="48" height="2.4" rx="1" class="explorer-mini-hot"/>
+<rect x="18" y="742" width="204" height="48" rx="3" class="explorer-mini-view"/>
+<text x="898" y="89" class="explorer-cap">ANSWER · INBOUND · HOPS ≤ 4</text>
+<text x="898" y="111" class="explorer-h">9 pipes reach inside</text>
+<text x="898" y="129" class="explorer-tm">5 attack paths · 12 findings</text>
+<text x="898" y="145" class="explorer-mm">coverage: 8/8 accounts · 2 regions read</text>
+<text x="898" y="159" class="explorer-mm">other regions unknown · mgmt SCP-exempt</text>
+<text x="898" y="173" class="explorer-mm">far side of every pipe: unknown, not safe</text>
+<line x1="898" y1="182" x2="1186" y2="182" class="explorer-hair"/>
+<text x="898" y="198" class="explorer-cap">PATHS IN · RANKED</text>
+<rect x="898" y="206" width="72.4" height="16" rx="8" class="explorer-sev explorer-sev-crit"/>
+<text x="904" y="218" class="explorer-sev-t explorer-sev-t-crit">CRITICAL</text>
+<text x="978.4" y="218" class="explorer-nm">dev-app → orders-db</text>
+<text x="898" y="234" class="explorer-mm">dev VPC → TGW → prod VPC · uninspected</text>
+<rect x="898" y="242" width="72.4" height="16" rx="8" class="explorer-sev explorer-sev-crit"/>
+<text x="904" y="254" class="explorer-sev-t explorer-sev-t-crit">CRITICAL</text>
+<text x="978.4" y="254" class="explorer-nm">any GitHub repo → prod admin</text>
+<text x="898" y="270" class="explorer-mm">OIDC aud only → ci-deploy → PassRole *</text>
+<rect x="898" y="278" width="42.2" height="16" rx="8" class="explorer-sev explorer-sev-high"/>
+<text x="904" y="290" class="explorer-sev-t explorer-sev-t-high">HIGH</text>
+<text x="948.2" y="290" class="explorer-nm">999988887777 → deploy source</text>
+<text x="898" y="306" class="explorer-mm">PutObject artifacts → prod deploys it</text>
+<rect x="898" y="314" width="42.2" height="16" rx="8" class="explorer-sev explorer-sev-high"/>
+<text x="904" y="326" class="explorer-sev-t explorer-sev-t-high">HIGH</text>
+<text x="948.2" y="326" class="explorer-nm">Okta contractors → admin ×3</text>
+<text x="898" y="342" class="explorer-mm">IdC → AdministratorAccess in 3 accounts</text>
+<rect x="898" y="350" width="42.2" height="16" rx="8" class="explorer-sev explorer-sev-high"/>
+<text x="904" y="362" class="explorer-sev-t explorer-sev-t-high">HIGH</text>
+<text x="948.2" y="362" class="explorer-nm">on-prem → orders-db</text>
+<text x="898" y="378" class="explorer-mm">VPN → TGW → prod VPC → 5432/tcp</text>
+<line x1="898" y1="388" x2="1186" y2="388" class="explorer-hair"/>
+<text x="898" y="404" class="explorer-cap">CHOKE POINTS · BETWEENNESS</text>
+<text x="898" y="421" class="explorer-nm">TGW · network</text>
+<rect x="1040" y="414" width="106" height="6" rx="2" class="explorer-bar-bg"/>
+<rect x="1040" y="414" width="106" height="6" rx="2" class="explorer-bar"/>
+<text x="1186" y="421" class="explorer-mm" text-anchor="end">0.46</text>
+<text x="898" y="438" class="explorer-nm">Identity Center</text>
+<rect x="1040" y="431" width="106" height="6" rx="2" class="explorer-bar-bg"/>
+<rect x="1040" y="431" width="71.4348" height="6" rx="2" class="explorer-bar"/>
+<text x="1186" y="438" class="explorer-mm" text-anchor="end">0.31</text>
+<text x="898" y="455" class="explorer-nm">prod VPC</text>
+<rect x="1040" y="448" width="106" height="6" rx="2" class="explorer-bar-bg"/>
+<rect x="1040" y="448" width="50.6957" height="6" rx="2" class="explorer-bar"/>
+<text x="1186" y="455" class="explorer-mm" text-anchor="end">0.22</text>
+<text x="898" y="472" class="explorer-nm">ci-deploy</text>
+<rect x="1040" y="465" width="106" height="6" rx="2" class="explorer-bar-bg"/>
+<rect x="1040" y="465" width="27.6522" height="6" rx="2" class="explorer-bar"/>
+<text x="1186" y="472" class="explorer-mm" text-anchor="end">0.12</text>
+<line x1="898" y1="482" x2="1186" y2="482" class="explorer-hair"/>
+<text x="898" y="498" class="explorer-cap">RECON · TIER 0A · OFFLINE</text>
+<rect x="898" y="506" width="288" height="40" rx="4" class="explorer-stamp"/>
+<text x="910" y="525" class="explorer-stamp-t">0 non-AWS requests</text>
+<text x="910" y="539" class="explorer-mm">local data only · no lookups, no DNS</text>
+<text x="898" y="562" class="explorer-mm">zone example.com · in shared-services</text>
+<text x="898" y="581" class="explorer-m">app.example.com</text>
+<text x="898" y="593" class="explorer-mm">ALIAS → prod ALB</text>
+<rect x="1134.68" y="570.5" width="51.324" height="14" rx="3" class="explorer-rb explorer-rb-ours"/>
+<rect x="1139.18" y="574" width="7" height="7" rx="0.5" class="explorer-f-paper"/>
+<text x="1151.68" y="581" class="explorer-rb-t explorer-rb-t-ours">OURS</text>
+<text x="898" y="607" class="explorer-m">status.example.com</text>
+<text x="898" y="619" class="explorer-mm">CNAME → example.statuspage.io</text>
+<rect x="1120.01" y="596.5" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="1128.01" cy="603.5" r="3.8" class="explorer-f-acc"/>
+<text x="1137.01" y="607" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<rect x="894" y="621" width="294" height="27" rx="3" class="explorer-row-hot"/>
+<text x="898" y="633" class="explorer-m">legacy.example.com</text>
+<text x="898" y="645" class="explorer-mh">A → 3.120.55.21 · held by no account</text>
+<rect x="1083.36" y="622.5" width="102.638" height="14" rx="3" class="explorer-rb explorer-rb-cloud"/>
+<polygon points="1091.36,625 1095.86,633 1086.86,633" class="explorer-f-ink"/>
+<text x="1100.36" y="633" class="explorer-rb-t ">CLOUD RANGE</text>
+<circle cx="1070.36" cy="629" r="7.2" class="explorer-b-high"/>
+<text x="1070.36" y="633" class="explorer-badge-t" text-anchor="middle">H</text>
+<text x="898" y="659" class="explorer-m">example.com MX</text>
+<text x="898" y="671" class="explorer-mm">MX → Google Workspace</text>
+<rect x="1120.01" y="648.5" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="1128.01" cy="655.5" r="3.8" class="explorer-f-acc"/>
+<text x="1137.01" y="659" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<text x="898" y="685" class="explorer-m">vpn.example.com</text>
+<text x="898" y="697" class="explorer-mm">A → 198.51.100.7 · hq-datacenter</text>
+<rect x="1127.35" y="674.5" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="1135.35,677 1139.85,681.5 1135.35,686 1130.85,681.5" class="explorer-f-ink"/>
+<text x="1144.35" y="685" class="explorer-rb-t ">NAMED</text>
+<text x="898" y="715" class="explorer-mm">inventory 2026-11-19 · catalog 2026.11</text>
+<text x="898" y="729" class="explorer-mm">cloudmap.toml 2026-11-18 · sha256 4be1…09</text>
+<text x="898" y="743" class="explorer-mm">ip-ranges.json 2026-11-12 · sha256 7f3a…</text>
+<text x="898" y="757" class="explorer-mm">special-purpose registry · built-in</text>
+<rect x="898" y="772" width="78" height="20" rx="4" class="explorer-btn"/>
+<text x="937" y="786" class="explorer-btn-t" text-anchor="middle">export SVG</text>
+<rect x="982" y="772" width="42" height="20" rx="4" class="explorer-btn"/>
+<text x="1003" y="786" class="explorer-btn-t" text-anchor="middle">print</text>
+<rect x="1030" y="772" width="77" height="20" rx="4" class="explorer-btn"/>
+<text x="1068.5" y="786" class="explorer-btn-t" text-anchor="middle">copy query</text>
+<line x1="0" y1="803" x2="1200" y2="803" class="explorer-hair"/>
+<text x="20" y="821" class="explorer-cap">HOW TO READ</text>
+<path d="M125.887,817 H153.887" class="explorer-e " marker-end="url(#explorer-h-ah)"/>
+<text x="160.887" y="821" class="explorer-t">network</text>
+<path d="M220.887,817 H248.887" class="explorer-e explorer-e-id" marker-end="url(#explorer-h-ao)"/>
+<text x="255.887" y="821" class="explorer-t">identity</text>
+<path d="M312.887,817 H340.887" class="explorer-e explorer-e-cond"/>
+<text x="347.887" y="821" class="explorer-t">conditional (residual)</text>
+<path d="M477.887,817 H505.887" class="explorer-e explorer-e-lat"/>
+<text x="512.887" y="821" class="explorer-t">latent / unknown</text>
+<path d="M619.987,817 H647.987" class="explorer-e explorer-e-hot"/>
+<text x="654.987" y="821" class="explorer-t">finding or attack path</text>
+<circle cx="789.987" cy="817" r="7" class="explorer-f-sur"/>
+<circle cx="789.987" cy="817" r="5" class="explorer-f-ink"/>
+<circle cx="804.987" cy="817" r="7" class="explorer-f-sur"/>
+<circle cx="804.987" cy="817" r="5" class="explorer-o-ink"/>
+<path d="M804.987,812 A5,5 0 0 1 804.987,822 z" class="explorer-f-ink"/>
+<circle cx="819.987" cy="817" r="7" class="explorer-f-sur"/>
+<circle cx="819.987" cy="817" r="5" class="explorer-o-mut"/>
+<text x="832.987" y="821" class="explorer-t">door: allow · conditional · latent</text>
+<rect x="20" y="831" width="28" height="14" rx="3" class="explorer-lane"/>
+<rect x="23" y="828" width="14" height="7" rx="1.5" class="explorer-tab"/>
+<text x="55" y="842" class="explorer-t">account lane</text>
+<circle cx="145" cy="838" r="4.5" class="explorer-choke"/>
+<circle cx="160" cy="838" r="7.5" class="explorer-choke"/>
+<text x="175" y="842" class="explorer-t">choke point: size = betweenness</text>
+<polygon points="379,829.5 387.5,838 379,846.5 370.5,838" class="explorer-b-crit"/>
+<text x="379" y="842" class="explorer-badge-t" text-anchor="middle">C</text>
+<circle cx="398" cy="838" r="7.2" class="explorer-b-high"/>
+<text x="398" y="842" class="explorer-badge-t" text-anchor="middle">H</text>
+<text x="414" y="842" class="explorer-t">critical / high</text>
+<rect x="498.1" y="831" width="28" height="14" rx="3" fill="url(#explorer-h-hatch)" class="explorer-hatchfill"/>
+<text x="533.1" y="842" class="explorer-t">internet-exposed</text>
+<rect x="644.1" y="831" width="28" height="14" rx="3" class="explorer-acct-fold"/>
+<text x="679.1" y="842" class="explorer-t">folded, not on a path</text>
+<rect x="807.1" y="831" width="33" height="15" rx="3" class="explorer-scp"/>
+<text x="813.1" y="842" class="explorer-scp-t">scp</text>
+<text x="844.1" y="842" class="explorer-t">attached here</text>
+<rect x="935.1" y="831" width="40" height="15" rx="3" class="explorer-scp-miss"/>
+<text x="941.1" y="842" class="explorer-scp-t explorer-scp-t-miss">no x</text>
+<text x="980.1" y="842" class="explorer-t">missing guardrail</text>
+<text x="20" y="862" class="explorer-tag">recon</text>
+<rect x="66" y="851.5" width="51.324" height="14" rx="3" class="explorer-rb explorer-rb-ours"/>
+<rect x="70.5" y="855" width="7" height="7" rx="0.5" class="explorer-f-paper"/>
+<text x="83" y="862" class="explorer-rb-t explorer-rb-t-ours">OURS</text>
+<rect x="123.324" y="851.5" width="58.655" height="14" rx="3" class="explorer-rb explorer-rb-named"/>
+<polygon points="131.324,854 135.824,858.5 131.324,863 126.824,858.5" class="explorer-f-ink"/>
+<text x="140.324" y="862" class="explorer-rb-t ">NAMED</text>
+<rect x="187.979" y="851.5" width="65.986" height="14" rx="3" class="explorer-rb explorer-rb-vendor"/>
+<circle cx="195.979" cy="858.5" r="3.8" class="explorer-f-acc"/>
+<text x="204.979" y="862" class="explorer-rb-t explorer-rb-t-vendor">VENDOR</text>
+<rect x="259.965" y="851.5" width="102.638" height="14" rx="3" class="explorer-rb explorer-rb-cloud"/>
+<polygon points="267.965,854 272.465,862 263.465,862" class="explorer-f-ink"/>
+<text x="276.965" y="862" class="explorer-rb-t ">CLOUD RANGE</text>
+<rect x="368.603" y="851.5" width="131.965" height="14" rx="3" class="explorer-rb explorer-rb-special"/>
+<circle cx="376.603" cy="858.5" r="3.5" class="explorer-o-mut"/>
+<text x="385.603" y="862" class="explorer-rb-t explorer-rb-t-special">PRIVATE/SPECIAL</text>
+<rect x="506.568" y="851.5" width="109.972" height="14" rx="3" class="explorer-rb explorer-rb-unid"/>
+<circle cx="514.568" cy="858.5" r="4" class="explorer-f-hot"/>
+<path d="M512.968,857 q1.6,-2.4 3.2,0 q0,1.4 -1.6,2.2" class="explorer-glyph-w" style="stroke-width:1.2"/>
+<text x="523.568" y="862" class="explorer-rb-t explorer-rb-t-unid">UNIDENTIFIED</text>
+<text x="630.54" y="862" class="explorer-mm">precedence: ours &gt; named &gt; catalog &gt; range &gt; special &gt; unidentified</text>
+<text x="20" y="884" class="explorer-tag">OUTLINE · OWNS KEYBOARD FOCUS</text>
+<text x="247.777" y="884" class="explorer-macc">Workloads OU › prod › ci-deploy</text>
+<text x="476.777" y="884" class="explorer-mm">aria-live:</text>
+<text x="552.777" y="884" class="explorer-sub">“ci-deploy, IAM role in prod, door. Inbound: GitHub Actions OIDC, allow. Critical CM-IAM-004.”</text>
+</svg>

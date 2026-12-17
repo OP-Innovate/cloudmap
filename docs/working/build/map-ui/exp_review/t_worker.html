@@ -1,0 +1,12 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rjgBOzcc3KShG5jCgxH12/pdknsc8zHnoDeqdKleuPg=' 'sha256-nOqOjnA4ubBrLrctHBr6OWSf2IsOrYq0SWDwq4+KKMA='; style-src 'none'; img-src data: blob:; worker-src blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><script>window.__r={v:[],log:[]};document.addEventListener('securitypolicyviolation',e=>window.__r.v.push(e.effectiveDirective+'|'+(e.blockedURI||'')+'|'+(e.sample||'').slice(0,40)));</script></head><body><script type=text/plain id=w>'use strict';
+const out={};
+(async()=>{
+ try{await fetch('https://example.invalid/w');out.fetch='allowed'}catch(e){out.fetch='blocked:'+e.name}
+ try{const x=new XMLHttpRequest();x.open('GET','https://example.invalid/x',false);x.send();out.xhr='allowed'}catch(e){out.xhr='blocked:'+e.name}
+ try{eval('1');out.eval='allowed'}catch(e){out.eval='blocked:'+e.name}
+ try{importScripts('data:text/javascript,self.__imp=1');out.importScripts='allowed'}catch(e){out.importScripts='blocked:'+e.name}
+ try{const ws=new WebSocket('wss://example.invalid/s');out.websocket='constructed'}catch(e){out.websocket='blocked:'+e.name}
+ out.secure=self.isSecureContext; out.subtle=!!(self.crypto&&crypto.subtle); out.ds=typeof DecompressionStream;
+ postMessage(out);
+})();</script><script>const u=URL.createObjectURL(new Blob([document.getElementById('w').textContent],{type:'text/javascript'}));
+const w=new Worker(u);w.onmessage=e=>{window.__w=e.data;window.__done=1};w.onerror=e=>{window.__w={error:String(e.message)};window.__done=1};</script></body></html>

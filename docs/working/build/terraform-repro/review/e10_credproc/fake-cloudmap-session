@@ -1,0 +1,7 @@
+#!/bin/sh
+# stands in for: cloudmap terraform session --account $2 --purpose plan  (guard-checked; prints credential_process JSON)
+echo "$@" >> /tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalProjects-cloudmap/366df38c-3f7a-42e1-bfb8-df6a21bac69c/scratchpad/build/terraform-repro/review/e10_credproc/helper_calls.log
+case "$2" in
+  123456789012) printf '{"Version":1,"AccessKeyId":"testing","SecretAccessKey":"testing","SessionToken":"testing","Expiration":"2099-01-01T00:00:00Z"}\n' ;;
+  *) echo "refused: account $2 is not in the access plan" >&2; exit 3 ;;
+esac

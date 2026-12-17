@@ -1,0 +1,4983 @@
+{
+ "schema": "cmap-view/1",
+ "scan": {
+  "org_id": "o-a1b2c3d4e5",
+  "scan_id": "scan-20261119-0812",
+  "scanned_at": "2026-11-19T08:12:00Z",
+  "inventory_sha256": "3c9f1e0a7b5d4c2e8f6a1b3d5e7f9a0c2b4d6e8f0a1c3e5b7d9f1a3c5e7b9d0f",
+  "partition": "aws",
+  "regions_read": [
+   "us-east-1",
+   "eu-west-1"
+  ],
+  "regions_unknown": [
+   "us-east-2",
+   "us-west-1",
+   "us-west-2",
+   "ap-south-1",
+   "ap-northeast-1",
+   "ap-northeast-2",
+   "ap-northeast-3",
+   "ap-southeast-1",
+   "ap-southeast-2",
+   "ca-central-1",
+   "eu-central-1",
+   "eu-west-2",
+   "eu-west-3",
+   "eu-north-1",
+   "sa-east-1"
+  ],
+  "accounts_scanned": 8,
+  "accounts_total": 8,
+  "recon": {
+   "tier": "0a",
+   "non_aws_requests": 0,
+   "datasets": [
+    {
+     "name": "ip-ranges.json",
+     "date": "2026-11-12"
+    },
+    {
+     "name": "cloudmap.toml",
+     "date": "2026-11-18"
+    },
+    {
+     "name": "vendor catalog",
+     "date": "2026.11"
+    }
+   ]
+  },
+  "fallback_roles": [
+   {
+    "account_id": "222200000007",
+    "role": "OrganizationAccountAccessRole",
+    "session_policy": "arn:aws:iam::aws:policy/SecurityAudit + arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
+    "reason": "cloudmap-reader role not deployed in sandbox-1; read through the admin role, downscoped to read-only by session policies"
+   }
+  ],
+  "edge_ops": []
+ },
+ "org": {
+  "root": {
+   "id": "r-a1b2",
+   "policies": [
+    {
+     "name": "FullAWSAccess",
+     "kind": "scp",
+     "effect": "allow",
+     "summary": "Allow *"
+    },
+    {
+     "name": "region-deny",
+     "kind": "scp",
+     "effect": "deny",
+     "summary": "Deny NotAction [global services, incl. organizations:*] if aws:RequestedRegion not in [us-east-1, eu-west-1]"
+    },
+    {
+     "name": "RCPFullAWSAccess",
+     "kind": "rcp",
+     "effect": "allow",
+     "summary": "Allow * (no customer RCP: no data perimeter)"
+    }
+   ]
+  },
+  "ous": [
+   {
+    "id": "ou-sec",
+    "name": "Security",
+    "parent": "r-a1b2",
+    "policies": [
+     {
+      "name": "FullAWSAccess",
+      "kind": "scp",
+      "effect": "allow",
+      "summary": "Allow *"
+     },
+     {
+      "name": "deny-leave-org",
+      "kind": "scp",
+      "effect": "deny",
+      "summary": "Deny organizations:LeaveOrganization"
+     },
+     {
+      "name": "RCPFullAWSAccess",
+      "kind": "rcp",
+      "effect": "allow",
+      "summary": "Allow * (no customer RCP: no data perimeter)"
+     }
+    ],
+    "missing": [
+     "protect-cloudtrail-and-guardduty"
+    ]
+   },
+   {
+    "id": "ou-infra",
+    "name": "Infrastructure",
+    "parent": "r-a1b2",
+    "policies": [
+     {
+      "name": "FullAWSAccess",
+      "kind": "scp",
+      "effect": "allow",
+      "summary": "Allow *"
+     },
+     {
+      "name": "deny-leave-org",
+      "kind": "scp",
+      "effect": "deny",
+      "summary": "Deny organizations:LeaveOrganization"
+     },
+     {
+      "name": "RCPFullAWSAccess",
+      "kind": "rcp",
+      "effect": "allow",
+      "summary": "Allow * (no customer RCP: no data perimeter)"
+     }
+    ],
+    "missing": [
+     "protect-cloudtrail-and-guardduty"
+    ]
+   },
+   {
+    "id": "ou-work",
+    "name": "Workloads",
+    "parent": "r-a1b2",
+    "policies": [
+     {
+      "name": "FullAWSAccess",
+      "kind": "scp",
+      "effect": "allow",
+      "summary": "Allow *"
+     },
+     {
+      "name": "RCPFullAWSAccess",
+      "kind": "rcp",
+      "effect": "allow",
+      "summary": "Allow * (no customer RCP: no data perimeter)"
+     }
+    ],
+    "missing": [
+     "deny-leave-org",
+     "protect-cloudtrail-and-guardduty"
+    ]
+   },
+   {
+    "id": "ou-sbx",
+    "name": "Sandbox",
+    "parent": "r-a1b2",
+    "policies": [
+     {
+      "name": "FullAWSAccess",
+      "kind": "scp",
+      "effect": "allow",
+      "summary": "Allow *"
+     },
+     {
+      "name": "RCPFullAWSAccess",
+      "kind": "rcp",
+      "effect": "allow",
+      "summary": "Allow * (no customer RCP: no data perimeter)"
+     }
+    ],
+    "missing": [
+     "deny-leave-org",
+     "protect-cloudtrail-and-guardduty"
+    ]
+   }
+  ],
+  "accounts": [
+   {
+    "id": "111100000000",
+    "name": "management",
+    "ou": "r-a1b2",
+    "email_fp": "sha256:1f0a…mgmt",
+    "is_management": true,
+    "delegated_admin": [],
+    "tags": {
+     "role": "management"
+    }
+   },
+   {
+    "id": "222200000001",
+    "name": "log-archive",
+    "ou": "ou-sec",
+    "email_fp": "sha256:7b21…log",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "role": "logging"
+    }
+   },
+   {
+    "id": "222200000002",
+    "name": "audit",
+    "ou": "ou-sec",
+    "email_fp": "sha256:c4e9…aud",
+    "is_management": false,
+    "delegated_admin": [
+     "guardduty.amazonaws.com",
+     "securityhub.amazonaws.com"
+    ],
+    "tags": {
+     "role": "security"
+    }
+   },
+   {
+    "id": "222200000003",
+    "name": "network",
+    "ou": "ou-infra",
+    "email_fp": "sha256:90d3…net",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "role": "network-hub"
+    }
+   },
+   {
+    "id": "222200000004",
+    "name": "shared-services",
+    "ou": "ou-infra",
+    "email_fp": "sha256:5a6b…shr",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "role": "shared"
+    }
+   },
+   {
+    "id": "222200000005",
+    "name": "prod",
+    "ou": "ou-work",
+    "email_fp": "sha256:e812…prd",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "env": "prod"
+    }
+   },
+   {
+    "id": "222200000006",
+    "name": "dev",
+    "ou": "ou-work",
+    "email_fp": "sha256:33fa…dev",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "env": "dev"
+    }
+   },
+   {
+    "id": "222200000007",
+    "name": "sandbox-1",
+    "ou": "ou-sbx",
+    "email_fp": "sha256:b07c…sbx",
+    "is_management": false,
+    "delegated_admin": [],
+    "tags": {
+     "env": "sandbox"
+    }
+   }
+  ]
+ },
+ "planes": [
+  {
+   "id": "identity",
+   "name": "Identity",
+   "order": 1
+  },
+  {
+   "id": "network",
+   "name": "Network",
+   "order": 2
+  },
+  {
+   "id": "accounts",
+   "name": "Accounts",
+   "order": 3
+  },
+  {
+   "id": "data",
+   "name": "Data",
+   "order": 4
+  }
+ ],
+ "nodes": [
+  {
+   "id": "i-idc",
+   "type": "identity-center",
+   "icon": "identity-center",
+   "name": "Identity Center",
+   "plane": "identity",
+   "account": "111100000000",
+   "region": "us-east-1",
+   "short": "Identity Center",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "management 111100000000",
+    "IdP": "Okta (SAML)",
+    "assignments": "Okta group contractors → AdministratorAccess in prod, dev, sandbox-1",
+    "gate": "? MFA at Okta: not visible to the scanner"
+   },
+   "detail": [
+    "Okta SAML · mgmt",
+    "contractors → AdministratorAccess"
+   ],
+   "evidence": {
+    "table": "aws_sso_instance",
+    "rowid": 1
+   }
+  },
+  {
+   "id": "i-grp",
+   "type": "sso-group",
+   "icon": "users",
+   "name": "contractors (Identity Center group)",
+   "plane": "identity",
+   "account": "111100000000",
+   "region": "us-east-1",
+   "short": "contractors",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "management",
+    "source": "Okta SCIM",
+    "assigned": "AdministratorAccess in prod, dev, sandbox-1"
+   },
+   "detail": [
+    "IdC group · synced from Okta"
+   ],
+   "evidence": {
+    "table": "aws_identitystore_group",
+    "rowid": 2
+   }
+  },
+  {
+   "id": "i-dd",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "datadog",
+   "plane": "identity",
+   "account": "111100000000",
+   "short": "datadog",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "management",
+    "policy": "SecurityAudit",
+    "trust": "Datadog AWS account, sts:ExternalId set"
+   },
+   "detail": [
+    "IAM role · mgmt",
+    "SecurityAudit · ExternalId ✓"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 3
+   }
+  },
+  {
+   "id": "i-scan",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "cloudmap scanner",
+   "plane": "identity",
+   "account": "222200000002",
+   "short": "scanner",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "audit 222200000002",
+    "what": "hub role that assumes read-only roles in every account"
+   },
+   "detail": [
+    "read-only roles · audit"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 4
+   }
+  },
+  {
+   "id": "i-snow",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "snowflake-int",
+   "plane": "identity",
+   "account": "222200000004",
+   "short": "snowflake-int",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "shared-services 222200000004",
+    "trust": "Snowflake, sts:ExternalId set",
+    "reach": "s3:GetObject on datalake"
+   },
+   "detail": [
+    "IAM role · shared-services",
+    "ExternalId set"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 5
+   }
+  },
+  {
+   "id": "i-bpol",
+   "type": "bucket-policy",
+   "icon": "credentials",
+   "name": "artifacts bucket policy",
+   "plane": "identity",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "short": "bucket policy",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "OrgRead": "Allow * s3:GetObject if aws:PrincipalOrgID = o-a1b2c3d4e5",
+    "perimeter Deny": "Deny s3:* unless aws:SourceVpce = vpce-0a1b OR aws:SourceIp = 3.120.0.10 (IfExists forms; AWS service calls exempt)",
+    "grant": "999988887777: s3:GetObject + s3:PutObject (dormant behind the perimeter, CM-EPR-013)"
+   },
+   "detail": [
+    "OrgRead · perimeter Deny",
+    "unless Vpce 0a1b OR SourceIp 3.120.0.10"
+   ],
+   "evidence": {
+    "table": "aws_s3_bucket_policy",
+    "rowid": 6
+   }
+  },
+  {
+   "id": "i-ci",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "ci-deploy",
+   "plane": "identity",
+   "account": "222200000005",
+   "short": "ci-deploy",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "prod 222200000005",
+    "policies": "PowerUserAccess + iam:PassRole *",
+    "trust": "GitHub OIDC: checks aud only, no sub condition",
+    "chain": "→ admin via iam:PassRole (app-role) + ec2:RunInstances"
+   },
+   "detail": [
+    "IAM role · prod",
+    "PowerUserAccess + iam:PassRole *",
+    "trust: aud only, no sub"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 7
+   }
+  },
+  {
+   "id": "i-app",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "app-role",
+   "plane": "identity",
+   "account": "222200000005",
+   "short": "app-role",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "prod 222200000005",
+    "used by": "instance profile of app-1, app-2",
+    "identity policy": "Allow s3:GetObject on arn:aws:s3:::artifacts/*",
+    "boundary": "none",
+    "session policy": "none (EC2 instance-profile session)"
+   },
+   "detail": [
+    "IAM role · prod · instance profile",
+    "s3:GetObject on artifacts/*"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 8
+   }
+  },
+  {
+   "id": "i-ssoP",
+   "type": "permission-set",
+   "icon": "iam-permissions",
+   "name": "SSO AdministratorAccess · prod",
+   "plane": "identity",
+   "account": "222200000005",
+   "short": "SSO prod",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "prod",
+    "permission set": "AdministratorAccess",
+    "assigned to": "Okta group contractors"
+   },
+   "detail": [
+    "AdministratorAccess"
+   ],
+   "evidence": {
+    "table": "aws_sso_account_assignment",
+    "rowid": 9
+   }
+  },
+  {
+   "id": "i-msp",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "msp-support",
+   "plane": "identity",
+   "account": "222200000006",
+   "short": "msp-support",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "dev 222200000006",
+    "policy": "AdministratorAccess",
+    "trust": "Northwind MSP 555544443333, no sts:ExternalId"
+   },
+   "detail": [
+    "IAM role · dev",
+    "AdministratorAccess",
+    "trust: no ExternalId"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 10
+   }
+  },
+  {
+   "id": "i-ssoD",
+   "type": "permission-set",
+   "icon": "iam-permissions",
+   "name": "SSO AdministratorAccess · dev",
+   "plane": "identity",
+   "account": "222200000006",
+   "short": "SSO dev",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "dev",
+    "permission set": "AdministratorAccess",
+    "assigned to": "Okta group contractors"
+   },
+   "detail": [
+    "AdministratorAccess"
+   ],
+   "evidence": {
+    "table": "aws_sso_account_assignment",
+    "rowid": 11
+   }
+  },
+  {
+   "id": "i-oaar",
+   "type": "iam-role",
+   "icon": "iam-role",
+   "name": "OrganizationAccountAccessRole · sandbox-1",
+   "plane": "identity",
+   "account": "222200000007",
+   "short": "OrgAccountAccessRole",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "sandbox-1 222200000007",
+    "name": "OrganizationAccountAccessRole",
+    "trust": "management + dev account, no condition",
+    "policy": "AdministratorAccess"
+   },
+   "detail": [
+    "IAM role · sandbox-1",
+    "trusts mgmt + dev, no condition"
+   ],
+   "evidence": {
+    "table": "aws_iam_role",
+    "rowid": 12
+   }
+  },
+  {
+   "id": "i-ssoS",
+   "type": "permission-set",
+   "icon": "iam-permissions",
+   "name": "SSO AdministratorAccess · sandbox-1",
+   "plane": "identity",
+   "account": "222200000007",
+   "short": "SSO sbx-1",
+   "layers": [
+    "identity"
+   ],
+   "attrs": {
+    "account": "sandbox-1",
+    "permission set": "AdministratorAccess",
+    "assigned to": "Okta group contractors"
+   },
+   "detail": [
+    "AdministratorAccess"
+   ],
+   "evidence": {
+    "table": "aws_sso_account_assignment",
+    "rowid": 13
+   }
+  },
+  {
+   "id": "n-r53",
+   "type": "route53-zone",
+   "icon": "route53",
+   "name": "Route 53 · example.com",
+   "plane": "network",
+   "account": "222200000004",
+   "short": "Route 53",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "public zone": "example.com, 5 records",
+    "private zone": "s3.us-east-1.amazonaws.com → vpce-0a1b, associated with prod VPC only",
+    "records": "app → ALB web tier (OURS) · status → example.statuspage.io (VENDOR) · legacy → 3.120.55.21 (CLOUD RANGE, dangling) · example.com MX → Google Workspace (VENDOR) · vpn → 198.51.100.7 (NAMED hq-datacenter)"
+   },
+   "detail": [
+    "5 records · PHZ s3.us-east-1 → prod VPC"
+   ],
+   "evidence": {
+    "table": "aws_route53_hosted_zone",
+    "rowid": 14
+   }
+  },
+  {
+   "id": "n-vshared",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "shared VPC",
+   "plane": "network",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "cidr": "10.3.0.0/16",
+   "short": "shared VPC",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "CIDR": "10.3.0.0/16",
+    "route table": "10.0.0.0/8 → tgw · local 10.3.0.0/16",
+    "sharing": "subnets RAM-shared to Workloads"
+   },
+   "detail": [
+    "subnets RAM-shared to Workloads",
+    "rt: 10.0.0.0/8 → tgw"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc",
+    "rowid": 15
+   }
+  },
+  {
+   "id": "n-vinsp",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "inspection VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "cidr": "10.0.4.0/22",
+   "short": "inspection VPC",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network 222200000003",
+    "contains": "Network Firewall",
+    "status": "bypassed: no TGW route sends traffic through it (part of CM-TGW-001)"
+   },
+   "detail": [
+    "Network Firewall",
+    "✗ bypassed: no route uses it"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc",
+    "rowid": 16
+   }
+  },
+  {
+   "id": "n-vegr",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "egress VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "cidr": "10.0.0.0/22",
+   "short": "egress VPC",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network",
+    "CIDR": "10.0.0.0/22",
+    "route table": "0.0.0.0/0 → igw-egress · 10.0.0.0/8 → tgw",
+    "contains": "NAT gateway + IGW"
+   },
+   "detail": [
+    "rt: 0.0.0.0/0 → igw",
+    "rt: 10.0.0.0/8 → tgw"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc",
+    "rowid": 17
+   }
+  },
+  {
+   "id": "n-vprod",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "prod VPC",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "cidr": "10.1.0.0/16",
+   "short": "prod VPC",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "prod 222200000005",
+    "CIDR": "10.1.0.0/16",
+    "route table": "0.0.0.0/0 → igw-prod (own) · 10.0.0.0/8 → tgw",
+    "DNS": "s3.us-east-1 resolves to vpce-0a1b (private zone associated)"
+   },
+   "detail": [
+    "rt: 0.0.0.0/0 → igw (own)",
+    "rt: 10.0.0.0/8 → tgw"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc",
+    "rowid": 18
+   }
+  },
+  {
+   "id": "n-vdev",
+   "type": "vpc",
+   "icon": "vpc-group",
+   "name": "dev VPC",
+   "plane": "network",
+   "account": "222200000006",
+   "region": "us-east-1",
+   "cidr": "10.2.0.0/16",
+   "short": "dev VPC",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "dev 222200000006",
+    "CIDR": "10.2.0.0/16",
+    "route table": "0.0.0.0/0 → tgw (egress NAT) · 10.0.0.0/8 → tgw",
+    "DNS": "private zone for S3 not associated"
+   },
+   "detail": [
+    "rt: 0.0.0.0/0 → tgw",
+    "rt: 10.0.0.0/8 → tgw"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc",
+    "rowid": 19
+   }
+  },
+  {
+   "id": "sn-shared-priv",
+   "type": "subnet",
+   "icon": "private-subnet",
+   "name": "shared VPC · private subnets",
+   "plane": "network",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "vpc": "n-vshared",
+   "cidr": "10.3.0.0/20",
+   "short": "private",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vshared",
+    "CIDR": "10.3.0.0/20",
+    "public": "no"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 20
+   }
+  },
+  {
+   "id": "sn-insp-fw",
+   "type": "subnet",
+   "icon": "private-subnet",
+   "name": "inspection VPC · firewall subnet",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vinsp",
+   "cidr": "10.0.4.0/24",
+   "short": "private",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vinsp",
+    "CIDR": "10.0.4.0/24",
+    "public": "no"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 21
+   }
+  },
+  {
+   "id": "sn-egr-pub",
+   "type": "subnet",
+   "icon": "public-subnet",
+   "name": "egress VPC · public subnet (NAT)",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vegr",
+   "cidr": "10.0.0.0/24",
+   "short": "public",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vegr",
+    "CIDR": "10.0.0.0/24",
+    "public": "yes"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 22
+   }
+  },
+  {
+   "id": "sn-prod-pub",
+   "type": "subnet",
+   "icon": "public-subnet",
+   "name": "prod VPC · public subnet (web tier)",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "cidr": "10.1.0.0/24",
+   "short": "public",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vprod",
+    "CIDR": "10.1.0.0/24",
+    "public": "yes"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 23
+   }
+  },
+  {
+   "id": "sn-prod-app",
+   "type": "subnet",
+   "icon": "private-subnet",
+   "name": "prod VPC · app subnet",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "cidr": "10.1.10.0/24",
+   "short": "private",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vprod",
+    "CIDR": "10.1.10.0/24",
+    "public": "no"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 24
+   }
+  },
+  {
+   "id": "sn-dev-priv",
+   "type": "subnet",
+   "icon": "private-subnet",
+   "name": "dev VPC · private subnet",
+   "plane": "network",
+   "account": "222200000006",
+   "region": "us-east-1",
+   "vpc": "n-vdev",
+   "cidr": "10.2.0.0/20",
+   "short": "private",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "VPC": "n-vdev",
+    "CIDR": "10.2.0.0/20",
+    "public": "no"
+   },
+   "evidence": {
+    "table": "aws_ec2_subnet",
+    "rowid": 25
+   }
+  },
+  {
+   "id": "n-fw",
+   "type": "network-firewall",
+   "icon": "network-firewall",
+   "name": "Network Firewall (inspection)",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vinsp",
+   "subnet": "sn-insp-fw",
+   "short": "firewall",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network",
+    "status": "bypassed: no TGW route sends traffic through it (part of CM-TGW-001)"
+   },
+   "detail": [
+    "✗ bypassed: no route uses it"
+   ],
+   "evidence": {
+    "table": "aws_networkfirewall_firewall",
+    "rowid": 26
+   }
+  },
+  {
+   "id": "n-nat",
+   "type": "nat-gateway",
+   "icon": "nat",
+   "name": "NAT · EIP 3.120.0.10",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vegr",
+   "subnet": "sn-egr-pub",
+   "short": "NAT",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network",
+    "EIP": "3.120.0.10 (OURS)",
+    "users": "every spoke whose default route points at the hub (dev); any SourceIp test sees 3.120.0.10, not 10.2.x",
+    "resolver": "satisfies the bucket perimeter through its SourceIp branch for every hub-routed spoke (CM-EPR-007)"
+   },
+   "detail": [
+    "dev internet leaves here"
+   ],
+   "evidence": {
+    "table": "aws_ec2_nat_gateway",
+    "rowid": 27
+   }
+  },
+  {
+   "id": "n-igw-eg",
+   "type": "internet-gateway",
+   "icon": "igw",
+   "name": "IGW · egress VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vegr",
+   "short": "egress IGW",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network",
+    "serves": "egress VPC public subnet (NAT 3.120.0.10)"
+   },
+   "detail": [
+    "central internet door for hub-routed spokes"
+   ],
+   "evidence": {
+    "table": "aws_ec2_internet_gateway",
+    "rowid": 28
+   }
+  },
+  {
+   "id": "n-tgw",
+   "type": "transit-gateway",
+   "icon": "tgw",
+   "name": "Transit Gateway",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "short": "TGW",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network · RAM-shared to Workloads, Infra",
+    "route tables": "rt-default only",
+    "associations": "shared, inspection, egress, prod, dev VPC + VPN",
+    "meaning": "every spoke reaches every other spoke and on-prem; nothing routes via inspection"
+   },
+   "detail": [
+    "5 VPC + 1 VPN associate + propagate",
+    "one route table: rt-default (flat)"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway",
+    "rowid": 29
+   }
+  },
+  {
+   "id": "n-rt",
+   "type": "tgw-route-table",
+   "icon": "router",
+   "name": "rt-default · TGW route table",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "short": "rt-default",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network 222200000003",
+    "associations": "shared, inspection, egress, prod, dev attachments + VPN",
+    "propagations": "all six attachments",
+    "meaning": "one flat table: no segmentation; nothing routes via inspection (CM-TGW-001)",
+    "routes": [
+     {
+      "dest": "10.1.0.0/16",
+      "target": "att-prod",
+      "type": "propagated"
+     },
+     {
+      "dest": "10.2.0.0/16",
+      "target": "att-dev",
+      "type": "propagated"
+     },
+     {
+      "dest": "10.3.0.0/16",
+      "target": "att-shared",
+      "type": "propagated"
+     },
+     {
+      "dest": "10.0.0.0/22",
+      "target": "att-egress",
+      "type": "propagated"
+     },
+     {
+      "dest": "10.50.0.0/16",
+      "target": "att-vpn",
+      "type": "propagated"
+     },
+     {
+      "dest": "0.0.0.0/0",
+      "target": "att-egress",
+      "type": "static"
+     }
+    ]
+   },
+   "detail": [
+    "associate + propagate: 5 VPC + 1 VPN",
+    "10.1.0.0/16 → att-prod",
+    "10.2.0.0/16 → att-dev",
+    "10.3.0.0/16 → att-shared",
+    "10.0.0.0/22 → att-egress",
+    "10.50.0.0/16 → att-vpn",
+    "0.0.0.0/0 → att-egress (static)"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_route_table",
+    "rowid": 30
+   }
+  },
+  {
+   "id": "n-vpn",
+   "type": "vpn-connection",
+   "icon": "vpn-connection",
+   "name": "Site-to-Site VPN",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "short": "VPN",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network",
+    "remote": "hq-datacenter 10.50.0.0/16 · vpn.example.com → 198.51.100.7",
+    "attachment": "att-vpn, associated + propagated in rt-default",
+    "tunnels": "2 (IPsec)"
+   },
+   "detail": [
+    "→ hq 10.50.0.0/16",
+    "attached to rt-default",
+    "2 IPsec tunnels (AWS standard)"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpn_connection",
+    "rowid": 31
+   }
+  },
+  {
+   "id": "n-at-sh",
+   "type": "tgw-attachment",
+   "icon": "tgw-attachment",
+   "name": "att-shared · shared VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vshared",
+   "short": "att-shared",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network (TGW owner)",
+    "VPC": "shared VPC",
+    "route table": "rt-default (associated, propagating)"
+   },
+   "detail": [
+    "associated + propagated in rt-default"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_attachment",
+    "rowid": 32
+   }
+  },
+  {
+   "id": "n-at-in",
+   "type": "tgw-attachment",
+   "icon": "tgw-attachment",
+   "name": "att-inspection · inspection VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vinsp",
+   "short": "att-inspection",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network (TGW owner)",
+    "VPC": "inspection VPC",
+    "route table": "rt-default (associated, propagating)",
+    "note": "no route uses it"
+   },
+   "detail": [
+    "associated + propagated in rt-default"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_attachment",
+    "rowid": 33
+   }
+  },
+  {
+   "id": "n-at-eg",
+   "type": "tgw-attachment",
+   "icon": "tgw-attachment",
+   "name": "att-egress · egress VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vegr",
+   "short": "att-egress",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network (TGW owner)",
+    "VPC": "egress VPC",
+    "route table": "rt-default (associated, propagating)"
+   },
+   "detail": [
+    "associated + propagated in rt-default"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_attachment",
+    "rowid": 34
+   }
+  },
+  {
+   "id": "n-at-pr",
+   "type": "tgw-attachment",
+   "icon": "tgw-attachment",
+   "name": "att-prod · prod VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "short": "att-prod",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network (TGW owner)",
+    "VPC": "prod VPC",
+    "route table": "rt-default (associated, propagating)"
+   },
+   "detail": [
+    "associated + propagated in rt-default"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_attachment",
+    "rowid": 35
+   }
+  },
+  {
+   "id": "n-at-dv",
+   "type": "tgw-attachment",
+   "icon": "tgw-attachment",
+   "name": "att-dev · dev VPC",
+   "plane": "network",
+   "account": "222200000003",
+   "region": "us-east-1",
+   "vpc": "n-vdev",
+   "short": "att-dev",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "network (TGW owner)",
+    "VPC": "dev VPC",
+    "route table": "rt-default (associated, propagating)"
+   },
+   "detail": [
+    "associated + propagated in rt-default"
+   ],
+   "evidence": {
+    "table": "aws_ec2_transit_gateway_attachment",
+    "rowid": 36
+   }
+  },
+  {
+   "id": "n-legacy",
+   "type": "ec2-instance",
+   "icon": "ec2-instance",
+   "name": "legacy-ad · EC2",
+   "plane": "network",
+   "account": "111100000000",
+   "region": "us-east-1",
+   "short": "legacy-ad",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "management (SCP-exempt)",
+    "why it matters": "a workload in the management account is out of reach of every SCP"
+   },
+   "detail": [
+    "runs in the management account"
+   ],
+   "evidence": {
+    "table": "aws_ec2_instance",
+    "rowid": 37
+   }
+  },
+  {
+   "id": "n-igw",
+   "type": "internet-gateway",
+   "icon": "igw",
+   "name": "IGW · prod own",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "short": "IGW (own)",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "prod",
+    "what": "a second door: bypasses central egress and inspection",
+    "exposure": "exposed now: a route and a rule both exist"
+   },
+   "detail": [
+    "exposed now: route + rule"
+   ],
+   "evidence": {
+    "table": "aws_ec2_internet_gateway",
+    "rowid": 38
+   }
+  },
+  {
+   "id": "n-app",
+   "type": "ec2-instance",
+   "icon": "ec2-instance",
+   "name": "app servers · EC2 (app-1, app-2)",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "subnet": "sn-prod-app",
+   "cidr": "10.1.10.0/24",
+   "short": "app servers",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "prod",
+    "instances": "app-1, app-2 in app subnet 10.1.10.0/24",
+    "instance profile": "app-role",
+    "DNS": "S3 resolves to vpce-0a1b (private zone owned by shared-services, associated with prod VPC)"
+   },
+   "detail": [
+    "app-1, app-2 · 10.1.10.0/24",
+    "instance profile: app-role"
+   ],
+   "evidence": {
+    "table": "aws_ec2_instance",
+    "rowid": 39
+   }
+  },
+  {
+   "id": "n-alb",
+   "type": "load-balancer",
+   "icon": "alb",
+   "name": "ALB · web tier",
+   "plane": "network",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "subnet": "sn-prod-pub",
+   "short": "ALB web",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "prod",
+    "listeners": "443/tcp",
+    "exposure": "exposed now",
+    "DNS": "app.example.com ALIAS"
+   },
+   "detail": [
+    "443 ← 203.0.113.0/24, 0.0.0.0/0"
+   ],
+   "evidence": {
+    "table": "aws_elbv2_load_balancer",
+    "rowid": 40
+   }
+  },
+  {
+   "id": "n-devapp",
+   "type": "ec2-instance",
+   "icon": "ec2-instance",
+   "name": "dev-app · EC2",
+   "plane": "network",
+   "account": "222200000006",
+   "region": "us-east-1",
+   "vpc": "n-vdev",
+   "subnet": "sn-dev-priv",
+   "short": "dev-app",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "dev",
+    "SG": "all from 10.0.0.0/8 (reachable via TGW) · 22/tcp from 18.200.0.0/16",
+    "exposure": "latent: allow rule, no route in (the dev VPC has no IGW)"
+   },
+   "detail": [
+    "SG all ← 10.0.0.0/8 (via TGW)",
+    "SG 22 ← 18.200.0.0/16 · latent"
+   ],
+   "evidence": {
+    "table": "aws_ec2_instance",
+    "rowid": 41
+   }
+  },
+  {
+   "id": "n-vpce",
+   "type": "vpc-endpoint",
+   "icon": "vpc-endpoint",
+   "name": "vpce-0a1b · S3",
+   "plane": "network",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "vpc": "n-vshared",
+   "subnet": "sn-shared-priv",
+   "short": "vpce-0a1b",
+   "layers": [
+    "network"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "type": "INTERFACE endpoint (reachable over the TGW; a gateway endpoint would not be)",
+    "private DNS": "on",
+    "security group": "443/tcp from 10.1.0.0/16 (prod) only: drops 10.2/16 dev and 10.50/16 VPN",
+    "policy": "Allow * s3:* if aws:ResourceOrgID = o-a1b2c3d4e5"
+   },
+   "detail": [
+    "INTERFACE endpoint · private DNS on",
+    "SG 443 ← 10.1.0.0/16 only"
+   ],
+   "evidence": {
+    "table": "aws_ec2_vpc_endpoint",
+    "rowid": 42
+   }
+  },
+  {
+   "id": "b-trail",
+   "type": "s3-bucket",
+   "icon": "s3-bucket",
+   "name": "org-trail-logs",
+   "plane": "data",
+   "account": "222200000001",
+   "region": "us-east-1",
+   "short": "org-trail-logs",
+   "layers": [
+    "data"
+   ],
+   "attrs": {
+    "account": "log-archive",
+    "protection": "Object Lock",
+    "source": "org-trail (organization trail)"
+   },
+   "detail": [
+    "S3 · log-archive · Object Lock"
+   ],
+   "evidence": {
+    "table": "aws_s3_bucket",
+    "rowid": 43
+   }
+  },
+  {
+   "id": "b-art",
+   "type": "s3-bucket",
+   "icon": "s3-bucket",
+   "name": "artifacts · S3",
+   "plane": "data",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "short": "artifacts",
+   "layers": [
+    "data"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "class": "deploy source",
+    "readers": "org principals arriving via vpce-0a1b or from 3.120.0.10 (perimeter Deny)",
+    "outside": "999988887777: Get + PutObject (bucket policy grant)",
+    "encryption": "SSE-S3"
+   },
+   "detail": [
+    "deploy source · shared-services",
+    "prod deploys from it"
+   ],
+   "evidence": {
+    "table": "aws_s3_bucket",
+    "rowid": 44
+   }
+  },
+  {
+   "id": "b-lake",
+   "type": "s3-bucket",
+   "icon": "s3-bucket",
+   "name": "datalake · S3",
+   "plane": "data",
+   "account": "222200000004",
+   "region": "us-east-1",
+   "short": "datalake",
+   "layers": [
+    "data"
+   ],
+   "attrs": {
+    "account": "shared-services",
+    "class": "confidential",
+    "readers": "snowflake-int (Snowflake)"
+   },
+   "detail": [
+    "confidential · shared-services"
+   ],
+   "evidence": {
+    "table": "aws_s3_bucket",
+    "rowid": 45
+   }
+  },
+  {
+   "id": "b-orders",
+   "type": "rds-instance",
+   "icon": "rds",
+   "name": "orders-db · RDS",
+   "plane": "data",
+   "account": "222200000005",
+   "region": "us-east-1",
+   "vpc": "n-vprod",
+   "subnet": "sn-prod-app",
+   "short": "orders-db",
+   "layers": [
+    "data"
+   ],
+   "attrs": {
+    "account": "prod",
+    "encryption": "none",
+    "reach": "5432/tcp from 10.0.0.0/8: every spoke and on-prem via the flat TGW"
+   },
+   "detail": [
+    "unencrypted · 5432 ← 10.0.0.0/8"
+   ],
+   "evidence": {
+    "table": "aws_rds_db_instance",
+    "rowid": 46
+   }
+  },
+  {
+   "id": "r-a1b2",
+   "type": "org-root",
+   "icon": "organization",
+   "name": "Root · o-a1b2c3d4e5",
+   "plane": "accounts",
+   "account": "111100000000",
+   "short": "ROOT",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "organization": "o-a1b2c3d4e5",
+    "SCPs": "FullAWSAccess, region-deny (us-east-1, eu-west-1)",
+    "RCPs": "RCPFullAWSAccess only",
+    "note": "management account 111100000000 is SCP-exempt"
+   },
+   "detail": [
+    "SCP: FullAWSAccess + region-deny",
+    "RCP: RCPFullAWSAccess"
+   ],
+   "evidence": {
+    "table": "aws_organizations_root",
+    "rowid": 47
+   }
+  },
+  {
+   "id": "ou-sec",
+   "type": "ou",
+   "icon": "ou",
+   "name": "Security OU",
+   "plane": "accounts",
+   "short": "SECURITY",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "baseline": "✓ deny-leave-org · ✗ protect trail + GD",
+    "accounts": "log-archive, audit"
+   },
+   "detail": [
+    "guardrails 1/2"
+   ],
+   "evidence": {
+    "table": "aws_organizations_ou",
+    "rowid": 48
+   }
+  },
+  {
+   "id": "ou-infra",
+   "type": "ou",
+   "icon": "ou",
+   "name": "Infrastructure OU",
+   "plane": "accounts",
+   "short": "INFRASTRUCTURE",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "baseline": "✓ deny-leave-org · ✗ protect trail + GD",
+    "accounts": "shared-services, network",
+    "RCP path": "root → Infrastructure → shared-services: RCPFullAWSAccess only"
+   },
+   "detail": [
+    "guardrails 1/2"
+   ],
+   "evidence": {
+    "table": "aws_organizations_ou",
+    "rowid": 49
+   }
+  },
+  {
+   "id": "ou-work",
+   "type": "ou",
+   "icon": "ou",
+   "name": "Workloads OU",
+   "plane": "accounts",
+   "short": "WORKLOADS",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "baseline": "✗ deny-leave-org · ✗ protect trail + GD",
+    "accounts": "prod, dev",
+    "SCP path": "root → Workloads → prod: Allow at every level"
+   },
+   "detail": [
+    "guardrails 0/2"
+   ],
+   "evidence": {
+    "table": "aws_organizations_ou",
+    "rowid": 50
+   }
+  },
+  {
+   "id": "ou-sbx",
+   "type": "ou",
+   "icon": "ou",
+   "name": "Sandbox OU",
+   "plane": "accounts",
+   "short": "SANDBOX",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "baseline": "✗ deny-leave-org · ✗ protect trail + GD",
+    "accounts": "sandbox-1"
+   },
+   "detail": [
+    "guardrails 0/2"
+   ],
+   "evidence": {
+    "table": "aws_organizations_ou",
+    "rowid": 51
+   }
+  },
+  {
+   "id": "111100000000",
+   "type": "account",
+   "icon": "management-account",
+   "name": "management",
+   "plane": "accounts",
+   "account": "111100000000",
+   "short": "management",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "111100000000",
+    "OU": "r-a1b2",
+    "holds": "management account · SCP-exempt · 2 of 17 regions read"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 52
+   }
+  },
+  {
+   "id": "222200000001",
+   "type": "account",
+   "icon": "account-group",
+   "name": "log-archive",
+   "plane": "accounts",
+   "account": "222200000001",
+   "short": "log-archive",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000001",
+    "OU": "ou-sec",
+    "holds": "org-trail (organization trail) → org-trail-logs (Object Lock)"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 53
+   }
+  },
+  {
+   "id": "222200000002",
+   "type": "account",
+   "icon": "account-group",
+   "name": "audit",
+   "plane": "accounts",
+   "account": "222200000002",
+   "short": "audit",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000002",
+    "OU": "ou-sec",
+    "holds": "GuardDuty + Security Hub delegated admin · cloudmap scanner hub (read-only roles)"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 54
+   }
+  },
+  {
+   "id": "222200000003",
+   "type": "account",
+   "icon": "account-group",
+   "name": "network",
+   "plane": "accounts",
+   "account": "222200000003",
+   "short": "network",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000003",
+    "OU": "ou-infra",
+    "holds": "TGW (RAM-shared to Workloads, Infra), inspection VPC, egress VPC, Site-to-Site VPN"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 55
+   }
+  },
+  {
+   "id": "222200000004",
+   "type": "account",
+   "icon": "account-group",
+   "name": "shared-services",
+   "plane": "accounts",
+   "account": "222200000004",
+   "short": "shared-services",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000004",
+    "OU": "ou-infra",
+    "holds": "artifacts, datalake, snowflake-int, Route 53 zone example.com, shared VPC 10.3.0.0/16 (subnets RAM-shared to Workloads)"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 56
+   }
+  },
+  {
+   "id": "222200000005",
+   "type": "account",
+   "icon": "account-group",
+   "name": "prod",
+   "plane": "accounts",
+   "account": "222200000005",
+   "short": "prod",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000005",
+    "OU": "ou-work",
+    "holds": "prod VPC 10.1.0.0/16 with its own IGW, ALB web tier, orders-db, ci-deploy"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 57
+   }
+  },
+  {
+   "id": "222200000006",
+   "type": "account",
+   "icon": "account-group",
+   "name": "dev",
+   "plane": "accounts",
+   "account": "222200000006",
+   "short": "dev",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000006",
+    "OU": "ou-work",
+    "holds": "dev VPC 10.2.0.0/16, dev-app, msp-support"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 58
+   }
+  },
+  {
+   "id": "222200000007",
+   "type": "account",
+   "icon": "account-group",
+   "name": "sandbox-1",
+   "plane": "accounts",
+   "account": "222200000007",
+   "short": "sandbox-1",
+   "layers": [
+    "accounts"
+   ],
+   "attrs": {
+    "account ID": "222200000007",
+    "OU": "ou-sbx",
+    "holds": "OrganizationAccountAccessRole (trusts mgmt + dev) · no VPC attached to the TGW · read via fallback role"
+   },
+   "evidence": {
+    "table": "aws_organizations_account",
+    "rowid": 59
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-okta",
+   "kind": "trust",
+   "from": "p-okta",
+   "to": "i-idc",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "SAML",
+   "gate": {
+    "state": "unknown",
+    "text": "MFA at Okta"
+   }
+  },
+  {
+   "id": "e-dd",
+   "kind": "trust",
+   "from": "p-dd",
+   "to": "i-dd",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "role trust",
+   "gate": {
+    "state": "pass",
+    "text": "ExternalId"
+   }
+  },
+  {
+   "id": "e-9999",
+   "kind": "grant",
+   "from": "p-9999",
+   "to": "b-art",
+   "directed": true,
+   "layers": [
+    "outside",
+    "data"
+   ],
+   "label": "bucket policy Get + Put",
+   "gate": {
+    "state": "fail",
+    "text": "write access"
+   }
+  },
+  {
+   "id": "e-snow",
+   "kind": "trust",
+   "from": "p-snow",
+   "to": "i-snow",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "role trust",
+   "gate": {
+    "state": "pass",
+    "text": "ExternalId"
+   }
+  },
+  {
+   "id": "e-gh",
+   "kind": "trust",
+   "from": "p-gh",
+   "to": "i-ci",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "OIDC",
+   "gate": {
+    "state": "fail",
+    "text": "no sub claim"
+   }
+  },
+  {
+   "id": "e-nw",
+   "kind": "trust",
+   "from": "p-nw",
+   "to": "i-msp",
+   "directed": true,
+   "layers": [
+    "outside",
+    "identity"
+   ],
+   "label": "role trust",
+   "gate": {
+    "state": "fail",
+    "text": "no ExternalId"
+   }
+  },
+  {
+   "id": "e-hq",
+   "kind": "vpn",
+   "from": "onprem-hq",
+   "to": "n-vpn",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "Site-to-Site VPN · tunnel 1 (IPsec)",
+   "gate": {
+    "state": "fail",
+    "text": "no inspection"
+   },
+   "tunnel": 1
+  },
+  {
+   "id": "e-hq2",
+   "kind": "vpn",
+   "from": "onprem-hq",
+   "to": "n-vpn",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "detail"
+   ],
+   "label": "Site-to-Site VPN · tunnel 2 (IPsec)",
+   "tunnel": 2
+  },
+  {
+   "id": "e-inet",
+   "kind": "internet",
+   "from": "x-any",
+   "to": "n-igw",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "internet → prod IGW (0.0.0.0/0 inbound)",
+   "gate": {
+    "state": "fail",
+    "text": "own IGW"
+   }
+  },
+  {
+   "id": "e-partner",
+   "kind": "internet",
+   "from": "p-partner",
+   "to": "n-alb",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "443/tcp",
+   "gate": {
+    "state": "pass",
+    "text": "443/tcp only"
+   }
+  },
+  {
+   "id": "e-latent",
+   "kind": "latent",
+   "from": "x-latent",
+   "to": "n-devapp",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "22/tcp allow rule, no route in"
+  },
+  {
+   "id": "igw-out",
+   "kind": "internet",
+   "from": "n-igw",
+   "to": "www",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "prod egress through its own IGW"
+  },
+  {
+   "id": "n3",
+   "kind": "nat_egress",
+   "from": "n-igw-eg",
+   "to": "x-eip",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network"
+   ],
+   "label": "egress IGW → internet as EIP 3.120.0.10"
+  },
+  {
+   "id": "e-status",
+   "kind": "dns",
+   "from": "n-r53",
+   "to": "d-status",
+   "directed": false,
+   "layers": [
+    "outside",
+    "recon"
+   ],
+   "label": "CNAME status → example.statuspage.io"
+  },
+  {
+   "id": "e-mx",
+   "kind": "dns",
+   "from": "n-r53",
+   "to": "d-mx",
+   "directed": false,
+   "layers": [
+    "outside",
+    "recon"
+   ],
+   "label": "MX → Google Workspace"
+  },
+  {
+   "id": "e-legacy",
+   "kind": "dns",
+   "from": "n-r53",
+   "to": "d-legacy",
+   "directed": false,
+   "layers": [
+    "outside",
+    "recon"
+   ],
+   "label": "A legacy → 3.120.55.21 (dangling)"
+  },
+  {
+   "id": "e-idcgrp",
+   "kind": "hierarchy",
+   "from": "i-idc",
+   "to": "i-grp",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "group in Identity Center"
+  },
+  {
+   "id": "e-idcP",
+   "kind": "sso_assignment",
+   "from": "i-grp",
+   "to": "i-ssoP",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "contractors → AdministratorAccess · prod"
+  },
+  {
+   "id": "e-idcD",
+   "kind": "sso_assignment",
+   "from": "i-grp",
+   "to": "i-ssoD",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "contractors → AdministratorAccess · dev"
+  },
+  {
+   "id": "e-idcS",
+   "kind": "sso_assignment",
+   "from": "i-grp",
+   "to": "i-ssoS",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "contractors → AdministratorAccess · sandbox-1"
+  },
+  {
+   "id": "e-pass",
+   "kind": "trust",
+   "from": "i-ci",
+   "to": "i-app",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "iam:PassRole"
+  },
+  {
+   "id": "e-msp",
+   "kind": "trust",
+   "from": "i-msp",
+   "to": "i-oaar",
+   "directed": true,
+   "layers": [
+    "identity"
+   ],
+   "label": "dev trusted, no condition",
+   "gate": {
+    "state": "fail",
+    "text": "no condition"
+   }
+  },
+  {
+   "id": "e-snowlake",
+   "kind": "data_access",
+   "from": "i-snow",
+   "to": "b-lake",
+   "directed": true,
+   "layers": [
+    "identity",
+    "data"
+   ],
+   "label": "s3:GetObject"
+  },
+  {
+   "id": "e-appart",
+   "kind": "data_access",
+   "from": "i-app",
+   "to": "b-art",
+   "directed": true,
+   "layers": [
+    "identity",
+    "data"
+   ],
+   "label": "s3:GetObject (decision 3)"
+  },
+  {
+   "id": "e-trail",
+   "kind": "data_access",
+   "from": "i-scan",
+   "to": "b-trail",
+   "directed": true,
+   "layers": [
+    "identity",
+    "data"
+   ],
+   "label": "read-only"
+  },
+  {
+   "id": "w-orders",
+   "kind": "data_access",
+   "from": "n-at-pr",
+   "to": "b-orders",
+   "directed": true,
+   "layers": [
+    "network",
+    "data"
+   ],
+   "label": "5432/tcp ← 10.0.0.0/8 (every spoke and on-prem)"
+  },
+  {
+   "id": "a-sh",
+   "kind": "tgw_attachment",
+   "from": "n-at-sh",
+   "to": "n-tgw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "attachment · shared VPC"
+  },
+  {
+   "id": "ep-sh",
+   "kind": "endpoint",
+   "from": "n-at-sh",
+   "to": "n-vpce",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "endpoint path → vpce-0a1b"
+  },
+  {
+   "id": "a-in",
+   "kind": "tgw_attachment",
+   "from": "n-at-in",
+   "to": "n-tgw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "attachment · inspection VPC: no route uses it",
+   "unused": true
+  },
+  {
+   "id": "a-eg",
+   "kind": "tgw_attachment",
+   "from": "n-tgw",
+   "to": "n-at-eg",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "0.0.0.0/0 → egress attachment"
+  },
+  {
+   "id": "a-pr",
+   "kind": "tgw_attachment",
+   "from": "n-at-pr",
+   "to": "n-tgw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "attachment · prod VPC"
+  },
+  {
+   "id": "a-dv",
+   "kind": "tgw_attachment",
+   "from": "n-at-dv",
+   "to": "n-tgw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "attachment · dev VPC (dev 0.0.0.0/0 → tgw)"
+  },
+  {
+   "id": "a-vpn",
+   "kind": "vpn",
+   "from": "n-vpn",
+   "to": "n-tgw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "VPN attachment (att-vpn)"
+  },
+  {
+   "id": "w-pr",
+   "kind": "tgw_attachment",
+   "from": "n-app",
+   "to": "n-at-pr",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "prod 10.0.0.0/8 → tgw"
+  },
+  {
+   "id": "w-dv",
+   "kind": "tgw_attachment",
+   "from": "n-devapp",
+   "to": "n-at-dv",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "dev 0.0.0.0/0 → tgw"
+  },
+  {
+   "id": "w-pr-igw",
+   "kind": "internet",
+   "from": "n-app",
+   "to": "n-igw",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "prod 0.0.0.0/0 → its own IGW"
+  },
+  {
+   "id": "igw-alb",
+   "kind": "internet",
+   "from": "n-igw",
+   "to": "n-alb",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "internet → web tier",
+   "gate": {
+    "state": "fail",
+    "text": "exposed now"
+   }
+  },
+  {
+   "id": "n1",
+   "kind": "nat_egress",
+   "from": "n-at-eg",
+   "to": "n-nat",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "egress subnet → NAT"
+  },
+  {
+   "id": "n2",
+   "kind": "nat_egress",
+   "from": "n-nat",
+   "to": "n-igw-eg",
+   "directed": true,
+   "layers": [
+    "network"
+   ],
+   "label": "NAT → egress IGW"
+  },
+  {
+   "id": "as-tgw",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-tgw",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "route table of the TGW",
+   "routes": [
+    {
+     "dest": "10.1.0.0/16",
+     "target": "att-prod"
+    },
+    {
+     "dest": "10.2.0.0/16",
+     "target": "att-dev"
+    },
+    {
+     "dest": "10.3.0.0/16",
+     "target": "att-shared"
+    },
+    {
+     "dest": "10.0.0.0/22",
+     "target": "att-egress"
+    },
+    {
+     "dest": "10.50.0.0/16",
+     "target": "att-vpn"
+    },
+    {
+     "dest": "0.0.0.0/0",
+     "target": "att-egress"
+    }
+   ]
+  },
+  {
+   "id": "as-sh",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-at-sh",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · shared",
+   "routes": [
+    {
+     "dest": "10.3.0.0/16",
+     "target": "att-shared"
+    }
+   ]
+  },
+  {
+   "id": "as-in",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-at-in",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · inspection"
+  },
+  {
+   "id": "as-eg",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-at-eg",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · egress",
+   "routes": [
+    {
+     "dest": "10.0.0.0/22",
+     "target": "att-egress"
+    },
+    {
+     "dest": "0.0.0.0/0",
+     "target": "att-egress"
+    }
+   ]
+  },
+  {
+   "id": "as-pr",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-at-pr",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · prod",
+   "routes": [
+    {
+     "dest": "10.1.0.0/16",
+     "target": "att-prod"
+    }
+   ]
+  },
+  {
+   "id": "as-dv",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-at-dv",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · dev",
+   "routes": [
+    {
+     "dest": "10.2.0.0/16",
+     "target": "att-dev"
+    }
+   ]
+  },
+  {
+   "id": "as-vpn",
+   "kind": "route_assoc",
+   "from": "n-rt",
+   "to": "n-vpn",
+   "directed": false,
+   "layers": [
+    "network"
+   ],
+   "label": "association · VPN",
+   "routes": [
+    {
+     "dest": "10.50.0.0/16",
+     "target": "att-vpn"
+    }
+   ]
+  },
+  {
+   "id": "r-art",
+   "kind": "endpoint",
+   "from": "n-vpce",
+   "to": "b-art",
+   "directed": true,
+   "layers": [
+    "network",
+    "data",
+    "resolver"
+   ],
+   "label": "via vpce-0a1b"
+  },
+  {
+   "id": "r-pubart",
+   "kind": "nat_egress",
+   "from": "x-pubs3",
+   "to": "b-art",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "data",
+    "resolver"
+   ],
+   "label": "SourceIp 3.120.0.10 passes"
+  },
+  {
+   "id": "r-eip",
+   "kind": "nat_egress",
+   "from": "x-eip",
+   "to": "x-pubs3",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "resolver"
+   ],
+   "label": "as 3.120.0.10 → public S3"
+  },
+  {
+   "id": "r-gh",
+   "kind": "internet",
+   "from": "x-runners",
+   "to": "x-pubs3",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "resolver"
+   ],
+   "label": "runner → public S3"
+  },
+  {
+   "id": "r-partner",
+   "kind": "internet",
+   "from": "p-partner",
+   "to": "x-pubs3",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "resolver"
+   ],
+   "label": "partner-office → public S3"
+  },
+  {
+   "id": "r-inet",
+   "kind": "internet",
+   "from": "www",
+   "to": "x-pubs3",
+   "directed": true,
+   "layers": [
+    "outside",
+    "network",
+    "resolver"
+   ],
+   "label": "any other public address → public S3"
+  },
+  {
+   "id": "pin-prod-1",
+   "kind": "pin",
+   "from": "i-ssoP",
+   "to": "n-vprod",
+   "directed": false,
+   "layers": [
+    "identity",
+    "network"
+   ],
+   "label": "prod account"
+  },
+  {
+   "id": "pin-prod-2",
+   "kind": "pin",
+   "from": "n-vprod",
+   "to": "222200000005",
+   "directed": false,
+   "layers": [
+    "accounts",
+    "network"
+   ],
+   "label": "prod account"
+  },
+  {
+   "id": "pin-prod-3",
+   "kind": "pin",
+   "from": "222200000005",
+   "to": "b-orders",
+   "directed": false,
+   "layers": [
+    "accounts",
+    "data"
+   ],
+   "label": "prod account"
+  },
+  {
+   "id": "pin-ci",
+   "kind": "pin",
+   "from": "i-app",
+   "to": "n-app",
+   "directed": false,
+   "layers": [
+    "identity",
+    "network"
+   ],
+   "label": "app-role is the instance profile of app-1, app-2"
+  },
+  {
+   "id": "pin-art",
+   "kind": "pin",
+   "from": "i-bpol",
+   "to": "b-art",
+   "directed": false,
+   "layers": [
+    "data",
+    "identity"
+   ],
+   "label": "the artifacts bucket and its bucket policy"
+  },
+  {
+   "id": "pin-dev-1",
+   "kind": "pin",
+   "from": "i-ssoD",
+   "to": "n-vdev",
+   "directed": false,
+   "layers": [
+    "identity",
+    "network"
+   ],
+   "label": "dev account"
+  },
+  {
+   "id": "pin-dev-2",
+   "kind": "pin",
+   "from": "n-vdev",
+   "to": "222200000006",
+   "directed": false,
+   "layers": [
+    "accounts",
+    "network"
+   ],
+   "label": "dev account"
+  },
+  {
+   "id": "h-ou-sec",
+   "kind": "hierarchy",
+   "from": "r-a1b2",
+   "to": "ou-sec",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "OU"
+  },
+  {
+   "id": "h-ou-infra",
+   "kind": "hierarchy",
+   "from": "r-a1b2",
+   "to": "ou-infra",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "OU"
+  },
+  {
+   "id": "h-ou-work",
+   "kind": "hierarchy",
+   "from": "r-a1b2",
+   "to": "ou-work",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "OU"
+  },
+  {
+   "id": "h-ou-sbx",
+   "kind": "hierarchy",
+   "from": "r-a1b2",
+   "to": "ou-sbx",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "OU"
+  },
+  {
+   "id": "h-222200000001",
+   "kind": "hierarchy",
+   "from": "ou-sec",
+   "to": "222200000001",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000002",
+   "kind": "hierarchy",
+   "from": "ou-sec",
+   "to": "222200000002",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000003",
+   "kind": "hierarchy",
+   "from": "ou-infra",
+   "to": "222200000003",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000004",
+   "kind": "hierarchy",
+   "from": "ou-infra",
+   "to": "222200000004",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000005",
+   "kind": "hierarchy",
+   "from": "ou-work",
+   "to": "222200000005",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000006",
+   "kind": "hierarchy",
+   "from": "ou-work",
+   "to": "222200000006",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-222200000007",
+   "kind": "hierarchy",
+   "from": "ou-sbx",
+   "to": "222200000007",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "account"
+  },
+  {
+   "id": "h-111100000000",
+   "kind": "hierarchy",
+   "from": "r-a1b2",
+   "to": "111100000000",
+   "directed": true,
+   "layers": [
+    "accounts"
+   ],
+   "label": "management account"
+  }
+ ],
+ "globe": {
+  "id": "www",
+  "label": "Internet (WWW)",
+  "icon": "internet",
+  "layers": [
+   "outside",
+   "network"
+  ],
+  "size_rule": "area ∝ scanned footprint (radius ∝ sqrt); admin ×3, write ×2, read or network ×1",
+  "regions": [
+   {
+    "id": "p-okta",
+    "party": "Okta",
+    "label": "Okta",
+    "kind": "identity",
+    "recon_class": "VENDOR",
+    "footprint": 10,
+    "icon": "okta",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "identity"
+    ],
+    "footprint_why": "SAML into Identity Center (1) + AdministratorAccess in 3 accounts (3 × admin 3)",
+    "attrs": {
+     "type": "SAML IdP",
+     "identifier": "okta.com",
+     "reach": "admin in prod, dev, sandbox-1 via Identity Center",
+     "gate": "? MFA at Okta: not visible to the scanner"
+    }
+   },
+   {
+    "id": "p-gh",
+    "party": "GitHub",
+    "label": "GitHub Actions",
+    "kind": "identity",
+    "recon_class": "VENDOR",
+    "footprint": 4,
+    "icon": "githubactions",
+    "connector": "available",
+    "layers": [
+     "outside",
+     "identity"
+    ],
+    "footprint_why": "OIDC provider (1) + trust to ci-deploy, which escalates to admin (3)",
+    "attrs": {
+     "type": "OIDC issuer",
+     "identifier": "token.actions.githubusercontent.com",
+     "reach": "admin over prod: OIDC → ci-deploy → iam:PassRole + ec2:RunInstances",
+     "gate": "✗ no sub claim: any repository can assume ci-deploy",
+     "connector": "open context: repositories and workflows (mock)"
+    }
+   },
+   {
+    "id": "p-nw",
+    "party": "Northwind MSP",
+    "label": "Northwind MSP · 555544443333",
+    "kind": "identity",
+    "recon_class": "NAMED",
+    "footprint": 3,
+    "icon": "generic-app",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "identity"
+    ],
+    "footprint_why": "trust to msp-support with AdministratorAccess (3)",
+    "attrs": {
+     "type": "AWS account (vendor)",
+     "identifier": "555544443333",
+     "recon": "NAMED · cloudmap.toml",
+     "reach": "admin in dev via msp-support; on to sandbox-1 via the deviating trust",
+     "gate": "✗ no ExternalId"
+    }
+   },
+   {
+    "id": "p-dd",
+    "party": "Datadog",
+    "label": "Datadog",
+    "kind": "identity",
+    "recon_class": "VENDOR",
+    "footprint": 1,
+    "icon": "datadog",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "identity"
+    ],
+    "footprint_why": "a read-only trust",
+    "attrs": {
+     "type": "SaaS · role trust",
+     "reach": "read-only audit (SecurityAudit)",
+     "gate": "✓ ExternalId"
+    }
+   },
+   {
+    "id": "p-snow",
+    "party": "Snowflake",
+    "label": "Snowflake",
+    "kind": "identity",
+    "recon_class": "VENDOR",
+    "footprint": 2,
+    "icon": "snowflake",
+    "connector": "later",
+    "layers": [
+     "outside",
+     "identity"
+    ],
+    "footprint_why": "a trust and a datalake read",
+    "attrs": {
+     "type": "SaaS · role trust",
+     "reach": "reads datalake (confidential) via snowflake-int",
+     "gate": "✓ ExternalId",
+     "connector": "scan with a connector · later"
+    }
+   },
+   {
+    "id": "x-any",
+    "party": "Internet",
+    "label": "any address · 0.0.0.0/0 inbound",
+    "kind": "network",
+    "recon_class": "SPECIAL",
+    "footprint": 3,
+    "icon": "internet",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network"
+    ],
+    "footprint_why": "0.0.0.0/0 inbound on the prod IGW and ALB (network footprint 3)",
+    "attrs": {
+     "what": "any public address",
+     "reaches": "prod web tier through prod's own IGW (CM-TGW-003)"
+    }
+   },
+   {
+    "id": "p-partner",
+    "party": "partner-office",
+    "label": "partner-office · 203.0.113.0/24",
+    "kind": "network",
+    "recon_class": "NAMED",
+    "footprint": 1,
+    "icon": "globe",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network"
+    ],
+    "footprint_why": "SG rule 443",
+    "attrs": {
+     "type": "IP range",
+     "range": "203.0.113.0/24 (also RFC 5737 documentation space)",
+     "reach": "prod web tier (ALB) on 443/tcp",
+     "gate": "✓ 443/tcp only"
+    }
+   },
+   {
+    "id": "x-latent",
+    "party": "AWS EC2 eu-west-1",
+    "label": "18.200.0.0/16",
+    "kind": "network",
+    "recon_class": "CLOUD_RANGE",
+    "footprint": 1,
+    "icon": "globe",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network"
+    ],
+    "footprint_why": "latent SG rule",
+    "attrs": {
+     "what": "SG 22/tcp on dev-app admits this range",
+     "recon": "CLOUD RANGE · EC2 eu-west-1 · ip-ranges 2026-11-12",
+     "exposure": "latent: an allow rule exists but no route brings traffic in"
+    }
+   },
+   {
+    "id": "x-runners",
+    "party": "GitHub",
+    "label": "GitHub-hosted runners",
+    "kind": "network",
+    "recon_class": "VENDOR",
+    "footprint": 0,
+    "icon": "githubactions",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network"
+    ],
+    "footprint_why": "internet source for GitHub Actions jobs (no inventory relationship)",
+    "attrs": {
+     "what": "where GitHub Actions jobs run when not self-hosted",
+     "reach": "public internet; call S3 from addresses the bucket policy does not list"
+    }
+   },
+   {
+    "id": "x-eip",
+    "party": "this organization",
+    "label": "EIP 3.120.0.10 · egress NAT",
+    "kind": "network",
+    "recon_class": "OURS",
+    "footprint": 0,
+    "icon": "eip",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network"
+    ],
+    "footprint_why": "where hub-routed egress meets the internet",
+    "attrs": {
+     "what": "Elastic IP of the egress NAT gateway",
+     "meaning": "every spoke whose default route points at the hub leaves as this address (CM-EPR-007)"
+    }
+   },
+   {
+    "id": "x-pubs3",
+    "party": "AWS",
+    "label": "public S3 endpoint · s3.us-east-1",
+    "kind": "network",
+    "recon_class": "CLOUD_RANGE",
+    "footprint": 0,
+    "icon": "s3-bucket",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "network",
+     "resolver"
+    ],
+    "footprint_why": "resolver only: the public S3 service endpoint",
+    "attrs": {
+     "what": "the public S3 service endpoint (s3.us-east-1)",
+     "resolver": "no aws:SourceVpce on this path, so only the SourceIp branch can pass: 3.120.0.10 passes; every other public address is denied"
+    }
+   },
+   {
+    "id": "p-9999",
+    "party": "unidentified",
+    "label": "999988887777",
+    "kind": "data",
+    "recon_class": "UNIDENTIFIED",
+    "footprint": 2,
+    "icon": "account",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "data"
+    ],
+    "footprint_why": "write grant on artifacts",
+    "attrs": {
+     "type": "AWS account (outside the org)",
+     "recon": "UNIDENTIFIED: not named in cloudmap.toml",
+     "reach": "Get + PutObject on artifacts (deploy source)",
+     "gate": "✗ write access"
+    }
+   },
+   {
+    "id": "d-mx",
+    "party": "Google Workspace",
+    "label": "Google Workspace (example.com MX)",
+    "kind": "recon",
+    "recon_class": "VENDOR",
+    "footprint": 1,
+    "icon": "google",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "recon"
+    ],
+    "footprint_why": "MX record",
+    "attrs": {
+     "record": "example.com MX → Google Workspace",
+     "evidence": "catalog: Google MX hosts"
+    }
+   },
+   {
+    "id": "d-status",
+    "party": "Statuspage",
+    "label": "Statuspage (status.example.com)",
+    "kind": "recon",
+    "recon_class": "VENDOR",
+    "footprint": 1,
+    "icon": "statuspage",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "recon"
+    ],
+    "footprint_why": "CNAME record",
+    "attrs": {
+     "record": "status.example.com CNAME → example.statuspage.io",
+     "evidence": "catalog suffix statuspage.io"
+    }
+   },
+   {
+    "id": "d-legacy",
+    "party": "AWS EC2 us-east-1",
+    "label": "legacy.example.com → 3.120.55.21 (dangling)",
+    "kind": "recon",
+    "recon_class": "CLOUD_RANGE",
+    "footprint": 1,
+    "icon": "hosted-zone",
+    "connector": "none",
+    "layers": [
+     "outside",
+     "recon"
+    ],
+    "footprint_why": "dangling DNS record",
+    "attrs": {
+     "record": "legacy.example.com A → 3.120.55.21",
+     "recon": "CLOUD RANGE · EC2 us-east-1",
+     "evidence": "dangling: no EIP/ENI in 8/8 accounts, 2 regions searched"
+    }
+   }
+  ]
+ },
+ "onprem": {
+  "id": "onprem-hq",
+  "name": "hq-datacenter",
+  "cidrs": [
+   "10.50.0.0/16"
+  ],
+  "icon": "datacenter-group",
+  "vpn": [
+   {
+    "id": "vpn-hq",
+    "tunnels": 2,
+    "to_node": "n-vpn"
+   }
+  ],
+  "future": true,
+  "layers": [
+   "outside",
+   "network"
+  ],
+  "recon_class": "NAMED",
+  "attrs": {
+   "type": "on-prem over Site-to-Site VPN",
+   "range": "10.50.0.0/16 (RFC 1918)",
+   "recon": "NAMED · cloudmap.toml 2026-11-02",
+   "reach": "every VPC through the flat TGW route table",
+   "gate": "✗ no inspection",
+   "dns": "vpn.example.com → 198.51.100.7",
+   "egress": "own internet egress not declared in cloudmap.toml (decision 3: unknown)"
+  }
+ },
+ "findings": [
+  {
+   "id": "CM-IAM-004",
+   "check": "CM-IAM",
+   "severity": "critical",
+   "title": "GitHub OIDC trust checks aud only, no sub: any repository assumes ci-deploy, then admin via iam:PassRole",
+   "node": "i-ci",
+   "detail": "GitHub OIDC trust checks aud only, no sub: any repository assumes ci-deploy, then admin via iam:PassRole",
+   "region": "p-gh"
+  },
+  {
+   "id": "CM-TGW-001",
+   "check": "CM-TGW",
+   "severity": "critical",
+   "title": "One flat TGW route table: every VPC and on-prem reach each other; the inspection VPC is bypassed",
+   "node": "n-tgw",
+   "detail": "One flat TGW route table: every VPC and on-prem reach each other; the inspection VPC is bypassed"
+  },
+  {
+   "id": "CM-XACCT-003",
+   "check": "CM-XACCT",
+   "severity": "critical",
+   "title": "Northwind MSP assumes msp-support (AdministratorAccess) with no ExternalId",
+   "node": "i-msp",
+   "detail": "Northwind MSP assumes msp-support (AdministratorAccess) with no ExternalId",
+   "region": "p-nw"
+  },
+  {
+   "id": "CM-XACCT-006",
+   "check": "CM-XACCT",
+   "severity": "high",
+   "title": "Identity Center: Okta group contractors get AdministratorAccess in prod, dev and sandbox-1",
+   "node": "i-idc",
+   "detail": "Identity Center: Okta group contractors get AdministratorAccess in prod, dev and sandbox-1"
+  },
+  {
+   "id": "CM-ORG-001",
+   "check": "CM-ORG",
+   "severity": "high",
+   "title": "A workload (legacy-ad) runs in the management account, where no SCP applies",
+   "node": "n-legacy",
+   "detail": "A workload (legacy-ad) runs in the management account, where no SCP applies"
+  },
+  {
+   "id": "CM-XACCT-001",
+   "check": "CM-XACCT",
+   "severity": "high",
+   "title": "sandbox-1 OrganizationAccountAccessRole trusts the dev account with no condition",
+   "node": "i-oaar",
+   "detail": "sandbox-1 OrganizationAccountAccessRole trusts the dev account with no condition"
+  },
+  {
+   "id": "CM-RECON-003",
+   "check": "CM-RECON",
+   "severity": "high",
+   "title": "SG admits 22/tcp from cloud range 18.200.0.0/16 (EC2 eu-west-1); latent, no route in",
+   "node": "n-devapp",
+   "detail": "SG admits 22/tcp from cloud range 18.200.0.0/16 (EC2 eu-west-1); latent, no route in",
+   "region": "x-latent"
+  },
+  {
+   "id": "CM-RECON-202",
+   "check": "CM-RECON",
+   "severity": "high",
+   "title": "legacy.example.com → 3.120.55.21 is dangling: no EIP/ENI in 8/8 accounts",
+   "node": "n-r53",
+   "detail": "legacy.example.com → 3.120.55.21 is dangling: no EIP/ENI in 8/8 accounts",
+   "region": "d-legacy"
+  },
+  {
+   "id": "CM-TGW-003",
+   "check": "CM-TGW",
+   "severity": "high",
+   "title": "prod VPC has its own IGW: it bypasses central egress and inspection",
+   "node": "n-igw",
+   "detail": "prod VPC has its own IGW: it bypasses central egress and inspection"
+  },
+  {
+   "id": "CM-ORG-003",
+   "check": "CM-ORG",
+   "severity": "high",
+   "title": "Workloads OU lacks the baseline guardrails (deny-leave-org, protect trail + GuardDuty)",
+   "node": "ou-work",
+   "detail": "Workloads OU lacks the baseline guardrails (deny-leave-org, protect trail + GuardDuty)"
+  },
+  {
+   "id": "CM-EXT-001",
+   "check": "CM-EXT",
+   "severity": "high",
+   "title": "Unidentified account 999988887777 can write the deploy source (artifacts Get + PutObject)",
+   "node": "b-art",
+   "detail": "Unidentified account 999988887777 can write the deploy source (artifacts Get + PutObject)",
+   "region": "p-9999"
+  },
+  {
+   "id": "CM-XACCT-007",
+   "check": "CM-XACCT",
+   "severity": "high",
+   "title": "No RCP perimeter: RCPFullAWSAccess only, so outside principals are not fenced",
+   "node": "b-art",
+   "detail": "No RCP perimeter: RCPFullAWSAccess only, so outside principals are not fenced"
+  },
+  {
+   "id": "CM-LOG-002",
+   "check": "CM-LOG",
+   "severity": "medium",
+   "title": "GuardDuty is not enabled in prod us-east-1",
+   "node": "222200000005",
+   "detail": "GuardDuty is not enabled in prod us-east-1"
+  },
+  {
+   "id": "CM-EPR-007",
+   "check": "CM-EPR",
+   "severity": "medium",
+   "title": "Network condition cannot tell spokes apart: SourceIp 3.120.0.10 is the shared hub NAT, so every hub-routed spoke (dev) passes the artifacts perimeter",
+   "node": "n-nat",
+   "detail": "Network condition cannot tell spokes apart: SourceIp 3.120.0.10 is the shared hub NAT, so every hub-routed spoke (dev) passes the artifacts perimeter",
+   "decision": "d3"
+  },
+  {
+   "id": "CM-EPR-013",
+   "check": "CM-EPR",
+   "severity": "medium",
+   "title": "Conditioned grant with no satisfier: 999988887777 Get + Put is dormant behind the perimeter, one policy edit from live",
+   "node": "i-bpol",
+   "detail": "Conditioned grant with no satisfier: 999988887777 Get + Put is dormant behind the perimeter, one policy edit from live",
+   "decision": "d3",
+   "region": "p-9999"
+  }
+ ],
+ "paths": [
+  {
+   "id": "P-GH-ADMIN",
+   "severity": "critical",
+   "title": "Any GitHub repository → admin over prod",
+   "steps": [
+    "p-gh",
+    "i-ci",
+    "i-app",
+    "n-app"
+   ],
+   "edges": [
+    "e-gh",
+    "e-pass",
+    "pin-ci"
+   ],
+   "story": "GitHub OIDC trust checks aud only, so any repository assumes ci-deploy. ci-deploy can iam:PassRole app-role and ec2:RunInstances: admin over prod (CM-IAM-004)."
+  },
+  {
+   "id": "P-NW-SBX",
+   "severity": "critical",
+   "title": "Northwind MSP → admin in dev → sandbox-1",
+   "steps": [
+    "p-nw",
+    "i-msp",
+    "i-oaar"
+   ],
+   "edges": [
+    "e-nw",
+    "e-msp"
+   ],
+   "story": "Northwind MSP assumes msp-support (AdministratorAccess) with no ExternalId, then sandbox-1 OrganizationAccountAccessRole trusts dev with no condition (CM-XACCT-003, CM-XACCT-001)."
+  },
+  {
+   "id": "P-OKTA-ADMIN",
+   "severity": "high",
+   "title": "Okta contractors → AdministratorAccess in 3 accounts",
+   "steps": [
+    "p-okta",
+    "i-idc",
+    "i-grp",
+    "i-ssoP",
+    "i-ssoD",
+    "i-ssoS"
+   ],
+   "edges": [
+    "e-okta",
+    "e-idcgrp",
+    "e-idcP",
+    "e-idcD",
+    "e-idcS"
+   ],
+   "story": "Whoever Okta puts in contractors gets AdministratorAccess in prod, dev and sandbox-1 through Identity Center; MFA at Okta is not visible to the scanner (CM-XACCT-006)."
+  },
+  {
+   "id": "P-HQ-ORDERS",
+   "severity": "critical",
+   "title": "hq-datacenter → orders-db over the flat TGW",
+   "steps": [
+    "onprem-hq",
+    "n-vpn",
+    "n-tgw",
+    "n-at-pr",
+    "b-orders"
+   ],
+   "edges": [
+    "e-hq",
+    "a-vpn",
+    "a-pr",
+    "w-orders"
+   ],
+   "story": "On-prem 10.50.0.0/16 enters over the VPN into the single flat route table (10.1.0.0/16 → att-prod) and reaches the unencrypted orders-db on 5432; nothing routes via inspection (CM-TGW-001)."
+  },
+  {
+   "id": "P-9999-ART",
+   "severity": "high",
+   "title": "Unidentified 999988887777 → writes the deploy source",
+   "steps": [
+    "p-9999",
+    "b-art",
+    "i-app"
+   ],
+   "edges": [
+    "e-9999",
+    "e-appart"
+   ],
+   "story": "A bucket-policy grant lets 999988887777 Get + PutObject on artifacts, the bucket prod deploys from. The perimeter Deny keeps it dormant today, one policy edit from live (CM-EXT-001, CM-EPR-013)."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "d1",
+   "question": "Can a contractor take prod out of the organization?",
+   "principal": "Any member of the contractors group",
+   "action": "organizations:LeaveOrganization",
+   "resource": "Resource \"*\" (organization o-a1b2c3d4e5)",
+   "verdict": "ALLOW",
+   "layers": [
+    {
+     "order": 1,
+     "name": "Explicit-deny sweep",
+     "level": "all applicable policies",
+     "statement": "region-deny: Deny NotAction [global services, incl. organizations:*] outside the allowed Regions",
+     "effect": "no-match",
+     "detail": "The only Deny on prod's chain exempts `organizations:*` through NotAction, so nothing denies."
+    },
+    {
+     "order": 2,
+     "name": "RCP chain",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "organizations is not an RCP-covered service, so no RCP is evaluated."
+    },
+    {
+     "order": 3,
+     "name": "SCP",
+     "level": "root",
+     "statement": "FullAWSAccess: Allow *; region-deny: no match",
+     "effect": "allow",
+     "detail": "An Allow is present at the root."
+    },
+    {
+     "order": 4,
+     "name": "SCP",
+     "level": "OU Workloads",
+     "statement": "FullAWSAccess: Allow *",
+     "effect": "allow",
+     "detail": "No deny-leave-org here. Security and Infrastructure carry it; Workloads does not."
+    },
+    {
+     "order": 5,
+     "name": "SCP",
+     "level": "account prod",
+     "statement": "FullAWSAccess: Allow *",
+     "effect": "allow",
+     "detail": "With an Allow at every level, the chain is complete."
+    },
+    {
+     "order": 6,
+     "name": "VPC endpoint policy",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "Applies only on endpoint paths; contractors call the public Organizations endpoint from their laptops."
+    },
+    {
+     "order": 7,
+     "name": "Resource policy",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "No resource policy governs LeaveOrganization."
+    },
+    {
+     "order": 8,
+     "name": "Identity policy",
+     "level": "permission set AdministratorAccess",
+     "statement": "AdministratorAccess: Allow * on *",
+     "effect": "allow",
+     "detail": "Provisioned in prod with the latest definition."
+    },
+    {
+     "order": 9,
+     "name": "Permissions boundary",
+     "level": "permission set",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "The permission set has no boundary."
+    },
+    {
+     "order": 10,
+     "name": "Session policy",
+     "level": "Identity Center session",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "Identity Center sessions carry no session policy."
+    }
+   ],
+   "explanation": "Every layer allows it. Security and Infrastructure inherit deny-leave-org, but Workloads does not, so prod's chain is FullAWSAccess from the root down. Anyone Okta places in contractors can take prod out of the organization, and the same holds for dev and sandbox-1. Once prod has left, no SCP applies to it and the organization trail stops covering it. Organizations' own preconditions, such as standalone billing details, are not policy layers and are not modelled.",
+   "via": "Okta (SAML) → IAM Identity Center → permission set AdministratorAccess → role `AWSReservedSSO_AdministratorAccess_<suffix>` in prod",
+   "account": "prod · 222200000005",
+   "ou_path": [
+    "Root",
+    "Workloads",
+    "prod"
+   ],
+   "condition_context": "No condition key decides this request. The only conditioned statement on prod's chain is region-deny (`aws:RequestedRegion`). Its NotAction exempts `organizations:*`, so it never applies, and AdministratorAccess has no conditions. The verdict is the same from every place on the map and for every member of contractors, so nothing is highlighted.",
+   "edge_sets": {
+    "involved": [
+     "e-okta",
+     "e-idcgrp",
+     "e-idcP",
+     "h-ou-work",
+     "h-222200000005"
+    ]
+   },
+   "sets": {
+    "satisfies": [],
+    "does_not": [],
+    "unknown": [],
+    "not_bound": [],
+    "involved": [
+     "p-okta",
+     "i-idc",
+     "i-grp",
+     "i-ssoP",
+     "ou-work",
+     "r-a1b2",
+     "222200000005",
+     "111100000000"
+    ]
+   }
+  },
+  {
+   "id": "d2",
+   "question": "Can a GitHub workflow, as ci-deploy, launch an instance in ap-southeast-2?",
+   "principal": "ci-deploy role session (any GitHub repository)",
+   "action": "ec2:RunInstances",
+   "resource": "arn:aws:ec2:ap-southeast-2:222200000005:instance/*, plus the image, subnet, interface and security group it authorizes",
+   "verdict": "DENY",
+   "layers": [
+    {
+     "order": 1,
+     "name": "Explicit-deny sweep",
+     "level": "all applicable policies",
+     "statement": "region-deny (root): Deny NotAction [global services] if aws:RequestedRegion not in the allowed list",
+     "effect": "deny",
+     "detail": "`ec2:RunInstances` is not exempt and ap-southeast-2 is outside the allowed Regions: final DENY."
+    },
+    {
+     "order": 2,
+     "name": "RCP chain",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "ec2 is not RCP-covered (only ebs and autoscaling are), so prod's RCPs never see this call."
+    },
+    {
+     "order": 3,
+     "name": "SCP",
+     "level": "root",
+     "statement": "region-deny: match; FullAWSAccess: Allow *",
+     "effect": "deny",
+     "detail": "An explicit Deny at the root reaches every OU and account below it."
+    },
+    {
+     "order": 4,
+     "name": "SCP",
+     "level": "OU Workloads",
+     "statement": "FullAWSAccess: Allow *",
+     "effect": "allow",
+     "detail": "It allows, but cannot outweigh the Deny inherited from the root."
+    },
+    {
+     "order": 5,
+     "name": "SCP",
+     "level": "account prod",
+     "statement": "FullAWSAccess: Allow *",
+     "effect": "allow",
+     "detail": "The same: an Allow never cancels a Deny."
+    },
+    {
+     "order": 6,
+     "name": "VPC endpoint policy",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "GitHub-hosted runners call the public EC2 endpoint."
+    },
+    {
+     "order": 7,
+     "name": "Resource policy",
+     "level": "",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "EC2 instances have no resource policies."
+    },
+    {
+     "order": 8,
+     "name": "Identity policy",
+     "level": "role ci-deploy",
+     "statement": "PowerUserAccess: Allow NotAction [iam:*, organizations:*, account:*] on *",
+     "effect": "allow",
+     "detail": "On its own, this allows `ec2:RunInstances` in any Region."
+    },
+    {
+     "order": 9,
+     "name": "Permissions boundary",
+     "level": "role ci-deploy",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "ci-deploy has no boundary."
+    },
+    {
+     "order": 10,
+     "name": "Session policy",
+     "level": "web-identity session",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "It is unknown at rest, but a session policy can only narrow, so it cannot change a DENY."
+    }
+   ],
+   "explanation": "An explicit deny in a service control policy decides it. The root's region-deny reaches prod through Workloads, and an explicit Deny beats ci-deploy's PowerUserAccess. AWS would answer 'with an explicit deny in a service control policy'. SCPs did not stop GitHub from getting the session, because the OIDC caller is outside the organization. They do bound what the session can do afterwards: in the allowed Regions it can still launch instances and pass roles.",
+   "via": "GitHub Actions OIDC token (aud only, any sub) → `sts:AssumeRoleWithWebIdentity` → ci-deploy in prod",
+   "account": "prod · 222200000005",
+   "ou_path": [
+    "Root",
+    "Workloads",
+    "prod"
+   ],
+   "condition_context": "The deciding key is `aws:RequestedRegion` = ap-southeast-2. It comes from the request, not from where the caller sits, so the verdict is the same from GitHub's runners, prod, dev or on-prem, and nothing on the map is highlighted. The resolver checks the key against the SCP's allowed list and the enabled Regions from `account:ListRegions`. The trust's `token.actions.githubusercontent.com:aud` condition decided how the session was obtained, not this request.",
+   "edge_sets": {
+    "involved": [
+     "e-gh",
+     "h-ou-work",
+     "h-222200000005"
+    ]
+   },
+   "sets": {
+    "satisfies": [],
+    "does_not": [],
+    "unknown": [],
+    "not_bound": [],
+    "involved": [
+     "p-gh",
+     "i-ci",
+     "r-a1b2",
+     "ou-work",
+     "222200000005",
+     "111100000000"
+    ]
+   }
+  },
+  {
+   "id": "d3",
+   "question": "Can prod's app servers pull release bundles from the artifacts bucket?",
+   "principal": "app-role session on app-1 or app-2",
+   "action": "s3:GetObject",
+   "resource": "arn:aws:s3:::artifacts/* (shared-services · 222200000004)",
+   "verdict": "CONDITIONAL",
+   "layers": [
+    {
+     "order": 1,
+     "name": "Explicit-deny sweep",
+     "level": "all applicable policies",
+     "statement": "artifacts: Deny s3:* unless aws:SourceVpce = vpce-0a1b or aws:SourceIp = 3.120.0.10 (IfExists forms; AWS service calls exempt)",
+     "effect": "conditional",
+     "detail": "The bucket's network perimeter is the only Deny that can match. region-deny cannot, because the call goes to us-east-1."
+    },
+    {
+     "order": 2,
+     "name": "RCP chain",
+     "level": "root › Infrastructure › shared-services (bucket owner)",
+     "statement": "RCPFullAWSAccess at every level",
+     "effect": "allow",
+     "detail": "s3 is RCP-covered, but no customer RCP is attached, so nothing restricts the bucket here."
+    },
+    {
+     "order": 3,
+     "name": "SCP chain",
+     "level": "root › Workloads › prod (caller)",
+     "statement": "FullAWSAccess at every level; region-deny: no match",
+     "effect": "allow",
+     "detail": "`s3:GetObject` in us-east-1 is inside the allowed Regions."
+    },
+    {
+     "order": 4,
+     "name": "VPC endpoint policy",
+     "level": "vpce-0a1b (shared-services)",
+     "statement": "Allow * s3:* if aws:ResourceOrgID = o-a1b2c3d4e5",
+     "effect": "allow",
+     "detail": "It applies only to requests through vpce-0a1b. There it allows, because the inventory places artifacts in the organization."
+    },
+    {
+     "order": 5,
+     "name": "Resource policy",
+     "level": "artifacts bucket policy",
+     "statement": "OrgRead: Allow * s3:GetObject if aws:PrincipalOrgID = o-a1b2c3d4e5",
+     "effect": "conditional",
+     "detail": "The Allow resolves TRUE from the inventory, but the perimeter Deny ties the bucket's answer to the network path. Block Public Access removes nothing, because every grant is pinned to fixed values."
+    },
+    {
+     "order": 6,
+     "name": "Identity policy",
+     "level": "role app-role (prod)",
+     "statement": "Allow s3:GetObject on arn:aws:s3:::artifacts/*",
+     "effect": "allow",
+     "detail": "Required because the bucket is in another account."
+    },
+    {
+     "order": 7,
+     "name": "Permissions boundary",
+     "level": "role app-role",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "app-role has no boundary."
+    },
+    {
+     "order": 8,
+     "name": "Session policy",
+     "level": "instance-profile session",
+     "statement": "",
+     "effect": "not-applicable",
+     "detail": "EC2 instance-profile sessions carry no session policy."
+    }
+   ],
+   "explanation": "Both accounts allow the read. But the bucket denies any request that arrives neither through vpce-0a1b nor from 3.120.0.10, and the request alone does not fix its path. From where app-1 and app-2 run, S3 resolves to vpce-0a1b over the Transit Gateway, so the read is allowed. The map also shows what the IP branch really admits. 3.120.0.10 is the central NAT address for every spoke whose default route points at the hub, so requests from dev pass the network check too (CM-EPR-007). Partner-office, GitHub's runners and the rest of the internet fail it, The same perimeter binds the grant to 999988887777. v1 flags that grant (CM-EXT-001), and the resolver adds that nothing on the map lets an outside account satisfy the condition. The grant is dormant today and one policy edit away from live (CM-EPR-013).",
+   "via": "EC2 instance profile app-role in prod's app subnet 10.1.10.0/24; the bucket lives in shared-services",
+   "account": "prod · 222200000005 (caller) → shared-services · 222200000004 (bucket owner)",
+   "ou_path": [
+    "Root",
+    "Workloads",
+    "prod"
+   ],
+   "condition_context": "The residual left after applying the inventory: `aws:SourceVpce` = vpce-0a1b, or `aws:SourceIp` = 3.120.0.10. The organization tree fixed `aws:PrincipalOrgID` and the endpoint policy's `aws:ResourceOrgID` (both o-a1b2c3d4e5). `aws:ViaAWSService` and `aws:PrincipalIsAWSService` are false for a direct call by a role session.\n\nChannel synthesis for prod's app subnets:\n- they resolve S3 through a private hosted zone owned by shared-services and associated with prod's VPC;\n- they route the shared-services range to the Transit Gateway;\n- they pass the endpoint's security group.\nSo they carry `aws:SourceVpce` = vpce-0a1b and `aws:SourceVpc` = the shared-services VPC (the endpoint's VPC, not prod's). The instance's 10.1.10.x address is the `aws:VpcSourceIp`, and there is no `aws:SourceIp`.\n\ndev resolves the public S3 name and sends its default route to the hub. It leaves through the egress VPC's NAT with `aws:SourceIp` = 3.120.0.10 and no `aws:SourceVpce`. hq-datacenter's own internet egress is not declared in cloudmap.toml, so that path stays UNKNOWN, neither allowed nor blocked. artifacts uses SSE-S3, so no KMS forward access session drops the endpoint context.",
+   "condition": "aws:SourceVpce = vpce-0a1b OR aws:SourceIp = 3.120.0.10",
+   "edge_sets": {
+    "satisfies": [
+     "e-appart",
+     "w-pr",
+     "a-pr",
+     "a-sh",
+     "ep-sh",
+     "r-art",
+     "w-dv",
+     "a-dv",
+     "a-eg",
+     "n1",
+     "n2",
+     "n3",
+     "r-eip",
+     "r-pubart"
+    ],
+    "does_not": [
+     "r-gh",
+     "r-partner",
+     "r-inet"
+    ],
+    "unknown": [
+     "e-hq",
+     "a-vpn"
+    ],
+    "not_bound": [
+     "e-9999"
+    ],
+    "involved": []
+   },
+   "notes": {
+    "n-vprod": "S3 → vpce-0a1b over the TGW",
+    "n-vpce": "SourceVpce = vpce-0a1b ✓",
+    "i-app": "principal · app-role",
+    "n-app": "app-1, app-2",
+    "n-vdev": "via NAT 3.120.0.10 ✓",
+    "n-nat": "SourceIp 3.120.0.10 · shared by hub spokes",
+    "x-pubs3": "passes only SourceIp 3.120.0.10",
+    "p-gh": "runner IP not listed",
+    "x-runners": "runner IP not listed",
+    "p-partner": "IP not listed",
+    "www": "any other public address: IP not listed",
+    "x-any": "IP not listed",
+    "onprem-hq": "own egress not declared",
+    "n-vpn": "hq egress undeclared",
+    "p-9999": "not bound · grant dormant",
+    "b-art": "resource · s3:GetObject /*",
+    "n-igw-eg": "leaves as 3.120.0.10"
+   },
+   "satisfied_by": [
+    "prod VPC app subnets (app-1, app-2) via vpce-0a1b, the S3 interface endpoint in the shared-services VPC, reached over the Transit Gateway",
+    "dev VPC workloads such as dev-app, via the NAT gateway EIP 3.120.0.10 in the egress VPC: the allowed address is shared by every spoke whose default route points at the hub"
+   ],
+   "not_satisfied_by": [
+    "partner range 203.0.113.0/24 (partner-office in cloudmap.toml): a public path from an address the policy does not list",
+    "GitHub Actions (any repository): hosted runners call S3 over the internet from addresses the policy does not list",
+    "Internet: any other public address, such as home or hotel networks and other clouds"
+   ],
+   "findings": [
+    "CM-EPR-007",
+    "CM-EPR-013"
+   ],
+   "sets": {
+    "satisfies": [
+     "n-app",
+     "i-app",
+     "n-vprod",
+     "sn-prod-app",
+     "n-at-pr",
+     "n-tgw",
+     "n-at-sh",
+     "n-vshared",
+     "n-vpce",
+     "i-bpol",
+     "b-art",
+     "n-vdev",
+     "n-devapp",
+     "n-at-dv",
+     "n-at-eg",
+     "n-vegr",
+     "n-nat",
+     "n-igw-eg",
+     "x-eip"
+    ],
+    "does_not": [
+     "p-partner",
+     "p-gh",
+     "x-runners",
+     "x-any",
+     "www"
+    ],
+    "unknown": [
+     "onprem-hq",
+     "n-vpn"
+    ],
+    "not_bound": [
+     "p-9999"
+    ],
+    "involved": [
+     "x-pubs3",
+     "r-a1b2",
+     "ou-work",
+     "ou-infra",
+     "222200000005",
+     "222200000004"
+    ]
+   }
+  }
+ ],
+ "matrix": {
+  "rows": [
+   {
+    "id": "m-9999",
+    "label": "999988887777",
+    "kind": "party",
+    "ref": "p-9999",
+    "findings": [
+     "CM-EXT-001",
+     "CM-XACCT-007"
+    ],
+    "recon_class": "UNIDENTIFIED",
+    "decision_lens": {
+     "d3": "not_bound"
+    }
+   },
+   {
+    "id": "m-nw",
+    "label": "Northwind MSP",
+    "kind": "party",
+    "ref": "p-nw",
+    "findings": [
+     "CM-XACCT-003",
+     "CM-XACCT-001"
+    ],
+    "recon_class": "NAMED"
+   },
+   {
+    "id": "m-hq",
+    "label": "hq-datacenter",
+    "kind": "party",
+    "ref": "onprem-hq",
+    "findings": [
+     "CM-TGW-001"
+    ],
+    "recon_class": "NAMED",
+    "decision_lens": {
+     "d3": "unknown"
+    }
+   },
+   {
+    "id": "m-partner",
+    "label": "partner-office",
+    "kind": "party",
+    "ref": "p-partner",
+    "findings": [],
+    "recon_class": "NAMED",
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-okta",
+    "label": "Okta",
+    "kind": "party",
+    "ref": "p-okta",
+    "findings": [
+     "CM-XACCT-006"
+    ],
+    "recon_class": "VENDOR",
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-gh",
+    "label": "GitHub Actions",
+    "kind": "party",
+    "ref": "p-gh",
+    "findings": [
+     "CM-IAM-004"
+    ],
+    "recon_class": "VENDOR",
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-dd",
+    "label": "Datadog",
+    "kind": "party",
+    "ref": "p-dd",
+    "findings": [],
+    "recon_class": "VENDOR"
+   },
+   {
+    "id": "m-snow",
+    "label": "Snowflake",
+    "kind": "party",
+    "ref": "p-snow",
+    "findings": [],
+    "recon_class": "VENDOR"
+   },
+   {
+    "id": "m-latent",
+    "label": "18.200.0.0/16",
+    "kind": "party",
+    "ref": "x-latent",
+    "findings": [
+     "CM-RECON-003"
+    ],
+    "recon_class": "CLOUD_RANGE",
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-inet",
+    "label": "Internet",
+    "kind": "party",
+    "ref": "x-any",
+    "findings": [
+     "CM-TGW-003"
+    ],
+    "recon_class": "SPECIAL",
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-contractors",
+    "label": "contractors",
+    "kind": "principal",
+    "ref": "i-grp",
+    "findings": [
+     "CM-XACCT-006"
+    ],
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-ci",
+    "label": "ci-deploy · prod",
+    "kind": "principal",
+    "ref": "i-ci",
+    "findings": [
+     "CM-IAM-004"
+    ],
+    "decision_lens": {
+     "d3": "does_not"
+    }
+   },
+   {
+    "id": "m-prodapp",
+    "label": "prod app",
+    "kind": "workload",
+    "ref": "n-app",
+    "findings": [
+     "CM-TGW-001",
+     "CM-TGW-003"
+    ],
+    "decision_lens": {
+     "d3": "satisfies"
+    }
+   },
+   {
+    "id": "m-devapp",
+    "label": "dev-app · dev",
+    "kind": "workload",
+    "ref": "n-devapp",
+    "findings": [
+     "CM-TGW-001",
+     "CM-RECON-003"
+    ],
+    "decision_lens": {
+     "d3": "satisfies"
+    }
+   },
+   {
+    "id": "m-legacy",
+    "label": "legacy-ad · mgmt",
+    "kind": "workload",
+    "ref": "n-legacy",
+    "findings": [
+     "CM-ORG-001"
+    ]
+   }
+  ],
+  "cols": [
+   {
+    "id": "c-mgmt",
+    "label": "management",
+    "kind": "account",
+    "ref": "111100000000",
+    "ou": "r-a1b2"
+   },
+   {
+    "id": "c-log",
+    "label": "log-archive",
+    "kind": "account",
+    "ref": "222200000001",
+    "ou": "ou-sec"
+   },
+   {
+    "id": "c-audit",
+    "label": "audit",
+    "kind": "account",
+    "ref": "222200000002",
+    "ou": "ou-sec"
+   },
+   {
+    "id": "c-net",
+    "label": "network",
+    "kind": "account",
+    "ref": "222200000003",
+    "ou": "ou-infra"
+   },
+   {
+    "id": "c-shared",
+    "label": "shared-services",
+    "kind": "account",
+    "ref": "222200000004",
+    "ou": "ou-infra"
+   },
+   {
+    "id": "c-prod",
+    "label": "prod",
+    "kind": "account",
+    "ref": "222200000005",
+    "ou": "ou-work"
+   },
+   {
+    "id": "c-dev",
+    "label": "dev",
+    "kind": "account",
+    "ref": "222200000006",
+    "ou": "ou-work"
+   },
+   {
+    "id": "c-sbx",
+    "label": "sandbox-1",
+    "kind": "account",
+    "ref": "222200000007",
+    "ou": "ou-sbx"
+   },
+   {
+    "id": "c-odb",
+    "label": "orders-db",
+    "kind": "jewel",
+    "ref": "b-orders"
+   },
+   {
+    "id": "c-art",
+    "label": "artifacts",
+    "kind": "jewel",
+    "ref": "b-art"
+   },
+   {
+    "id": "c-dl",
+    "label": "datalake",
+    "kind": "jewel",
+    "ref": "b-lake"
+   },
+   {
+    "id": "c-trail",
+    "label": "org-trail-logs",
+    "kind": "jewel",
+    "ref": "b-trail"
+   }
+  ],
+  "cells": [
+   {
+    "row": "m-9999",
+    "col": "c-shared",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "WRT",
+    "note": "write"
+   },
+   {
+    "row": "m-9999",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-9999-ART"
+    ],
+    "tag": "CODE",
+    "note": "code execution (deploy source)",
+    "severity": "high"
+   },
+   {
+    "row": "m-9999",
+    "col": "c-art",
+    "verdict": "allow",
+    "paths": [
+     "P-9999-ART"
+    ],
+    "tag": "WRT",
+    "note": "write",
+    "severity": "high"
+   },
+   {
+    "row": "m-nw",
+    "col": "c-dev",
+    "verdict": "allow",
+    "paths": [
+     "P-NW-SBX"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "critical"
+   },
+   {
+    "row": "m-nw",
+    "col": "c-sbx",
+    "verdict": "allow",
+    "paths": [
+     "P-NW-SBX"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-net",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "transit",
+    "note": "via TGW"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-shared",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-HQ-ORDERS"
+    ],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-dev",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [
+     "P-HQ-ORDERS"
+    ],
+    "tag": "NET",
+    "note": "network reach",
+    "severity": "high"
+   },
+   {
+    "row": "m-hq",
+    "col": "c-art",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "unknown",
+    "note": "egress undeclared"
+   },
+   {
+    "row": "m-partner",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-mgmt",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "transit",
+    "note": "via IdC"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-dev",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-sbx",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "ADM",
+    "note": "admin"
+   },
+   {
+    "row": "m-okta",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "RD",
+    "note": "read · 2 paths",
+    "decision": "d3"
+   },
+   {
+    "row": "m-gh",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-GH-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "critical"
+   },
+   {
+    "row": "m-gh",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [
+     "P-GH-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin"
+   },
+   {
+    "row": "m-gh",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "RD",
+    "note": "read · 2 paths",
+    "decision": "d3"
+   },
+   {
+    "row": "m-dd",
+    "col": "c-mgmt",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "RD",
+    "note": "read"
+   },
+   {
+    "row": "m-snow",
+    "col": "c-shared",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "RD",
+    "note": "read"
+   },
+   {
+    "row": "m-snow",
+    "col": "c-dl",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "RD",
+    "note": "read"
+   },
+   {
+    "row": "m-latent",
+    "col": "c-dev",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "latent",
+    "severity": "high"
+   },
+   {
+    "row": "m-inet",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach",
+    "severity": "high"
+   },
+   {
+    "row": "m-contractors",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-contractors",
+    "col": "c-dev",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-contractors",
+    "col": "c-sbx",
+    "verdict": "allow",
+    "paths": [
+     "P-OKTA-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "high"
+   },
+   {
+    "row": "m-contractors",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "ADM",
+    "note": "admin"
+   },
+   {
+    "row": "m-contractors",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "RD",
+    "note": "read · 2 paths",
+    "decision": "d3"
+   },
+   {
+    "row": "m-ci",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [
+     "P-GH-ADMIN"
+    ],
+    "tag": "ADM",
+    "note": "admin",
+    "severity": "critical"
+   },
+   {
+    "row": "m-ci",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "ADM",
+    "note": "admin"
+   },
+   {
+    "row": "m-ci",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "RD",
+    "note": "read · 2 paths",
+    "decision": "d3"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-net",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "transit",
+    "note": "via TGW"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-shared",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-prod",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "home"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-dev",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach",
+    "severity": "critical"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-prodapp",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "RD",
+    "note": "read · 2 paths",
+    "decision": "d3"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-net",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "transit",
+    "note": "via TGW"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-shared",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-prod",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach",
+    "severity": "critical"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-dev",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "home"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-odb",
+    "verdict": "allow",
+    "paths": [],
+    "tag": "NET",
+    "note": "network reach",
+    "severity": "critical"
+   },
+   {
+    "row": "m-devapp",
+    "col": "c-art",
+    "verdict": "conditional",
+    "paths": [],
+    "tag": "via NAT",
+    "note": "via NAT",
+    "decision": "d3"
+   },
+   {
+    "row": "m-legacy",
+    "col": "c-mgmt",
+    "verdict": "none",
+    "paths": [],
+    "glyph": "home",
+    "severity": "high"
+   }
+  ]
+ },
+ "coverage": [
+  {
+   "scope": "organization",
+   "status": "ok",
+   "reason": "all accounts read",
+   "detail": "8 of 8 accounts scanned",
+   "ref": "r-a1b2"
+  },
+  {
+   "scope": "regions · management 111100000000",
+   "status": "partial",
+   "reason": "regions_read",
+   "detail": "2 of 17 enabled regions read in management (us-east-1, eu-west-1); the other 15 are unknown, not assumed empty",
+   "ref": "111100000000"
+  },
+  {
+   "scope": "regions · all member accounts",
+   "status": "partial",
+   "reason": "regions_read",
+   "detail": "us-east-1 and eu-west-1 read in every account; 15 enabled regions not read (unknown)"
+  },
+  {
+   "scope": "GuardDuty · prod us-east-1",
+   "status": "not_enabled",
+   "reason": "guardduty:ListDetectors returned no detector",
+   "detail": "GuardDuty is not enabled in prod (222200000005) us-east-1 (CM-LOG-002)",
+   "ref": "222200000005"
+  },
+  {
+   "scope": "sandbox-1 222200000007",
+   "status": "partial",
+   "reason": "fallback role",
+   "detail": "read through OrganizationAccountAccessRole downscoped with SecurityAudit + ViewOnlyAccess session policies; cloudmap-reader not deployed",
+   "ref": "222200000007"
+  },
+  {
+   "scope": "Okta MFA policy",
+   "status": "unknown",
+   "reason": "outside AWS",
+   "detail": "MFA enforcement at Okta is not visible to the scanner (Okta connector later)",
+   "ref": "p-okta"
+  },
+  {
+   "scope": "hq-datacenter egress",
+   "status": "unknown",
+   "reason": "not declared in cloudmap.toml",
+   "detail": "hq-datacenter's own internet egress is not declared, so decision 3 stays unknown for that path",
+   "ref": "onprem-hq"
+  },
+  {
+   "scope": "recon",
+   "status": "ok",
+   "reason": "offline datasets",
+   "detail": "tier 0a · 0 non-AWS requests · ip-ranges 2026-11-12, cloudmap.toml 2026-11-18, catalog 2026.11"
+  },
+  {
+   "scope": "Security Hub · audit",
+   "status": "denied",
+   "reason": "AccessDenied on securityhub:GetFindings",
+   "detail": "the scanner role lacks securityhub:GetFindings in audit; findings from Security Hub not imported",
+   "ref": "222200000002"
+  }
+ ],
+ "layout_hints": {
+  "globe_side": "right",
+  "onprem_side": "left",
+  "ou_order": [
+   "r-a1b2",
+   "ou-sec",
+   "ou-infra",
+   "ou-work",
+   "ou-sbx"
+  ],
+  "plane_order": [
+   "identity",
+   "network",
+   "accounts",
+   "data"
+  ],
+  "plane_size": [
+   900,
+   320
+  ],
+  "pos": {
+   "i-idc": [
+    60,
+    104
+   ],
+   "i-grp": [
+    130,
+    150
+   ],
+   "i-dd": [
+    66,
+    232
+   ],
+   "i-scan": [
+    176,
+    236
+   ],
+   "i-snow": [
+    330,
+    62
+   ],
+   "i-bpol": [
+    286,
+    186
+   ],
+   "i-ci": [
+    618,
+    120
+   ],
+   "i-app": [
+    600,
+    232
+   ],
+   "i-ssoP": [
+    562,
+    272
+   ],
+   "i-msp": [
+    748,
+    150
+   ],
+   "i-ssoD": [
+    706,
+    236
+   ],
+   "i-oaar": [
+    852,
+    112
+   ],
+   "i-ssoS": [
+    852,
+    272
+   ],
+   "n-r53": [
+    262,
+    60
+   ],
+   "n-vshared": [
+    262,
+    128
+   ],
+   "n-vinsp": [
+    396,
+    42
+   ],
+   "n-vegr": [
+    472,
+    42
+   ],
+   "n-vprod": [
+    564,
+    104
+   ],
+   "n-vdev": [
+    708,
+    104
+   ],
+   "sn-shared-priv": [
+    264,
+    144
+   ],
+   "sn-insp-fw": [
+    396,
+    54
+   ],
+   "sn-egr-pub": [
+    472,
+    54
+   ],
+   "sn-prod-pub": [
+    566,
+    114
+   ],
+   "sn-prod-app": [
+    566,
+    178
+   ],
+   "sn-dev-priv": [
+    710,
+    114
+   ],
+   "n-fw": [
+    418,
+    76
+   ],
+   "n-nat": [
+    494,
+    82
+   ],
+   "n-igw-eg": [
+    494,
+    30
+   ],
+   "n-tgw": [
+    456,
+    196
+   ],
+   "n-rt": [
+    506,
+    254
+   ],
+   "n-vpn": [
+    410,
+    270
+   ],
+   "n-at-sh": [
+    364,
+    214
+   ],
+   "n-at-in": [
+    418,
+    120
+   ],
+   "n-at-eg": [
+    494,
+    120
+   ],
+   "n-at-pr": [
+    552,
+    214
+   ],
+   "n-at-dv": [
+    744,
+    290
+   ],
+   "n-legacy": [
+    60,
+    196
+   ],
+   "n-igw": [
+    616,
+    92
+   ],
+   "n-app": [
+    600,
+    232
+   ],
+   "n-alb": [
+    626,
+    134
+   ],
+   "n-devapp": [
+    744,
+    178
+   ],
+   "n-vpce": [
+    318,
+    206
+   ],
+   "b-trail": [
+    176,
+    86
+   ],
+   "b-art": [
+    286,
+    186
+   ],
+   "b-lake": [
+    336,
+    62
+   ],
+   "b-orders": [
+    562,
+    272
+   ],
+   "r-a1b2": [
+    16,
+    13
+   ],
+   "ou-sec": [
+    130,
+    13
+   ],
+   "ou-infra": [
+    246,
+    13
+   ],
+   "ou-work": [
+    552,
+    13
+   ],
+   "ou-sbx": [
+    816,
+    13
+   ],
+   "111100000000": [
+    21,
+    285
+   ],
+   "222200000001": [
+    135,
+    139
+   ],
+   "222200000002": [
+    135,
+    285
+   ],
+   "222200000003": [
+    391,
+    285
+   ],
+   "222200000004": [
+    251,
+    285
+   ],
+   "222200000005": [
+    557,
+    285
+   ],
+   "222200000006": [
+    701,
+    285
+   ],
+   "222200000007": [
+    821,
+    285
+   ]
+  },
+  "rect": {
+   "n-vshared": [
+    250,
+    116,
+    364,
+    290
+   ],
+   "n-vinsp": [
+    384,
+    30,
+    452,
+    120
+   ],
+   "n-vegr": [
+    460,
+    30,
+    528,
+    120
+   ],
+   "n-vprod": [
+    552,
+    92,
+    674,
+    290
+   ],
+   "n-vdev": [
+    696,
+    92,
+    792,
+    290
+   ],
+   "sn-shared-priv": [
+    258,
+    138,
+    356,
+    282
+   ],
+   "sn-insp-fw": [
+    390,
+    48,
+    446,
+    112
+   ],
+   "sn-egr-pub": [
+    466,
+    48,
+    522,
+    112
+   ],
+   "sn-prod-pub": [
+    560,
+    108,
+    666,
+    162
+   ],
+   "sn-prod-app": [
+    560,
+    172,
+    666,
+    282
+   ],
+   "sn-dev-priv": [
+    704,
+    108,
+    784,
+    282
+   ],
+   "r-a1b2": [
+    4,
+    10,
+    116,
+    302
+   ],
+   "ou-sec": [
+    118,
+    10,
+    232,
+    302
+   ],
+   "ou-infra": [
+    234,
+    10,
+    536,
+    302
+   ],
+   "ou-work": [
+    540,
+    10,
+    800,
+    302
+   ],
+   "ou-sbx": [
+    804,
+    10,
+    896,
+    302
+   ],
+   "111100000000": [
+    10,
+    24,
+    110,
+    296
+   ],
+   "222200000001": [
+    124,
+    24,
+    226,
+    150
+   ],
+   "222200000002": [
+    124,
+    168,
+    226,
+    296
+   ],
+   "222200000003": [
+    380,
+    24,
+    530,
+    296
+   ],
+   "222200000004": [
+    240,
+    24,
+    370,
+    296
+   ],
+   "222200000005": [
+    546,
+    24,
+    680,
+    296
+   ],
+   "222200000006": [
+    690,
+    24,
+    794,
+    296
+   ],
+   "222200000007": [
+    810,
+    24,
+    890,
+    296
+   ]
+  },
+  "globe_pos": {
+   "p-okta": [
+    28,
+    112
+   ],
+   "p-gh": [
+    44,
+    68
+   ],
+   "p-nw": [
+    52,
+    158
+   ],
+   "p-dd": [
+    64,
+    132
+   ],
+   "p-snow": [
+    64,
+    96
+   ],
+   "x-any": [
+    9,
+    10
+   ],
+   "p-partner": [
+    33,
+    2
+   ],
+   "x-latent": [
+    44,
+    -26
+   ],
+   "x-runners": [
+    58,
+    40
+   ],
+   "x-eip": [
+    27,
+    192
+   ],
+   "x-pubs3": [
+    42,
+    214
+   ],
+   "p-9999": [
+    40,
+    246
+   ],
+   "d-mx": [
+    54,
+    272
+   ],
+   "d-status": [
+    62,
+    296
+   ],
+   "d-legacy": [
+    54,
+    322
+   ]
+  },
+  "globe_pos_note": "globe_pos = [degrees from the view axis, degrees around it]; pos/rect in plane units (plane_size); hints only"
+ }
+}

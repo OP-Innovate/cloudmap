@@ -1,0 +1,25 @@
+# Tier B override format (data only; one file per botocore service: overrides/<service>.yaml).
+# Every key is optional.  An override can never re-enable a deny-listed, extra-deny or streaming op
+# (classify.is_refused); it can only narrow, rename, pin or add inputs.
+#
+# service: sqs                  # informational
+# scope: global                 # force regional|global (else from botocore endpoints.json)
+# global_region: us-east-1      # signing Region for scope: global
+# allow: [DescribeSecret]       # flagged (review-list) or catalog ops cleared for runtime after review
+# skip: [ListPhoneNumbersOptedOut]   # ops never called
+# params:                       # constant input params per op (roots or details)
+#   GetQueueAttributes: {AttributeNames: [All]}
+# bind:                         # param -> expression; fills inputs nothing provides, or renames
+#   ListMessageMoveTasks: {SourceArn: $arn}
+#   # expressions: $arn $id $name $item.A.B $params.X $parent.A.B $detail.<Op>.A.B ; anything else = literal
+# detail_of:                    # pin a detail op to these kinds (by kind name)
+#   ListTagsForResource: [Topic]
+# kinds:                        # identity / type choices per kind
+#   Queue:
+#     type: AWS::SQS::Queue
+#     arn_template: "arn:{partition}:sqs:{region}:{account}:{id_basename}"
+#     id: $item.QueueUrl         # id / arn / name as expressions
+# singletons:
+#   GetSMSAttributes: {type: botocore::sns::SMSAttributes}
+# sensitive:                    # extra JSON pointers (into that op's response) to redact, beyond botocore's
+#   GetQueueAttributes: [/Attributes/SomeSecretAttribute]

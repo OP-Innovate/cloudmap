@@ -1,0 +1,24 @@
+# DRAFT (quality-release part, added in review 2026-11-20). Version updates wait 14 days (plan: pins at
+# least 14 days old). Cooldown never applies to security updates; a security PR for a release younger than
+# uv's exclude-newer window needs an exclude-newer-package override, justified in CHANGELOG.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development
+  - package-ecosystem: uv
+    directory: "/repro"
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 14
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 14                 # github-actions supports default-days only

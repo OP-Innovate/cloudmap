@@ -1,0 +1,38 @@
+{
+ "Version": "2012-10-17",
+ "Statement": [
+  {
+   "Sid": "NoDataSecretsSideEffectsOrChaining",
+   "Effect": "Deny",
+   "Action": [
+    "access-analyzer:CheckA*",
+    "access-analyzer:CheckN*",
+    "account:GetPrimaryEmail",
+    "aws-external-anthropic:CallWi*",
+    "aws-external-anthropic:GetKey",
+    "aws-external-anthropic:GetVau*",
+    "bedrock-mantle:CallWi*",
+    "bedrock:GetKnowledgeBaseD*",
+    "bedrock:ListInvocations",
+    "bedrock:ListSe*",
+    "cloudformation:GetTemplate",
+    "cloudfront:GetFun*",
+    "cloudwatch:GetMet*",
+    "config:Delive*",
+    "ec2:DescribeInstanceA*",
+    "ec2:GetFlo*",
+    "glue:GetJobR*",
+    "iam:Genera*",
+    "lambda:GetFunction",
+    "lex:GetUtt*",
+    "rds:Downlo*",
+    "redshift:ViewQu*",
+    "s3:ListBu*",
+    "sns:GetEnd*",
+    "sts:Assume*",
+    "sts:GetFed*"
+   ],
+   "Resource": "*"
+  }
+ ]
+}

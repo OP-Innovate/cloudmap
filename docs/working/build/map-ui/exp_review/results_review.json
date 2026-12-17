@@ -1,0 +1,87 @@
+{
+ "t_crlf.html": {
+  "r": {
+   "v": [
+    "script-src-elem|inline|"
+   ],
+   "log": []
+  },
+  "b": 1,
+  "b2": 2,
+  "after": false,
+  "scripts": 4,
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP"
+  ],
+  "logs": [
+   "error: Refused to execute inline script because it violates the following Content Security Policy directive: \"script-src 'sha256-rjgBOzcc3KShG5jCgxH12/pdknsc"
+  ],
+  "exceptions": []
+ },
+ "t_worker.html": {
+  "r": {
+   "v": [],
+   "log": []
+  },
+  "w": {
+   "fetch": "blocked:TypeError",
+   "xhr": "blocked:NetworkError",
+   "eval": "blocked:EvalError",
+   "importScripts": "blocked:NetworkError",
+   "websocket": "constructed",
+   "secure": true,
+   "subtle": true,
+   "ds": "function"
+  },
+  "after": false,
+  "scripts": 3,
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP",
+   "blob:null/0694afa6-4a81-40a1-bf4a-db50a77f6b31"
+  ],
+  "logs": [
+   "error: Refused to connect to 'https://example.invalid/w' because it violates the following Content Security Policy directive: \"connect-src 'none'\".\n",
+   "error: Refused to connect to 'https://example.invalid/w' because it violates the document's Content Security Policy.",
+   "error: Refused to connect to 'https://example.invalid/x' because it violates the following Content Security Policy directive: \"connect-src 'none'\".\n",
+   "error: Refused to load the script 'data:text/javascript,self.__imp=1' because it violates the following Content Security Policy directive: \"script-src 'sha25",
+   "error: Refused to connect to 'wss://example.invalid/s' because it violates the following Content Security Policy directive: \"connect-src 'none'\".\n"
+  ],
+  "exceptions": []
+ },
+ "t_comment.html": {
+  "timeout": true,
+  "state": "{\"r\":{\"v\":[],\"log\":[]},\"scripts\":2,\"body\":\"\"}",
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP"
+  ],
+  "logs": [],
+  "exceptions": []
+ },
+ "t_tt.html": {
+  "r": {
+   "v": [
+    "require-trusted-types-for|trusted-types-sink|Element innerHTML|<b>x</b>",
+    "require-trusted-types-for|trusted-types-sink|Worker constructor|blob:null/4131e3c2-e9"
+   ],
+   "log": []
+  },
+  "w": {
+   "nodes": 60,
+   "innerHTML": "blocked:TypeError",
+   "worker_plain_string": "blocked:TypeError",
+   "worker_tt": 2,
+   "png": "ok"
+  },
+  "after": false,
+  "scripts": 3,
+  "net": [
+   "file:///tmp/claude-1000/-mnt-c-Users-miace-Desktop-personalP",
+   "blob:null/c756189a-5b97-47e6-8ff6-7500df06fe61"
+  ],
+  "logs": [
+   "error: This document requires 'TrustedHTML' assignment.",
+   "error: This document requires 'TrustedScriptURL' assignment."
+  ],
+  "exceptions": []
+ }
+}

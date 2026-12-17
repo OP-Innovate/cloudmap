@@ -1,0 +1,62 @@
+# DRAFT (quality-release part, revised in review 2026-11-20). Long-running suites. No secrets,
+# read-only token, no caches. Mutation testing moved to weekly.yml (it alone needs up to 90 min).
+name: nightly
+on:
+  schedule: [{ cron: "17 3 * * *" }]
+  workflow_dispatch:
+permissions: {}
+env:
+  UV_LOCKED: "1"
+  CLOUDMAP_HERMETIC: "1"
+  CLOUDMAP_FORBID_REAL_AWS: "1"
+  CLOUDMAP_REQUIRE_NETNS: "1"
+
+jobs:
+  scale:
+    runs-on: ubuntu-24.04            # public repo: 4 vCPU / 16 GB; private repo: 2 vCPU / 8 GB
+    permissions: { contents: read }
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        accounts: [200, 300, 500]    # 200 and 500 are the plan's exit-criterion sizes; 300 matches the moto baseline
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make scale ACCOUNTS="$N"      # synth inventory -> map/terraform/diff budgets, precision/recall vs truth.json
+        env: { N: "${{ matrix.accounts }}" }
+      - run: make bench-ab ACCOUNTS="$N" BASE=last-release   # A/B on the same runner, interleaved, median of 3;
+        env: { N: "${{ matrix.accounts }}" }                 # fails on >20 % and >2 s regression
+      - uses: actions/upload-artifact@PIN_SHA
+        with: { name: "bench-${{ matrix.accounts }}", path: build/bench/, retention-days: 90 }
+
+  moto-org:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make moto-org ACCOUNTS=300 REGIONS=us-east-1,eu-west-1,ap-southeast-2
+        # real scanner against an in-process moto org (mock_random seeded, one thread): virtual clock for
+        # session renewal, injected throttles through the transport dispatcher, kill-and-resume -> same content hash
+
+  deep:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@PIN_SHA
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@PIN_SHA
+        with: { enable-cache: false }
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make property PROFILE=nightly     # Hypothesis random seeds, 5,000 examples per property (<= 60 min)
+      - run: make faults-full                  # full 1,755-case fault product
+      - run: make fuzz-open MINUTES=20         # mutated .cmap.sqlite files against the hardened open

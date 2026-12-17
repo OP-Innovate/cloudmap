@@ -1,0 +1,16 @@
+{
+ "changeNumber": 412,
+ "cloud": "Public",
+ "values": [
+  {
+   "name": "AzureCloud.eastus",
+   "id": "AzureCloud.eastus",
+   "properties": {
+    "region": "eastus",
+    "addressPrefixes": [
+     "20.36.0.0/14"
+    ]
+   }
+  }
+ ]
+}

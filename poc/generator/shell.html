@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="generator" content="cloudmap map (PoC)">
+<meta name="color-scheme" content="light dark">
+<title>{{TITLE}}</title>
+<style>
+/*{{STYLE}}*/
+</style>
+</head>
+<body class="cm">
+<!--{{SPRITE}}-->
+<a class="cm-skip" href="#cm-views">Skip to the map</a>
+<header class="cm-head">
+  <div class="cm-brand"><b>cloudmap</b><span class="cm-sample" id="cm-org"></span></div>
+  <div class="cm-prov" id="cm-prov" aria-label="Scan provenance"></div>
+  <div class="cm-stamps" id="cm-stamps"></div>
+</header>
+<div class="cm-banners" id="cm-banners"></div>
+<nav class="cm-bar" aria-label="Map controls">
+  <div class="cm-tabs" role="tablist" aria-label="Views" id="cm-tabs"></div>
+  <div class="cm-grp cm-presets" role="group" aria-label="Presets" id="cm-presets"></div>
+  <div class="cm-grp cm-layers" role="group" aria-label="Layers" id="cm-layers"></div>
+  <label class="cm-dec"><span class="cm-lbl">Decision</span><select id="cm-decision" aria-label="Resolver decision"></select></label>
+  <div class="cm-search" role="search">
+    <input id="cm-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or id" aria-label="Search nodes, regions, findings and paths" role="combobox" aria-expanded="false" aria-controls="cm-results" aria-autocomplete="list">
+    <ul id="cm-results" class="cm-results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+</nav>
+<main class="cm-main" id="cm-main">
+  <div class="cm-views" id="cm-views" tabindex="-1"></div>
+  <aside class="cm-panel" id="cm-panel" aria-label="Details" aria-live="polite">
+    <div class="cm-panel-head">
+      <h2 id="cm-panel-title">Details</h2>
+      <button type="button" class="cm-btn" id="cm-stack-btn" hidden>Show on stack</button>
+      <button type="button" class="cm-btn cm-x" id="cm-panel-close" aria-label="Clear the selection">×</button>
+    </div>
+    <div class="cm-panel-body" id="cm-panel-body"></div>
+  </aside>
+</main>
+<script type="application/json" id="cmap-view">{{DATA}}</script>
+<!--{{SCRIPTS}}-->
+</body>
+</html>

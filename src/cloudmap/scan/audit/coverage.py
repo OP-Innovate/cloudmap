@@ -42,6 +42,8 @@ def denominators(scan, cov, recon_rows) -> dict:
                 d["regions"].append(_row(f"{a}|{r}", "partial", "some collectors did not finish in full"))
             else:
                 d["regions"].append(_row(f"{a}|{r}", "ok"))
+    for svc in (getattr(scan, "rotation", None) or {}).get("not_probed", []):
+        d["services"].append(_row(f"*|*|modeldriven:{svc}", "unknown", "not probed this cycle (Tier B rotation)"))
     for g in sorted(gaps["seen_not_collected"], key=lambda g: g["subject"]):
         d["services"].append(_row(g["subject"], "unknown", "activity seen, no collector ran there"))
     for (a, r), rows in sorted(att.items()):

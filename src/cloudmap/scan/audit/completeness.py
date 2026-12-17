@@ -246,7 +246,14 @@ def audit(scan) -> dict:
             continue
         seen_a.add(k)
         atts.append(r)
-    return finish(scan, {"operation_coverage": op_rows, "collection_attempt": atts, "gaps": out})
+    cov = {"operation_coverage": op_rows, "collection_attempt": atts, "gaps": out}
+    try:
+        return finish(scan, cov)
+    except Exception as e:  # noqa: BLE001  (never stop: the minimal audit still seals; the breadth rows are a gap)
+        cov["gaps"].append({"kind": "capture_gap", "subject": "audit:breadth", "account": None, "region": None, "rtype": None,
+                            "severity": "major", "call": None, "detail": {"error": repr(e)[:500],
+                                                                          "meaning": "reconciliation and coverage unknown"}})
+        return cov
 
 
 def finish(scan, cov: dict) -> dict:

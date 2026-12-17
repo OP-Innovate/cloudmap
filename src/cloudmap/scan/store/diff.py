@@ -14,15 +14,29 @@ from .writer import parse_marker
 CLEAN = ("ok", "ok_empty")
 ACCOUNT_GAPS = ("blind_access_denied", "region_unscannable", "unreachable_account")     # cover the whole scope they name
 TYPE_GAPS = ("partial_capture", "capture_gap", "collector_missing_items", "not_enumerable")   # only their own type
+SWEEP_GAPS = ("missing_from_inventory", "seen_not_collected")       # subject account|region|svc:kind (a sweep's type)
+
+
+def _same_service(subject, rtype) -> bool:
+    from ..audit.reconcile import _compat, _svc_of_type
+    return _compat((subject or "").rsplit("|", 1)[-1].split(":")[0], _svc_of_type(rtype or ""))
 
 
 def _esc(t) -> str:
     return str(t).replace("~", "~0").replace("/", "~1")
 
 
+def _unread(v) -> bool:
+    """A supplementary entry B could not read (denied, error, skipped): its silence is not a removal."""
+    return isinstance(v, dict) and "status" in v and set(v) <= {"status", "value", "error_code"} \
+        and v["status"] not in ("ok", "absent")
+
+
 def _walk(a, b, ptr, out, stats):
     ma, mb = parse_marker(a), parse_marker(b)
-    if ma and mb:
+    if _unread(b) and a != b:
+        stats["unread"].append(ptr)
+    elif ma and mb:
         if ma["kid"] != mb["kid"]:
             stats["unverifiable"] += 1          # different key: the fingerprints cannot be compared
         elif a != b:
@@ -52,6 +66,8 @@ def _unknown_reason(con, sid, uid, acct, region, rtype):
     for kind, subj, ga, gr, gt in con.execute("SELECT kind, subject, account, region, rtype FROM gap WHERE scan_id=?", (sid,)):
         if subj == uid:
             return f"gap {kind}"
+        if kind in SWEEP_GAPS and ga == acct and gr in (None, region, "global") and _same_service(subj, rtype):
+            return f"gap {kind}: a sweep saw an item of this service the listing did not return"
         if ga == acct and gr in (None, region) and (kind in ACCOUNT_GAPS and gt in (None, rtype) or kind in TYPE_GAPS and gt == rtype):
             return f"gap {kind}"
     st = [r[0] for r in con.execute("SELECT status FROM attempt WHERE scan_id=? AND account=? AND region=? AND rtype IN (?, '*')",
@@ -69,7 +85,7 @@ def diff(cat, a: str, b: str) -> dict:
     mem = {s: {r[0]: r[1:] for r in con.execute(
         "SELECT uid, sha, stable, rtype, account, region, capture_status FROM member WHERE scan_id=?", (s,))} for s in (a, b)}
     out = {"from": a, "to": b, "added": [], "removed": [], "unknown": [], "changed": [], "warnings": [], "unverifiable_markers": 0}
-    stats = {"unverifiable": 0}
+    stats = {"unverifiable": 0, "unread": []}
     for uid in sorted(set(mem[a]) | set(mem[b])):
         ra, rb = mem[a].get(uid), mem[b].get(uid)
         if rb is None:
@@ -81,9 +97,11 @@ def diff(cat, a: str, b: str) -> dict:
             if ra[5] in ("recorded", "partial") and rb[5] not in ("recorded", "partial"):
                 out["unknown"].append({"uid": uid, "reason": f"B holds no body ({rb[5]})"})
                 continue
-            ch = []
+            ch, stats["unread"] = [], []
             _walk(cat.body(ra[0]), cat.body(rb[0]), "", ch, stats)
             ch = [c for c in ch if not _volatile(c[0], vol.get(rb[2], []))]
+            if stats["unread"]:
+                out["unknown"].append({"uid": uid, "reason": f"B could not read {', '.join(stats['unread'])}"})
             if ch:
                 out["changed"].append({"uid": uid, "changes": [dict(zip(("pointer", "op", "before", "after"), c)) for c in ch]})
     out["unverifiable_markers"] = stats["unverifiable"]

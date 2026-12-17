@@ -26,8 +26,8 @@ UNKNOWN = "unknown: not read"
 
 
 def _klass(reason):
-    # not_enumerable has no class of its own in schema 1.0; the writer's PH_CLASS maps it to dangling (unresolved)
-    return {"other_account_unscanned": "other_account", "not_enumerable": "dangling"}.get(reason, reason)
+    # not_enumerable stays itself here (coverage and gaps tell it from dangling); only the writer maps it to schema 1.0
+    return {"other_account_unscanned": "other_account"}.get(reason, reason)
 
 
 def _e(src, rel, dst, ptr, reason, props=None, **kw):

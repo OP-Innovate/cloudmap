@@ -1625,11 +1625,15 @@ class Scan:
         finally:
             self.guard.trails = ()
 
-    def _link_pass(self, name, fn):
+    def _link_pass(self, name, fn, default=None):
+        """fn(self), or `default` and a gap when it fails (the scan still seals; a dead writer still stops it)."""
         try:
-            fn(self)
+            return fn(self)
+        except WriterDied:
+            raise
         except Exception as e:  # noqa: BLE001
             self.add_gap(make_gap("capture_gap", f"links:{name}", severity="minor", detail={"error": repr(e)[:500]}))
+            return default
 
     def build_edges(self):
         from ..edges import xaccount
@@ -1823,15 +1827,15 @@ class Scan:
             tier_b = [c for c in self.collectors if (getattr(c, "tier", None) or "curated") in TIER_B]
             self.run_phase("collection:tier-a", tier_a)
             from ..discovery import evidence
-            tier_b = evidence.plan_tier_b(self, tier_b)       # evidence sweeps first, then what Tier B collects
+            tier_b = self._link_pass("evidence", lambda s: evidence.plan_tier_b(s, tier_b), tier_b)   # evidence sweeps first
             self.run_phase("collection:tier-b", tier_b)
-            evidence.finish(self)
+            self._link_pass("rotation", evidence.finish)
             self.run_phase("sweeps", [s for s in self.sweeps if getattr(s, "phase", "sweeps") == "sweeps"], kind="sweep")
             self.run_cloudtrail_phase()
             self._enter("edges")
             self.finalize_records()
             from ..audit.reconcile import discover_only
-            discover_only(self)                               # sightings nobody collected: discovered-only rows
+            self._link_pass("discovered_only", discover_only)  # sightings nobody collected: discovered-only rows
             self.build_edges()
             self.queue.stage("edges", "done")
             self._enter("audit")
@@ -1844,6 +1848,9 @@ class Scan:
             self.finished_at = utcnow()
             res = write_inventory(self, self.out_path)
             self.queue.stage("sealed", "done", {"content_sha256": res.get("content_sha256")})
+            if res.get("export_error"):
+                self.banners.append(f"EXPORT NOT WRITTEN: {res['export_error']}; the inventory is sealed")
+                self.export_path = None
             self.ephemeral_work = bool(self.recipients)      # it holds the same data in clear
             return res
         finally:

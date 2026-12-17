@@ -273,7 +273,7 @@ class ManagedBy(unittest.TestCase):
         bare = Rec("AWS::EC2::SecurityGroup", A, "sg-1", {"GroupName": "launch-wizard-9", "Description": "d"})
         out = L.compute(ix_of(bare))
         self.assertEqual(out.channels[bare.uid], "unknown")
-        self.assertIn("unknown (older than 90 days, no trail or Config)", named(out.labels[bare.uid], "channel:unknown")[0][3]["reason"])
+        self.assertIn("unknown: no creation field or creation event in what this scan read", named(out.labels[bare.uid], "channel:unknown")[0][3]["reason"])
 
 
 class EffectiveValues(unittest.TestCase):

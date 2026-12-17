@@ -32,7 +32,7 @@ from .guard import ReadOnlyViolation
 from .offline import OfflineViolation
 from .queue import WriterDied, canon_dumps, unit_key
 from .sessions import SessionRenewalFailed
-from .trail import reduce_log
+from .trail import reduce_log, reduce_lookup
 
 RENEWAL_FAILED = "SessionRenewalFailed"
 RENEWAL_RETRY = "SessionRenewalRetry"        # transient: this call moves on, the principal stays
@@ -557,6 +557,8 @@ class CallEngine:
                         merge_page(body, page)
                     if seen and not cut:            # the first page's token: random, and no longer true
                         body = {k: v for k, v in body.items() if not _TOKEN.fullmatch(k)}
+                if (svc, op) == ("cloudtrail", "LookupEvents"):     # free-form request data: reduced, never stored raw
+                    body = reduce_lookup(body, self.redactor)
                 pages = list(_CAPTURE.pages)
                 att.update(outcome="ok", error_code=None, error_message=None, error_kind=None,
                            http_status=(pages[-1]["http_status"] if pages else 200),

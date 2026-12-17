@@ -40,9 +40,13 @@ def _now() -> str:
 class Catalog:
     def __init__(self, directory=None):
         d = Path(directory or os.environ.get("CMAP_CATALOG") or "cloudmap-catalog")
-        d.mkdir(parents=True, exist_ok=True)
-        self.con = sqlite3.connect(d / "catalog.sqlite")
-        self.con.executescript(SCHEMA)
+        old = os.umask(0o077)           # every resource body lives here: 0700 / 0600, like the inventory
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            self.con = sqlite3.connect(d / "catalog.sqlite")
+            self.con.executescript(SCHEMA)
+        finally:
+            os.umask(old)
 
     def close(self):
         self.con.close()

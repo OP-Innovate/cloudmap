@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..edges._common import cfg
 from ._base import lab
 
-UNKNOWN = "unknown (older than 90 days, no trail or Config)"
+UNKNOWN = "unknown: no creation field or creation event in what this scan read"
 IAC = {"managed_by:cloudformation", "managed_by:control_tower"}
 
 

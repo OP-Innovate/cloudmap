@@ -21,6 +21,7 @@ from pathlib import Path
 
 from ..collectors.base import make_gap
 from ..store.diff import diff
+from ..store.output import encrypted_path
 from ..store.snapshots import Catalog
 from . import changefeed
 
@@ -44,20 +45,14 @@ def reconcile(cat, a: str, b: str) -> dict:
                               severity="minor", detail={"base": a, "scan": b}) for u in missed]}
 
 
-def _clean_types(path: Path, acct, region, types) -> set:
-    """Types of `types` whose collection in the re-collect inventory finished clean. No row: not collected, so not clean."""
-    import sqlite3
-    if not path.is_file():
-        return set()
-    con = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
-    try:
-        st = {}
-        for t, status in con.execute("SELECT resource_type, status FROM collection_attempt WHERE account_id=? AND region IN (?, 'global')",
-                                     (acct, region)):
-            st.setdefault(t, []).append(status)
-        return {t for t in types if st.get(t) and set(st[t]) <= {"ok", "ok_empty"}}
-    finally:
-        con.close()
+def _clean_types(rows, acct, region, types) -> set:
+    """Types of `types` whose collection in the re-collect scan finished clean (its collection_attempt rows, read in memory:
+    the sealed file may be encrypted). No row: not collected, so not clean."""
+    st = {}
+    for r in rows:
+        if r["account_id"] == acct and r["region"] in (region, "global"):
+            st.setdefault(r["resource_type"], []).append(r["status"])
+    return {t for t in types if st.get(t) and set(st[t]) <= {"ok", "ok_empty"}}
 
 
 def recollect_scan(opts, out_dir: Path):
@@ -74,17 +69,20 @@ def recollect_scan(opts, out_dir: Path):
         for (acct, region), types in sorted(by.items()):
             out_dir.mkdir(parents=True, exist_ok=True)
             out = out_dir / f"{acct}-{region}.cmap.sqlite"
-            out.unlink(missing_ok=True)                        # an older file must not pass for this run
+            (encrypted_path(out) if opts.encrypt_to else out).unlink(missing_ok=True)   # an older file must not pass for this run
             work = tempfile.mkdtemp(prefix="cmap-recollect-")      # fresh work DB: never replay an earlier run's answers
+            res = {}
             try:
-                code, _ = run_scan(dataclasses.replace(opts, out=str(out), work=f"{work}/w", resume=False, accounts=[acct],
+                code, res = run_scan(dataclasses.replace(opts, out=str(out), work=f"{work}/w", resume=False, accounts=[acct],
                                                        regions=[region], collectors=[], sweeps=[], plan=False,
                                                        extra_collectors=[c for c in cols if getattr(c, "type", None) in types]))
             except Exception:  # noqa: BLE001
                 code = 1
             finally:
                 shutil.rmtree(work, ignore_errors=True)
-            ok = _clean_types(out, acct, region, types) if code == 0 else set()
+            s = res.get("scan")
+            rows = (getattr(s, "coverage", None) or {}).get("collection_attempt", [])
+            ok = _clean_types(rows, acct, region, types) if code == 0 else set()
             stale += [(acct, region, t) for t in sorted(types - ok)]
         return stale
     return go
@@ -115,8 +113,12 @@ def main(argv=None) -> int:
         if a.mode == "full":
             prev = cat.resolve("latest") if cat.list() else None
             rc = cli.main(["scan", *rest])
-            out = cli.build_parser().parse_args(["scan", *rest]).out
-            if out and Path(out).is_file():
+            sa = cli.build_parser().parse_args(["scan", *rest])
+            out = sa.out
+            if out and sa.encrypt_to:
+                print(f"cloudmap: {encrypted_path(out)} is encrypted: not added to the catalog and not reconciled "
+                      f"(the catalog reads plaintext inventories)", file=sys.stderr)
+            elif out and Path(out).is_file():
                 new = cat.add(out)
                 if prev and prev != new:
                     print(json.dumps({"reconcile": {k: v for k, v in reconcile(cat, prev, new).items() if k != "gaps"}}))
@@ -142,7 +144,7 @@ def main(argv=None) -> int:
                                   lookup=lambda: changefeed.lookup_via_scan(opts),
                                   config_history=lambda: changefeed.config_via_scan(opts, history_targets(cat, base), since),
                                   recollect=recollect_scan(opts, Path(cat.con.execute("PRAGMA database_list").fetchone()[2]).parent / "recollect"))
-        print(json.dumps({k: v for k, v in res.items() if k != "gaps"}, sort_keys=True, default=str))
+        print(json.dumps(res, sort_keys=True, default=str))
         return 0
     finally:
         cat.close()

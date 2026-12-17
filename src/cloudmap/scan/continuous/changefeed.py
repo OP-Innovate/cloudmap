@@ -138,7 +138,8 @@ def _scan_feed(opts, source, done=None, **kw) -> Feed:
         back = min((e["eventTime"] for e in ev.values()), default=None)
         notices.append(f"TOO LARGE: {source} read events back to {back}; older changes are unknown, not absent"
                        if back else f"TOO LARGE: {source} read no events before its budget ended; the window is unknown")
-    return Feed(source, ev, notices, gaps, complete=not gaps and code == 0 and (done is None or done()))
+    cut = s is not None and any(a.get("truncated") for u in s.engine.ledger.values() for a in u.attempts or ())
+    return Feed(source, ev, notices, gaps, complete=not gaps and not cut and code == 0 and (done is None or done()))
 
 
 def org_trail_via_scan(opts, since, now) -> Feed:
@@ -184,6 +185,7 @@ def run_feed(cat, org_trail=None, lookup=None, recollect=None, config_history=No
     for src in (org_trail, lookup):
         if src and (not feeds or not feeds[-1].complete):
             feeds.append(src())
+    complete = bool(feeds) and feeds[-1].complete       # the last source tried decides: a fallback runs only after a failure
     if config_history:
         feeds.append(config_history())
     events = {k: v for f in feeds for k, v in f.events.items()}
@@ -193,7 +195,10 @@ def run_feed(cat, org_trail=None, lookup=None, recollect=None, config_history=No
         cat.con.executemany("INSERT OR IGNORE INTO feed VALUES (?,?,?,?,?)",
                             [(base, i, a, r, t) for (a, r, t), ids in scopes.items() for i in ids])
     stale = sorted(recollect(sorted(scopes)) or []) if recollect and scopes else []
+    if not complete:                                  # no source read the whole window: every scope may have changed
+        stale = sorted(set(stale) | {("*", "*", "*")})
     with cat.con:
         cat.con.executemany("INSERT OR REPLACE INTO stale VALUES (?,?,?,?)", [(base, *k) for k in stale])
-    return {"base": base, "stale": stale, "sources": [f.source for f in feeds], "events": len(events), "scopes": sorted(scopes),
+    return {"base": base, "complete": complete, "stale": stale, "sources": [f.source for f in feeds], "events": len(events),
+            "scopes": sorted(scopes),
             "notices": [n for f in feeds for n in f.notices], "gaps": [g for f in feeds for g in f.gaps]}

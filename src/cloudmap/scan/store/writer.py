@@ -488,7 +488,7 @@ def write_inventory(scan, out) -> dict:
         if rel not in edge_kinds:
             edge_kinds[rel] = ("reference", 0, f"relationship reported by the {item['extractor']} extractor")
         if e.dst_class:
-            dcls = e.dst_class
+            dcls = PH_CLASS.get(e.dst_class, e.dst_class)      # not_enumerable has no schema 1.0 class: stored as dangling
         elif d in records:
             dcls = "in_inventory"
         else:
@@ -516,7 +516,7 @@ def write_inventory(scan, out) -> dict:
             scan.coverage["gaps"].append({"kind": "unresolved_reference" if hard else "foreign_reference", "subject": d,
                                           "account": res_rows[s][4], "region": res_rows[s][6], "rtype": res_rows[d][7],
                                           "severity": "minor" if hard else "info", "call": None,
-                                          "detail": {"referenced_by": s, "rel": rel, "class": dcls, "reason": res_rows[d][15],
+                                          "detail": {"referenced_by": s, "rel": rel, "class": e.dst_class or dcls, "reason": res_rows[d][15],
                                                      **({"takeover_candidate": True} if (e.props or {}).get("takeover_candidate") else {})}})
     for o in getattr(scan, "observations", ()):
         if cid(o["call"]):
@@ -772,10 +772,15 @@ def _seal(rows, out: Path, scan_id: str, recipients=(), export: Path | None = No
         con.close()
         os.replace(tmp, out)
         con = sqlite3.connect(f"{out.resolve().as_uri()}?mode=ro&immutable=1", uri=True)
+    export_error = None
     if export:
-        write_output(export, export_lines(con, proto.REG), recipients)
+        try:                            # the inventory is sealed already: a failed export must not lose it
+            write_output(export, export_lines(con, proto.REG), recipients)
+        except Exception as e:  # noqa: BLE001
+            export_error = f"{type(e).__name__}: {e}"[:300]
     con.close()
-    return {"content_sha256": content, "state_sha256": state.hexdigest(), "counts": counts, "path": str(out)}
+    return {"content_sha256": content, "state_sha256": state.hexdigest(), "counts": counts, "path": str(out),
+            "export_error": export_error}
 
 
 def verify(path) -> list:

@@ -31,7 +31,7 @@ REGION = r"[a-z]{2}(?:-[a-z]+)+-[0-9]{1,2}"
 MAX_RAW = 256 * 1024 * 1024        # one log object, uncompressed (CloudTrail writes far smaller ones)
 KEEP = ("eventTime", "eventID", "eventSource", "eventName", "awsRegion", "recipientAccountId", "readOnly",
         "errorCode")               # errorCode: a refused call must not read as one that happened
-SESSION = re.compile(r"(:assumed-role/[^/]+/)(.*@.*)")
+SESSION = re.compile(r"(:assumed-role/[^/]+/)(.+)")      # any session name: e-mails, user names, free text
 
 
 @dataclass(frozen=True)
@@ -100,11 +100,31 @@ def refusal(scopes, op: str, params: dict | None) -> str | None:
     return "not a CloudTrail log object of a stored trail (D7: exact bucket, prefix and log key)"
 
 
+def fp_session(v, redactor):
+    """An ARN with its role session name (often an e-mail address) replaced by a keyed fingerprint."""
+    return SESSION.sub(lambda m: f"{m[1]}cmap-fp-{redactor.fp(m[2])}", v) if isinstance(v, str) else None
+
+
+def reduce_lookup(resp: dict, redactor) -> dict:
+    """A LookupEvents answer with each CloudTrailEvent reduced to observed.keep() (never request parameters, user agent,
+    source IP or session names) and Username / AccessKeyId dropped, before it is redacted and stored."""
+    from ..edges.observed import keep
+    out = []
+    for e in resp.get("Events") or []:
+        try:
+            rec = json.loads(e.get("CloudTrailEvent") or "{}")
+        except ValueError:
+            rec = {}
+        out.append({**{k: e[k] for k in ("EventId", "EventName", "EventSource", "EventTime", "ReadOnly", "Resources") if k in e},
+                    "CloudTrailEvent": json.dumps(keep(rec, redact=lambda v: fp_session(v, redactor)), default=str)})
+    return {**{k: v for k, v in resp.items() if k != "Events"}, "Events": out}
+
+
 def reduce_log(resp: dict, redactor) -> dict:
-    """The events of one log object, reduced to KEEP + resources + userIdentity type and ARN. Session names that are
-    e-mail addresses (Identity Center users) become keyed fingerprints."""
+    """The events of one log object, reduced to KEEP + resources + userIdentity type and ARN. Role session names
+    become keyed fingerprints."""
     def arn(v):
-        return SESSION.sub(lambda m: f"{m[1]}cmap-fp-{redactor.fp(m[2])}", v) if isinstance(v, str) else None
+        return fp_session(v, redactor)
 
     with contextlib.closing(resp["Body"]) as body:
         raw = gzip.GzipFile(fileobj=body).read(MAX_RAW + 1)

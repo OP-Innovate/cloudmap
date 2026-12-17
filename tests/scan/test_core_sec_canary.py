@@ -22,7 +22,26 @@ TEMPLATE = "arn:aws:iam::{account}:role/cloudmap-readonly"
 EXPECTED_RULES = {"sns.subscription_endpoint", "lambda.environment_value", "botocore.sensitive",
                   "cfn.parameter_value", "value.aws_access_key_id", "value.url_credentials"}
 CANARY_READS = {("sns", "ListSubscriptions"), ("lambda", "ListFunctions"), ("ecs", "DescribeTaskDefinition"),
-                ("cloudformation", "DescribeStacks"), ("sqs", "ListQueueTags")}
+                ("cloudformation", "DescribeStacks"), ("sqs", "ListQueueTags"), ("cloudtrail", "LookupEvents")}
+# a CloudTrail event (moto has no LookupEvents: served by a patch of moto's handler) carrying free-form request data
+CANARY_TRAIL = {"cloudtrail.request_parameters": "ct-rp-canary-5v8d", "cloudtrail.user_agent": "ct-ua-canary-3h7j",
+                "cloudtrail.session_name": "ct-sess-canary-8n2f", "cloudtrail.source_ip": "198.51.100.231"}
+TRAIL_EVENT_ID = "ct-canary-event-0001"
+
+
+def _lookup_events(account):
+    rec = {"eventID": TRAIL_EVENT_ID, "eventName": "PutParameter", "eventSource": "ssm.amazonaws.com", "readOnly": False,
+           "eventTime": "2026-01-02T00:00:00Z", "awsRegion": "us-east-1", "recipientAccountId": account,
+           "userAgent": f"aws-cli/2 {CANARY_TRAIL['cloudtrail.user_agent']}",
+           "sourceIPAddress": CANARY_TRAIL["cloudtrail.source_ip"],
+           "requestParameters": {"name": "/app/db", "value": CANARY_TRAIL["cloudtrail.request_parameters"]},
+           "userIdentity": {"type": "AssumedRole",
+                            "arn": f"arn:aws:sts::{account}:assumed-role/Ops/{CANARY_TRAIL['cloudtrail.session_name']}"}}
+
+    def handler(self):
+        return json.dumps({"Events": [{"EventId": TRAIL_EVENT_ID, "EventName": "PutParameter", "EventSource": "ssm.amazonaws.com",
+                                       "Username": CANARY_TRAIL["cloudtrail.session_name"], "CloudTrailEvent": json.dumps(rec)}]})
+    return handler
 NEVER_CALLED = {("secretsmanager", "GetSecretValue"), ("ssm", "GetParameter"), ("ssm", "GetParameters"),
                 ("ssm", "GetParametersByPath"), ("s3", "GetObject"), ("sqs", "ReceiveMessage"), ("dynamodb", "Scan"),
                 ("dynamodb", "Query"), ("dynamodb", "GetItem"), ("logs", "GetLogEvents"), ("logs", "FilterLogEvents"),
@@ -65,8 +84,12 @@ class TestCanaryGrep(unittest.TestCase):
         cmd = [env.PY, "-m", "cloudmap.scan", "scan", "--role-template", TEMPLATE, "--management-account",
                cls.info.management_account, "--regions", "us-east-1", "--endpoint-url", ep, "--json",
                "--org-key", "acme", "--secret-scan", "--export", str(OUT / "c.jsonl"), "--out", str(cls.out), "--work", str(cls.work)]
-        cls.p = subprocess.run(cmd, env=_env(estate.CANARY_TIERB_SERVICES), capture_output=True, text=True,
-                               timeout=1800, cwd=str(env.SCANNER))
+        cls.canaries.update(CANARY_TRAIL)
+        from unittest import mock
+        from moto.cloudtrail.responses import CloudTrailResponse
+        with mock.patch.object(CloudTrailResponse, "lookup_events", _lookup_events(estate.PROD), create=True):
+            cls.p = subprocess.run(cmd, env=_env(estate.CANARY_TIERB_SERVICES), capture_output=True, text=True,
+                                   timeout=1800, cwd=str(env.SCANNER))
         (OUT / "scan-log.txt").write_text(cls.p.stdout + "\n----\n" + cls.p.stderr)
 
     @classmethod
@@ -108,6 +131,7 @@ class TestCanaryGrep(unittest.TestCase):
         con.close()
         self.assertLessEqual(EXPECTED_RULES, rules, sorted(EXPECTED_RULES - rules))
         self.assertLessEqual(CANARY_READS, ok, sorted(CANARY_READS - ok))
+        self.assertIn(TRAIL_EVENT_ID, env.all_inventory_text(self.out))      # the CloudTrail event was read and kept (reduced)
 
     def test_secret_scan_found_the_planted_ones_and_every_output_says_it_ran(self):
         doc = json.loads(self.p.stdout.strip().splitlines()[-1])

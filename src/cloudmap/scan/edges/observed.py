@@ -16,6 +16,13 @@ NEW_EDGE_KINDS = [("assumed", "identity", 1, "principal was seen assuming the ro
                   ("called", "identity", 1, "principal was seen changing the resource (CloudTrail write event, observed)")]
 ASSUME = ("AssumeRole", "AssumeRoleWithWebIdentity", "AssumeRoleWithSAML")
 CREATE = re.compile(r"^(Create|RunInstances|Allocate)")
+
+
+def creates(event_name: str, rtype: str) -> bool:
+    """The event creates a resource of this type (CreateSecurityGroup -> AWS::EC2::SecurityGroup, RunInstances -> Instance,
+    CreateFunction20150331 -> Function). The other resources an event names (subnet, AMI, tagged resource) were not created."""
+    noun = "Instance" if event_name == "RunInstances" else re.sub(r"\d+$", "", CREATE.sub("", event_name))
+    return bool(noun) and rtype.rsplit("::", 1)[-1].lower() == noun.lower()     # CreateVpc -> AWS::EC2::VPC
 MAX_IDS = 5            # event ids kept per edge as evidence
 
 
@@ -48,7 +55,8 @@ def keep(rec: dict, extra_resources=None, redact=lambda s: s) -> dict:
             "eventName": rec.get("eventName"), "awsRegion": rec.get("awsRegion"),
             "recipientAccountId": rec.get("recipientAccountId") or ui.get("accountId"), "readOnly": rec.get("readOnly"),
             "resources": [{"type": r["type"], "name": redact(r["name"])} for r in res if r["name"]],
-            "userIdentity": {"type": ui.get("type"), "arn": redact(ui.get("arn"))}, "channel": channel_of(rec)}
+            "userIdentity": {"type": ui.get("type"), "arn": redact(ui.get("arn"))},
+            "channel": channel_of(rec) or rec.get("channel")}      # a record the engine already reduced keeps its channel
 
 
 def parse_lookup(result: dict, account: str, redact=lambda s: s) -> list[dict]:
@@ -59,11 +67,9 @@ def parse_lookup(result: dict, account: str, redact=lambda s: s) -> list[dict]:
             rec = json.loads(e.get("CloudTrailEvent") or "{}")
         except ValueError:
             rec = {}
-        rec.setdefault("eventID", e.get("EventId"))
-        rec.setdefault("eventName", e.get("EventName"))
-        rec.setdefault("eventSource", e.get("EventSource"))
-        rec.setdefault("eventTime", e.get("EventTime"))
-        rec.setdefault("recipientAccountId", account)
+        for k, v in (("eventID", e.get("EventId")), ("eventName", e.get("EventName")), ("eventSource", e.get("EventSource")),
+                     ("eventTime", e.get("EventTime")), ("recipientAccountId", account)):
+            rec[k] = rec.get(k) or v          # the engine's reduced record holds these keys as None when CloudTrail left them out
         out.append(keep(rec, e.get("Resources"), redact))
     return out
 
@@ -106,7 +112,8 @@ def compute(ix, events, unknown_channel=()):
         else:
             continue
         for dst in sorted({d for d in dsts if d}):
-            if dst in unknown_channel and ev.get("channel") and CREATE.match(ev.get("eventName") or "") and dst not in creators:
+            if dst in unknown_channel and ev.get("channel") and CREATE.match(ev.get("eventName") or "") and dst not in creators \
+                    and creates(ev["eventName"], ix.by_uid[dst].type):
                 creators[dst] = (ev["channel"], ev["eventID"], ev["eventTime"])
             if src and src != dst:
                 a = agg.setdefault((src, rel, dst), {"names": set(), "ids": [], "n": 0, "first": ev["eventTime"]})

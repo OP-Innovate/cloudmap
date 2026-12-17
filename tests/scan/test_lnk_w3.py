@@ -334,8 +334,9 @@ class SweepInScan(unittest.TestCase):
         self.assertEqual(code, 0)
         con = sqlite3.connect(d / "o.cmap.sqlite")
         import re
-        return con, mgmt, {t: re.sub(r"o-[a-z0-9]{10}|(vpc|subnet)-[0-9a-f]{8,}", "ID", repr(con.execute(f"SELECT {c} FROM {t} ORDER BY 1, 2, 3").fetchall()))
-                           for t, c in self.TABLES.items()}
+        norm = lambda r: re.sub(r"o-[a-z0-9]{10}|(vpc|subnet)-[0-9a-f]{8,}", "ID", repr(r))
+        return con, mgmt, {t: repr(sorted(norm(r) for r in con.execute(f"SELECT {c} FROM {t}")))     # sorted after the ids are
+                           for t, c in self.TABLES.items()}                                         # masked: moto ids are random
 
     def test_cloudtrail_events_become_observed_edges_and_off_changes_nothing(self):
         def events(mgmt):

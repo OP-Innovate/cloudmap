@@ -135,6 +135,7 @@ def plan_tier_b(scan, tier_b: list) -> list:
     scan.collectors.extend(new)
     scan.rotation = {"cycle": n, "probed": k, "services": sorted(probe), "promoted": sorted(prom),
                      "evidence": sorted(active - prom), "built": sorted(c.service for c in new),
+                     "not_probed": sorted(set(universe) - skip - set(want)),     # never asked this scan: unknown, not empty
                      "not_yet": sum(len(set(C.longtail_slice(universe, j, n)) - skip - prom) for j in range(k + 1, n)) if n else 0}
     return tier_b + new
 

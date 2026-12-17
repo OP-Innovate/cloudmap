@@ -9,14 +9,17 @@ Layout (recorded in deploy/iam/manifest.json):
   * the allow statements grant only the read actions of the allowlist universe (curated + the full Tier B
     universe + discovery) that SecurityAudit does not already grant. Each is an exact action, or a verb wildcard
     ``prefix:Verb*`` when the vendored SAR says every action it matches today is List/Read and not data plane
-    (``sar.json`` wildcard_safe) and no denied action matches it;
+    (``sar.json`` wildcard_safe). The explicit Deny takes the hard-denied reads back out of it, so all the files
+    belong together;
   * managed policies are limited to 6,144 non-whitespace characters, so the statements are packed into as many
     policies as needed, the explicit Deny first (``cloudmap-readonly.json``, continued in the next file when long);
   * gated calls (reports, Cloud Control deep sweep, Cost Explorer, Resource Explorer ListResources) and access
     calls are not granted here;
-  * the explicit Deny covers the IAM action of every hard-denied (service, op). ``s3:GetObject`` and
-    ``s3:ListBucket`` are denied everywhere except CloudTrail log keys (room for the W3 D7 exception; nothing
-    grants them in W1). ``kms:Decrypt`` is denied flatly.
+  * the explicit Deny covers the IAM action of every hard-denied (service, op). Three denies leave room for reading
+    the organization trail's logs (D7): ``s3:GetObject`` and ``s3:ListBucket`` except on CloudTrail log keys, and
+    ``kms:Decrypt`` except through S3 for data encrypted by a trail (the key id is not known here; CloudTrail's
+    encryption context is what ties the exception to a trail's key). Nothing here grants the three: the customer does,
+    on the one bucket and key, as the scan's PERMISSION REQUIRED notice names them.
 """
 from __future__ import annotations
 
@@ -33,8 +36,9 @@ SA_PATH = REPO / "tools" / "data" / "securityaudit.json"
 LIMIT = 6144                    # IAM managed policy size, whitespace not counted
 BUDGET = LIMIT - 144            # headroom for the account-specific edits customers make
 POLICY_NAME = "cloudmap-readonly"
-# D7 room: CloudTrail log objects are the only object keys the scanner may ever read (W3), so the Deny exempts them
+# D7: CloudTrail log objects are the only object keys the scanner may ever read, so the Deny exempts them
 TRAIL_OBJECT_ARN = "arn:*:s3:::*/AWSLogs/*/CloudTrail/*.json.gz"
+CONDITIONAL_DENY = {"s3:GetObject", "s3:ListBucket", "kms:Decrypt"}     # never granted here, not even by a wildcard
 TRAIL_PREFIXES = ["AWSLogs/*/CloudTrail/*", "*/AWSLogs/*/CloudTrail/*"]
 VERB = re.compile(r"^(BatchGet|Describe|Get|List|Lookup|Search)")
 
@@ -98,11 +102,11 @@ def plan() -> dict:
             not_granted.add(f"{svc}:{op} -> {action} ({level or 'no level in SAR'}"
                             + ("; SecurityAudit grants it)" if in_sa(action) else ")"))
 
-    deny = sorted({A.iam_action(s, o) for s, o in G.HARD_DENY} - {"s3:GetObject", "s3:ListBucket"})
-    conflicts = sorted(granted & (set(deny) | {"s3:GetObject", "s3:ListBucket"}))
+    deny = sorted({A.iam_action(s, o) for s, o in G.HARD_DENY} - CONDITIONAL_DENY)
+    conflicts = sorted(granted & (set(deny) | CONDITIONAL_DENY))
     if conflicts:
         raise SystemExit(f"granted actions that are also denied: {conflicts}")
-    is_denied = _matcher(deny + ["s3:GetObject", "s3:ListBucket"])
+    is_denied = _matcher(deny + sorted(CONDITIONAL_DENY))
     missing = sorted(a for a in granted if not in_sa(a))
 
     safe = A._data().get("wildcard_safe") or {}
@@ -115,7 +119,7 @@ def plan() -> dict:
     for (pfx, verb), acts in sorted(groups.items()):
         pattern = f"{pfx}:{verb}*"
         if verb and len(acts) > 1 and verb in safe.get(pfx, ()) \
-                and not any(fnmatch.fnmatchcase(d.lower(), pattern.lower()) for d in deny + ["s3:GetObject", "s3:ListBucket"]):
+                and not any(fnmatch.fnmatchcase(d.lower(), pattern.lower()) for d in CONDITIONAL_DENY):
             allow.append(pattern)
         else:
             allow.extend(acts)
@@ -126,12 +130,17 @@ def plan() -> dict:
 
 
 def deny_statements(deny: list[str]) -> list[dict]:
+    from cloudmap.scan.engine.sessions import TRAIL_CONTEXT, VIA_S3
     return [
         {"Sid": "DenyDataAndCredentialReads", "Effect": "Deny", "Action": deny, "Resource": "*"},
         {"Sid": "DenyObjectReadsExceptCloudTrailLogs", "Effect": "Deny", "Action": "s3:GetObject",
          "NotResource": TRAIL_OBJECT_ARN},
         {"Sid": "DenyObjectListingExceptCloudTrailLogs", "Effect": "Deny", "Action": "s3:ListBucket", "Resource": "*",
          "Condition": {"StringNotLike": {"s3:prefix": TRAIL_PREFIXES}}},
+        {"Sid": "DenyDecryptExceptThroughS3", "Effect": "Deny", "Action": "kms:Decrypt", "Resource": "*",
+         "Condition": {"StringNotLike": {"kms:ViaService": VIA_S3}}},
+        {"Sid": "DenyDecryptExceptCloudTrailData", "Effect": "Deny", "Action": "kms:Decrypt", "Resource": "*",
+         "Condition": {"Null": {TRAIL_CONTEXT: "true"}}},
     ]
 
 
@@ -181,12 +190,15 @@ def render(p: dict | None = None) -> dict[str, str]:
     manifest = {
         "attach": [sa["arn"]] + [n[:-5] for n in names],
         "layout": ("SecurityAudit plus the allowlist's read actions it lacks: exact actions, or prefix:Verb* where "
-                   "the vendored SAR says every matching action is List/Read and not data plane and no denied "
-                   "action matches. Split to stay under 6,144 characters per managed policy; the explicit Deny "
+                   "the vendored SAR says every matching action is List/Read and not data plane. The explicit "
+                   "Deny takes hard-denied reads back out of those wildcards: attach every file. Split to stay under 6,144 characters per managed policy; the Deny "
                    "comes first, over as many policies as it needs."),
         "getobject_deny": {"Action": "s3:GetObject", "NotResource": TRAIL_OBJECT_ARN,
-                           "note": "denied everywhere except CloudTrail log objects (room for D7 in W3)"},
+                           "note": "denied everywhere except CloudTrail log objects (D7)"},
         "listbucket_deny": {"Action": "s3:ListBucket", "Condition": {"StringNotLike": {"s3:prefix": TRAIL_PREFIXES}}},
+        "decrypt_deny": {"Action": "kms:Decrypt",
+                         "note": "denied unless S3 asks (kms:ViaService) for data encrypted by a CloudTrail trail "
+                                 "(encryption context aws:cloudtrail:arn); never granted here"},
         "sizes": {n: _size(d) for n, d in zip(names, pols)},
         "size_limit": LIMIT,
         "counts": {"allowlist_universe_pairs": p["universe"], "granted_read_actions": len(p["granted"]),

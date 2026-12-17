@@ -64,7 +64,7 @@ class TestCanaryGrep(unittest.TestCase):
         cls.out, cls.work = OUT / "c.cmap.sqlite", OUT / "c.work.sqlite"
         cmd = [env.PY, "-m", "cloudmap.scan", "scan", "--role-template", TEMPLATE, "--management-account",
                cls.info.management_account, "--regions", "us-east-1", "--endpoint-url", ep, "--json",
-               "--org-key", "acme", "--out", str(cls.out), "--work", str(cls.work)]
+               "--org-key", "acme", "--secret-scan", "--export", str(OUT / "c.jsonl"), "--out", str(cls.out), "--work", str(cls.work)]
         cls.p = subprocess.run(cmd, env=_env(estate.CANARY_TIERB_SERVICES), capture_output=True, text=True,
                                timeout=1800, cwd=str(env.SCANNER))
         (OUT / "scan-log.txt").write_text(cls.p.stdout + "\n----\n" + cls.p.stderr)
@@ -95,6 +95,7 @@ class TestCanaryGrep(unittest.TestCase):
     def test_zero_canary_hits_in_every_output(self):
         outputs = self._outputs()
         self.assertTrue(any(k.startswith("file:c.work") for k in outputs), sorted(outputs))
+        self.assertIn("file:c.jsonl", outputs)
         hits = [(label, where) for label, value in sorted(self.canaries.items()) for v in _variants(label, value)
                 for where, text in outputs.items() if v in text]
         self.assertEqual(hits, [])
@@ -107,6 +108,13 @@ class TestCanaryGrep(unittest.TestCase):
         con.close()
         self.assertLessEqual(EXPECTED_RULES, rules, sorted(EXPECTED_RULES - rules))
         self.assertLessEqual(CANARY_READS, ok, sorted(CANARY_READS - ok))
+
+    def test_secret_scan_found_the_planted_ones_and_every_output_says_it_ran(self):
+        doc = json.loads(self.p.stdout.strip().splitlines()[-1])
+        self.assertTrue([n for n in doc["notices"] if n["kind"] == "secret_finding"])
+        for where, text in self._outputs().items():
+            if where in ("log:stdout", "inventory:text", "file:c.jsonl", "file:c.cmap.sqlite", "file:c.work.sqlite"):
+                self.assertIn("SECRET SCAN ON", text, where)
 
     def test_hard_denied_reads_never_called(self):
         con = sqlite3.connect(f"file:{self.out}?mode=ro", uri=True)

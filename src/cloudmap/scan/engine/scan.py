@@ -46,6 +46,7 @@ from ..discovery import regions as regions_mod
 from ..discovery.org import OrgDiscovery, OrgEdges
 from ..discovery.regions import SCP_PROBE, ScpGate
 from ..edges.base import EdgeOut, ResourceIndex, ledger_coverage, load_extractors
+from ..store.output import encrypted_path, load_recipients
 from . import offline
 from .budget import COST_MAX_REQUESTS, TRAIL_MAX_BYTES, TRAIL_MAX_PAGES, BudgetSet, TimeBudget
 from .call import CallEngine
@@ -54,6 +55,7 @@ from .queue import WorkQueue, WriterDied
 from .ratelimit import CircuitBreaker, RateLimiter
 from .redact import Redactor
 from .sessions import SessionFactory, new_session, source_identity
+from .trail import trail_scopes
 
 TIER_RANK = {"curated": 0, "discovery": 1, "modeldriven": 2}
 TIER_B = ("modeldriven",)
@@ -139,6 +141,10 @@ class ScanOptions:
     plan: bool = False                     # --plan: org discovery, then print the planned calls; nothing else is called
     operator: str | None = None            # SourceIdentity cloudmap-<operator>-<run> (default: the OS user name)
     wall_clock: object = None              # tests: injected wall clock (aware datetime) for session renewal
+    # ADDED (W3)
+    encrypt_to: list = field(default_factory=list)    # age recipients: outputs are encrypted, the work DB is deleted
+    export: str | None = None              # JSON lines of every inventory row
+    secret_scan: bool = False              # engine/secretscan.py
 
     @property
     def gates(self) -> frozenset:
@@ -187,6 +193,7 @@ class ScopeCtx:
     regions = property(lambda s: list(s.run.regions_for.get(s.account, [])))
     gates = property(lambda s: s.run.opts.gates)
     budgets = property(lambda s: getattr(s.run, "budgets", None))
+    trails = property(lambda s: list(getattr(s.run, "trails", ())))      # engine.trail.TrailScope (CloudTrail phase)
     opts = property(lambda s: s.run.opts)
 
     def with_region(self, region):
@@ -476,7 +483,8 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
     else:                                  # --plan: a throw-away work DB, removed afterwards
         work = default_work_dir() / f"plan-{uuid.uuid4().hex[:12]}.work.sqlite"
     warnings = []
-    for what, p in (("work DB", work), ("output", Path(opts.out) if opts.out else None)):
+    for what, p in (("work DB", work), ("output", Path(opts.out) if opts.out else None),
+                    ("export", Path(opts.export) if opts.export else None)):
         if p is not None and on_drvfs(p):
             warnings.append(f"WARNING: {what} is on a Windows drive (drvfs): 0600 cannot be enforced here")
     d = work.parent
@@ -491,12 +499,13 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
             os.chmod(d, 0o700)
         except OSError:
             pass
-    od = Path(opts.out).expanduser().parent if opts.out else None
-    if od is not None and not od.exists():
-        try:
-            od.mkdir(parents=True, mode=0o700, exist_ok=True)
-        except OSError as e:
-            raise UnusableInput(f"cannot create the output directory {od}: {e}") from e
+    for p in (opts.out, opts.export):
+        od = Path(p).expanduser().parent if p else None
+        if od is not None and not od.exists():
+            try:
+                od.mkdir(parents=True, mode=0o700, exist_ok=True)
+            except OSError as e:
+                raise UnusableInput(f"cannot create the output directory {od}: {e}") from e
     return work, warnings
 
 
@@ -706,12 +715,24 @@ class Scan:
         self.res_redact: dict[tuple, tuple] = {}  # (collector name, types) -> resource pointer rules (spec redact)
         self.org_account: str | None = None       # the account Organizations was read from
         self.ephemeral_work = False
+        # ADDED (W3)
+        self.recipients: list = []                # age recipients (--encrypt-to)
+        self.out_path = self.export_path = None   # where the outputs really go (.age when encrypted)
+        self.trails: list = []                    # engine.trail.TrailScope, from the CloudTrail phase on
 
     # ------------------------------------------------------------ setup
     def setup(self):
         o = self.opts
         if o.endpoint_url and not offline.offline_enabled():
             raise RefusedCredentials("--endpoint-url is for tests only and requires CMAP_OFFLINE=1")
+        try:
+            self.recipients = load_recipients(o.encrypt_to)       # before anything is called or written
+        except ValueError as e:
+            raise UnusableInput(str(e)) from None
+        self.out_path, self.export_path = (
+            (encrypted_path(p) if self.recipients else Path(p)) if p else None for p in (o.out, o.export))
+        if self.export_path and self.out_path and self.export_path.resolve() == self.out_path.resolve():
+            raise UnusableInput("--export and --out are the same file")
         work, warnings = startup_checks(o)
         self.work_path = work
         self.ephemeral_work = bool(o.plan and not o.work)
@@ -724,6 +745,8 @@ class Scan:
             self.queue.set_meta("scan_id", self.scan_id)
             self.queue.set_meta("started_at", utcnow())
         self.started_at = self.queue.get_meta("started_at") or utcnow()
+        if o.secret_scan:
+            self.queue.set_meta("secret_scan", "SECRET SCAN ON: attempts hold findings as location and rule, never the value")
         key = os.environ.get("CMAP_FP_KEY")
         if key:
             fp_key = key.encode()
@@ -757,6 +780,7 @@ class Scan:
         self.breaker = CircuitBreaker()
         self.budgets = BudgetSet(TimeBudget(o.time_budget, clock=self.clock),
                                  {"cloudtrail": {"max_pages": o.trail_max_pages, "max_bytes": o.trail_max_bytes},
+                                  "trail_logs": {"max_bytes": o.trail_max_bytes},
                                   "cost_explorer": {"max_requests": o.cost_max_requests}})
         kill_after = o.kill_after
         if kill_after is None and offline.offline_enabled() and os.environ.get("CMAP_KILL_AFTER"):
@@ -765,6 +789,7 @@ class Scan:
         self.engine = CallEngine(self.factory, self.planner, self.queue, self.redactor, self.limiter, self.breaker,
                                  partition=self.partition, deadline=self.budgets.time.deadline, kill_after=kill_after,
                                  budgets=self.budgets, clock=self.clock)
+        self.engine.secret_scan = o.secret_scan
 
     def _make_guard(self, allow) -> Guard:
         """Guard-side gates (allow_reports, deep_cloudcontrol, cost_evidence) when the guard supports them."""
@@ -938,16 +963,14 @@ class Scan:
             from ..access.sso import SSOProvider
             try:
                 ps = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1",
-                                 cache_dir=o.sso_cache_dir).principals()
+                                 cache_dir=o.sso_cache_dir, readonly_role=o.role_template).principals()
             except Exception as e:  # noqa: BLE001  (never stop: the other principals still scan)
                 ps, msg = [], self.redactor.redact_text(str(e)[:300])
                 self.banners.append(f"SSO NOT READ: {type(e).__name__}: {msg}; scanned without SSO principals")
                 self.add_gap(make_gap("capture_gap", "sso|*|principals", severity="major",
                                       detail={"error": type(e).__name__, "message": msg,
                                               "meaning": "accounts only SSO reaches were not read: unknown, not empty"}))
-            self.planner.add(*ps)
-            if ps:
-                self.banners.append("sso principals: client-side read-only only (no session policy possible)")
+            self.planner.add(*ps)             # the banner names those that stay client-side only (banner_lines)
         if collect_caller:
             self.banners.append(f"collecting with the caller's own credentials ({kind}); read-only is enforced client-side")
 
@@ -960,7 +983,7 @@ class Scan:
                 parn = p.role_arn(acct)
             except Exception:  # noqa: BLE001
                 continue
-            if parn == arn:
+            if parn == arn or (not p.client_side_only and getattr(p, "chain_arn", None) == arn):
                 self.planner.drop(acct, p.id, rec.get("error_code") or "", rec.get("error_message") or "")
 
     def renewal_gaps(self) -> None:
@@ -1563,7 +1586,7 @@ class Scan:
 
     def run_cloudtrail_phase(self):
         """R8: CloudTrail reads run last, after configuration collection; the time budget drops this phase first.
-        W1 delivers the slot and the budgets (--trail-max-pages / --trail-max-bytes); readers come in W3."""
+        Only here are the log objects of stored trails readable (D7): `ctx.trails`, enforced by the guard."""
         trail = [s for s in self.sweeps if getattr(s, "phase", "sweeps") == "cloudtrail"]
         if not trail:
             self._enter("cloudtrail")
@@ -1580,7 +1603,13 @@ class Scan:
                                                              "history unknown, not empty"}))
             self.queue.stage("cloudtrail", "skipped", {"reason": "time budget"})
             return
-        self.run_phase("cloudtrail", trail, kind="sweep")
+        owner = {r.res.provider_id: r.ctx_account for r in self.pending if r.res.type == "AWS::S3::Bucket"}
+        self.trails = trail_scopes(list(self.engine.ledger.values()), owner, self.prepared)
+        self.guard.trails = tuple(self.trails)
+        try:
+            self.run_phase("cloudtrail", trail, kind="sweep")
+        finally:
+            self.guard.trails = ()
 
     def _link_pass(self, name, fn):
         try:
@@ -1667,11 +1696,16 @@ class Scan:
             if q is not None:
                 q.close()
             if self.ephemeral_work:
-                for suffix in ("", "-wal", "-shm", "-journal"):
-                    try:
-                        Path(str(self.work_path) + suffix).unlink()
-                    except OSError:
-                        pass
+                self._drop_work()
+
+    def _drop_work(self) -> None:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            p = Path(str(self.work_path) + suffix)
+            try:
+                p.unlink(missing_ok=True)
+            except OSError as e:
+                print(f"cloudmap: could not delete the work DB {p} ({e}): it is not encrypted, delete it by hand",
+                      file=sys.stderr)
 
     def plan_rows(self) -> dict:
         from . import guard as guard_mod
@@ -1694,14 +1728,14 @@ class Scan:
                 return
             gate = guard_mod.gate_of(svc, op)
             why = guard_mod.hard_denied(svc, op)
-            if why:
+            if gate == "cloudtrail_logs":
+                note = "only log objects of a trail DescribeTrails returned"
+            elif why:
                 note = f"refused: {why}"
             elif gate in guard_mod.GATES and not self.guard.gates.get(gate):
                 note = f"refused: needs {guard_mod.GATE_FLAGS[gate]}"
             elif gate == "active_index":
                 note = note or "only after ListIndexes shows an active, user-owned index in this Region"
-            elif gate == "cloudtrail_logs":
-                note = "refused in this build (CloudTrail log objects, W3)"
             elif (svc, op) not in self.guard.allow:
                 note = "refused: not in the compiled read-only allowlist"
             pr = (preds.get(acct) or {}).get("regions", {}).get(region if region != "global" else home)
@@ -1724,6 +1758,8 @@ class Scan:
                 arn = pr.role_arn(acct)
                 if arn.startswith("arn:"):
                     add(acct, "global", "sts", "AssumeRole", "access", note=f"into {arn}")
+                elif getattr(pr, "chain_arn", None):
+                    add(acct, "global", "sts", "AssumeRole", "access", note=f"into {pr.chain_arn} (SSO, if it trusts it)")
             add(acct, "global", "sts", "GetCallerIdentity", "access")
             add(acct, "global", "account", "ListRegions", "discovery")
             add(acct, home, "ec2", "DescribeRegions", "discovery", note="fallback when account:ListRegions fails")
@@ -1787,8 +1823,9 @@ class Scan:
             from ..store.writer import write_inventory
             self._enter("seal")
             self.finished_at = utcnow()
-            res = write_inventory(self, self.opts.out)
+            res = write_inventory(self, self.out_path)
             self.queue.stage("sealed", "done", {"content_sha256": res.get("content_sha256")})
+            self.ephemeral_work = bool(self.recipients)      # it holds the same data in clear
             return res
         finally:
             if self.progress:
@@ -1796,6 +1833,8 @@ class Scan:
             q = getattr(self, "queue", None)
             if q is not None:
                 q.close()
+            if self.ephemeral_work:
+                self._drop_work()
 
 
 def run_scan(opts: ScanOptions) -> tuple[int, dict]:

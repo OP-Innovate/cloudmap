@@ -11,15 +11,18 @@ Order of checks (the first that matches refuses):
   3. the compiled allowlist (collector, sweep and provider ``ops`` + ACCESS_OPS);
   4. write verbs, except WRITE_EXCEPTIONS and report starters behind --allow-reports;
   5. sts:AssumeRole only into ARNs from plan_assume.
+
+The one exception to 1 (D7): s3:GetObject and s3:ListObjectsV2 on the log objects of a stored trail, while
+``trails`` is set (the CloudTrail phase). engine/trail.py decides, on the parameters and again on the final URL.
 """
 from __future__ import annotations
 
 import functools
 import re
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import offline
+from . import offline, trail
 
 
 class ReadOnlyViolation(Exception):
@@ -191,7 +194,7 @@ SAR_EXCEPTIONS: dict[tuple[str, str], str] = {
     ("iam", "GenerateServiceLastAccessedDetails"): "report starter, only with --allow-reports (Read)",
     ("iam", "GenerateOrganizationsAccessReport"): "report starter, only with --allow-reports (Read)",
     ("accessanalyzer", "StartResourceScan"): "report starter, only with --allow-reports (Write)",
-    ("s3", "ListObjectsV2"): "D7: CloudTrail log keys in the CloudTrail phase only (W3); refused in W1 (data plane)",
+    ("s3", "ListObjectsV2"): "D7: CloudTrail log keys of a stored trail, CloudTrail phase only (data plane)",
 }
 # SAR marks these data plane, but they return names and endpoints only (no records, payloads or values)
 DATA_PLANE_METADATA: dict[tuple[str, str], str] = {
@@ -226,7 +229,7 @@ GATED_OPS: dict[tuple[str, str], str] = {
     **{k: "allow_reports" for k in REPORT_OPS},
     ("cloudcontrol", "GetResource"): "deep_cloudcontrol",
     ("resource-explorer-2", "ListResources"): "active_index",     # needs note_active_index(account, region)
-    ("s3", "ListObjectsV2"): "cloudtrail_logs",                   # D7 (W3): never in W1
+    **{k: "cloudtrail_logs" for k in trail.TRAIL_OPS},            # D7: only inside Guard.trails
 }
 GATED_SERVICES: dict[str, str] = {"ce": "cost_evidence"}
 COST_BUDGET_DEFAULT = 10
@@ -272,6 +275,7 @@ class Guard:
         self.cost_budget = int(gates.get("cost_budget", COST_BUDGET_DEFAULT))
         self.cost_used = 0
         self.active_indexes: set[tuple[str, str]] = set()
+        self.trails: tuple = ()      # engine.trail.TrailScope, set for the CloudTrail phase only
         self.allow = set(allow) | set(ACCESS_OPS)
         if self.allow_reports:
             self.allow |= set(REPORT_OPS)
@@ -322,7 +326,7 @@ class Guard:
                 return f"no active Resource Explorer index noted for account {account or '?'} in {region or '?'}"
             return None
         if gate == "cloudtrail_logs":
-            return "CloudTrail log objects only (D7, CloudTrail phase; not enabled in this build)"
+            return None              # check() asked engine/trail.py, with the parameters
         if not self.gates.get(gate):
             return f"gated call needs {GATE_FLAGS[gate]}"
         if gate == "cost_evidence" and consume:
@@ -335,7 +339,11 @@ class Guard:
     def check(self, service: str, op: str, params: dict | None = None, account: str | None = None,
               region: str | None = None, consume: bool = False) -> None:
         key = (service, op)
-        why = hard_denied(service, op, params)
+        if gate_of(service, op) == "cloudtrail_logs":
+            why = trail.refusal(self.trails, op, params)
+            why = why and f"{hard_denied(service, op) or 'gated'}; {why}"
+        else:
+            why = hard_denied(service, op, params)
         if why is None:
             why = self._gate_refusal(service, op, account, region, consume=False)
         if why is None and key not in self.allow:
@@ -359,12 +367,28 @@ class Guard:
                    region=_cmap_region, consume=True)
 
     def on_before_call(self, model, params, _cmap_account=None, _cmap_region=None, **kw):
-        self.check(model.service_model.service_name, model.name, account=_cmap_account, region=_cmap_region)
-        url = params.get("url", "")
+        svc, url = model.service_model.service_name, params.get("url", "")
+        self.check(svc, model.name, self._trail_request(url) if (svc, model.name) in trail.TRAIL_OPS else None,
+                   account=_cmap_account, region=_cmap_region)
         host = urlsplit(url).hostname or ""
         if not host.endswith(self.aws_hosts):
             if not (offline.offline_enabled() and (offline.host_is_local(url) or offline.in_moto_mock())):
                 raise ReadOnlyViolation(f"non-AWS host {host!r}")
+
+    def _trail_request(self, url: str) -> dict:
+        """Bucket and key (or prefix) of the final S3 URL, virtual-hosted or path style; {} for any other bucket."""
+        u = urlsplit(url)
+        path, query = unquote(u.path)[1:], parse_qs(u.query)
+        for t in self.trails:
+            b = t.bucket
+            if (u.hostname or "").startswith(b + ".s3"):
+                key = path
+            elif (path + "/").startswith(b + "/"):
+                key = path[len(b) + 1:]
+            else:
+                continue
+            return {"Bucket": b, "Key": key} if key else {"Bucket": b, "Prefix": (query.get("prefix") or [""])[0]}
+        return {}
 
     def install(self, events, account: str | None = None, region: str | None = None) -> None:
         bind = dict(_cmap_account=account, _cmap_region=region)

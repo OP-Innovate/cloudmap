@@ -15,7 +15,11 @@ depends on timing or arrival order, so two scans of the same responses print the
 """
 from __future__ import annotations
 
+import json
+
 from .budget import human_bytes
+from .redact import MARKER_PREFIX
+from .trail import TRAIL_OPS
 
 
 def iam_action(service: str, op: str) -> str:
@@ -83,7 +87,8 @@ def permission_notices(scan) -> list[dict]:
     sweep_names = {getattr(sw, "name", None) for sw in getattr(scan, "sweeps", [])}
     groups: dict[tuple, dict] = {}
     for u in sorted(ledger.values(), key=lambda u: (u.account_id, u.region, u.service, u.operation, u.params)):
-        if u.state != "done" or u.outcome != "denied" or u.collector in PROBE_COLLECTORS:
+        if u.state != "done" or u.outcome != "denied" or u.collector in PROBE_COLLECTORS \
+                or (u.service, u.operation) in TRAIL_OPS:        # trail_notices
             continue
         tried = {a.get("principal"): a.get("error_code") or "AccessDenied" for a in u.attempts
                  if a.get("outcome") == "denied" and a.get("principal")}
@@ -133,6 +138,61 @@ def permission_notices(scan) -> list[dict]:
                     "principals_tried": [{"principal": p, "error_code": c} for p, c in sorted(g["principals_tried"].items())],
                     "items": items, "types": types, "text": text})
     return out
+
+
+def trail_notices(scan) -> list[dict]:
+    """One line per trail whose S3 logs were denied (D7): S3 answers AccessDenied for a missing S3 permission and for
+    a refused decryption alike, so the line names everything the read needs, and the bucket's account."""
+    tried: dict[str, dict] = {}
+    for u in sorted(scan.engine.ledger.values(), key=lambda u: u.ukey):
+        if (u.service, u.operation) in TRAIL_OPS and u.outcome == "denied":
+            for a in u.attempts:
+                if a.get("outcome") == "denied" and a.get("principal"):
+                    tried.setdefault(json.loads(u.params).get("Bucket"), {}).setdefault(a["principal"], a.get("error_code"))
+    out = []
+    for t in getattr(scan, "trails", []):
+        if t.bucket not in tried:
+            continue
+        arn = f"arn:{scan.partition}:s3:::{t.bucket}"
+        need = [("s3:ListBucket", arn), ("s3:GetObject", f"{arn}/{t.base}*")]
+        if t.kms_key_id:
+            need.append(("kms:Decrypt", t.kms_key_id))
+        where = f"account {t.bucket_account}" if t.bucket_account else "the bucket's account (not seen in this scan)"
+        text = (f"PERMISSION REQUIRED: grant {', '.join(f'{a} on {r}' for a, r in need)} in {where}, to the principal "
+                f"that reads account {t.account} (bucket policy" + (" and key policy; decryption is only ever asked "
+                f"through S3" if t.kms_key_id else "") + f"); tried: {_principals(tried[t.bucket])}; cost: the S3 logs "
+                f"of trail {t.trail_arn} not read (activity unknown, not empty)")
+        out.append({"kind": "permission_required", "account": t.bucket_account or t.account,
+                    "action": ", ".join(a for a, _ in need), "resource": ", ".join(r for _, r in need),
+                    "resources": [r for _, r in need], "regions": [], "items": None, "types": [],
+                    "principals_tried": [{"principal": p, "error_code": c} for p, c in sorted(tried[t.bucket].items())],
+                    "text": text})
+    return out
+
+
+def secret_notices(scan) -> list[dict]:
+    """--secret-scan: what was checked, then one line per response with findings (location and rule, never a value)."""
+    if not scan.opts.secret_scan:
+        return []
+    out, total, unchecked = [], 0, 0
+    for u in sorted(scan.engine.ledger.values(), key=lambda u: (u.account_id, u.region, u.service, u.operation, u.params)):
+        if u.outcome != "ok" or not u.attempts:
+            continue
+        found = u.attempts[-1].get("secrets")
+        if found is None:             # answered from a work DB written without --secret-scan
+            unchecked += MARKER_PREFIX in json.dumps(u.body)
+            continue
+        if found:
+            total += len(found)
+            out.append({"kind": "secret_finding", "account": u.account_id, "region": u.region,
+                        "operation": f"{u.service}:{u.operation}", "params": u.params, "findings": found,
+                        "text": f"SECRET FOUND: account {u.account_id} Region {u.region} {u.service}:{u.operation} "
+                                f"{u.params}: " + ", ".join(f"{f['pointer']} ({f['rule']})" for f in found)})
+    text = (f"SECRET SCAN ON (--secret-scan): redacted values (user data, environment values, ...) were checked in "
+            f"memory: {total} finding(s), kept as location and rule, never the value; code was not read")
+    if unchecked:
+        text += f"; {unchecked} response(s) from the resumed work DB not checked (unknown, not clean)"
+    return [{"kind": "secret_scan", "account": None, "findings": total, "unchecked": unchecked, "text": text}] + out
 
 
 def unreachable_notices(scan) -> list[dict]:
@@ -262,7 +322,7 @@ def build_notices(scan) -> list[dict]:
     seen, out = set(), []
     extra = scp_notices(scan) + source_identity_notices(scan) + renewal_notices(scan) + \
         list(getattr(scan, "extra_notices", None) or [])
-    for n in sorted(permission_notices(scan) + unreachable_notices(scan), key=lambda n: (n["account"], n["action"], n["text"])) \
+    for n in secret_notices(scan) + sorted(permission_notices(scan) + trail_notices(scan) + unreachable_notices(scan), key=lambda n: (n["account"], n["action"], n["text"])) \
             + sorted(extra, key=lambda n: n["text"]) + sorted(budget_notices(gaps), key=lambda n: n["text"]):
         if n["text"] in seen:
             continue

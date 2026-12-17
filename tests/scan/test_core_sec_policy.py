@@ -52,7 +52,7 @@ class TestGeneratedPolicy(unittest.TestCase):
             self.assertLessEqual(len(re.sub(r"\s", "", json.dumps(doc))), 6144, n)
         self.assertEqual(self.manifest["attach"][0], "arn:aws:iam::aws:policy/SecurityAudit")
         self.assertEqual(sorted(self.manifest["attach"][1:]), sorted(n[:-5] for n in self.policies))
-        self.assertLessEqual(len(self.manifest["attach"]), 10, "default quota: 10 managed policies per role")
+        self.assertLessEqual(len(self.manifest["attach"]), 8, "default quota: 10 managed policies per role, 2 spare")
 
     def test_explicit_deny_covers_the_hard_deny_list(self):
         self.assertEqual(self.policies["cloudmap-readonly.json"]["Statement"][0]["Effect"], "Deny")
@@ -67,10 +67,12 @@ class TestGeneratedPolicy(unittest.TestCase):
         self.assertEqual(lst["Resource"], "*")
         self.assertIn("StringNotLike", lst["Condition"])
         for s in deny:
-            if _acts(s) not in (["s3:GetObject"], ["s3:ListBucket"]):
+            if _acts(s) not in (["s3:GetObject"], ["s3:ListBucket"], ["kms:Decrypt"]):
                 self.assertEqual(s.get("Resource"), "*")
                 self.assertNotIn("Condition", s)
-        self.assertIn("kms:Decrypt", denied)
+        self.assertEqual([s["Condition"] for s in deny if _acts(s) == ["kms:Decrypt"]],     # either one denies
+                         [{"StringNotLike": {"kms:ViaService": ["s3.*.amazonaws.com", "s3.*.amazonaws.com.cn"]}},
+                          {"Null": {"kms:EncryptionContext:aws:cloudtrail:arn": "true"}}])
 
     def test_allows_are_reads_only(self):
         allows = [a for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Allow" for a in _acts(s)]
@@ -78,6 +80,7 @@ class TestGeneratedPolicy(unittest.TestCase):
         self.assertEqual(len(allows), len(set(allows)))
         denied = [a for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Deny"
                   for a in _acts(s)]
+        conditional = {"s3:GetObject", "s3:ListBucket", "kms:Decrypt"}      # a wildcard would grant these
         safe = A._data()["wildcard_safe"]
         verb = re.compile(r"^[a-z0-9-]+:(BatchGet|Describe|Get|List|Lookup|Search)")
         for a in allows:
@@ -86,7 +89,7 @@ class TestGeneratedPolicy(unittest.TestCase):
                 pfx, _, v = a[:-1].partition(":")
                 self.assertTrue(a.endswith("*") and a.count("*") == 1, a)
                 self.assertIn(v, safe.get(pfx, ()), a)
-                self.assertFalse([d for d in denied if fnmatch.fnmatchcase(d.lower(), a.lower())], a)
+                self.assertFalse([d for d in conditional if fnmatch.fnmatchcase(d.lower(), a.lower())], a)
             else:
                 self.assertIn(A.action_level(a), A.READ_LEVELS, a)
                 self.assertNotIn(a, denied)

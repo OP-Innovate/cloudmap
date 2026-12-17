@@ -168,7 +168,7 @@ class TestGates(unittest.TestCase):
             with self.assertRaises(ReadOnlyViolation):
                 c.list_resources()
 
-    def test_cloudtrail_object_reads_refused_in_w1(self):
+    def test_s3_objects_refused_without_a_trail_scope(self):
         g = Guard({("s3", "ListObjectsV2"), ("s3", "GetObject")}, gates={k: True for k in G.GATES})
         self.assertFalse(g.is_allowed("s3", "ListObjectsV2"))
         self.assertFalse(g.is_allowed("s3", "GetObject"))

@@ -27,10 +27,12 @@ from botocore.exceptions import (BotoCoreError, ClientError, ConnectTimeoutError
 from botocore.paginate import PageIterator
 
 from ..collectors.base import Call, CallError
+from . import secretscan
 from .guard import ReadOnlyViolation
 from .offline import OfflineViolation
 from .queue import WriterDied, canon_dumps, unit_key
 from .sessions import SessionRenewalFailed
+from .trail import reduce_log
 
 RENEWAL_FAILED = "SessionRenewalFailed"
 RENEWAL_RETRY = "SessionRenewalRetry"        # transient: this call moves on, the principal stays
@@ -264,6 +266,7 @@ class CallEngine:
         self.budgets = budgets               # engine.budget.BudgetSet (source budgets); None = no source budgets
         self.scp = None                      # discovery.regions ScpGate once probes confirmed Region denies (W1 item 8)
         self._actions: dict = {}
+        self.secret_scan = False             # --secret-scan: findings (pointer, rule) join the last attempt
         self.stopped: BaseException | None = None   # set when the work-DB writer died: no further AWS calls
         self.outer_retries = outer_retries
         self.backoff = backoff if backoff is not None else float(os.environ.get("CMAP_BACKOFF", "0.25"))
@@ -448,9 +451,12 @@ class CallEngine:
         pages = final.get("pages", 0) if attempts else 0
         red_body = None
         if outcome == "ok":
-            red_body = self.redactor.redact(_jsonable(body), svc, op, om.output_shape if om is not None else None)
+            raw = _jsonable(body)
+            red_body = self.redactor.redact(raw, svc, op, om.output_shape if om is not None else None)
             if red_body is None:
                 red_body = {}
+            if self.secret_scan:
+                final["secrets"] = secretscan.scan(raw, red_body)
         u = mk("done", outcome, red_body, code, self.redactor.redact_text(msg), attempts, pages)
         if budget is not None:
             self._charge(budget, u)
@@ -492,7 +498,8 @@ class CallEngine:
 
     def _charge(self, budget, u: Unit) -> None:
         stopped = (u.attempts[-1].get("truncated") or "") if u.attempts else ""
-        budget.charge(u.pages, self._body_len(u.body), max(1, u.pages),
+        size = u.body["ContentLength"] if u.operation == "GetObject" and u.body else self._body_len(u.body)
+        budget.charge(u.pages, size, max(1, u.pages),
                       stopped=stopped.removeprefix("budget:") if stopped.startswith("budget:") else None)
 
     def _feed_breaker(self, bkey_op, bkey_svc, u: Unit, call: Call):
@@ -536,6 +543,8 @@ class CallEngine:
                     body = PageIterator.build_full_result(_Pages(client.get_paginator(pyname).paginate(**params), over))
                 else:
                     page = body = getattr(client, pyname)(**params)
+                    if op == "GetObject":           # a CloudTrail log (D7): reduced in memory, never stored raw
+                        page = body = reduce_log(body, self.redactor)
                     seen = set()
                     while (tok := next_token(page, om)) and not over(page):
                         name, value = tok

@@ -135,6 +135,7 @@ class SourceBudget:
 
 SOURCE_DEFAULTS = {   # source -> SourceBudget kwargs (overridden from ScanOptions)
     "cloudtrail": {"max_pages": TRAIL_MAX_PAGES, "max_bytes": TRAIL_MAX_BYTES},
+    "trail_logs": {"max_bytes": TRAIL_MAX_BYTES},     # S3 log objects: compressed bytes; one page per object
     "cost_explorer": {"max_requests": COST_MAX_REQUESTS},
 }
 # calls charged to a source even when the caller did not name it (defence in depth)

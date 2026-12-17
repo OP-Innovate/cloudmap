@@ -19,6 +19,8 @@ import sys
 import zlib
 from pathlib import Path
 
+from .output import export_lines, write_output
+
 HERE = Path(__file__).resolve()
 INVENTORY_LIB = HERE.parents[2] / "inventory"  # src/cloudmap/inventory: schema.sql, canon.py, proto.py, reader.py, catalog.json
 SCHEMA = Path(os.environ.get("CMAP_SCHEMA_SQL", INVENTORY_LIB / "schema.sql"))
@@ -701,7 +703,7 @@ def write_inventory(scan, out) -> dict:
         add("meta", k, v)
 
     # ------------------------------------------------------------ write + seal
-    return _seal(rows, out, scan.scan_id)
+    return _seal(rows, out, scan.scan_id, scan.recipients, scan.export_path)
 
 
 def _budget_json(scan, canon):
@@ -712,16 +714,20 @@ def _budget_json(scan, canon):
     return canon.dumps({"time_budget_s": scan.opts.time_budget}) if scan.opts.time_budget else None
 
 
-def _seal(rows, out: Path, scan_id: str) -> dict:
+def _seal(rows, out: Path, scan_id: str, recipients=(), export: Path | None = None) -> dict:
+    """With recipients the database is built in memory and only its ciphertext is written."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".building")
     if tmp.exists():
         tmp.unlink()
-    con = sqlite3.connect(tmp, isolation_level=None)
-    try:
-        os.chmod(tmp, 0o600)            # 0600 wherever the filesystem allows it (not on drvfs: banner warning)
-    except OSError:
-        pass
+    con = sqlite3.connect(":memory:" if recipients else tmp, isolation_level=None)
+    if recipients:
+        con.execute("PRAGMA temp_store=MEMORY")     # index builds must not spill plaintext to a temp file
+    else:
+        try:
+            os.chmod(tmp, 0o600)        # 0600 wherever the filesystem allows it (not on drvfs: banner warning)
+        except OSError:
+            pass
     con.execute("PRAGMA page_size=4096")
     con.execute("PRAGMA auto_vacuum=NONE")
     con.execute("PRAGMA journal_mode=DELETE")
@@ -756,8 +762,15 @@ def _seal(rows, out: Path, scan_id: str) -> dict:
                  ("sealed_by_sqlite", sqlite3.sqlite_version)):
         con.execute("INSERT INTO meta(key, value) VALUES (?, ?)", (k, v))
     con.execute("COMMIT")
+    if recipients:
+        write_output(out, [con.serialize()], recipients)
+    else:
+        con.close()
+        os.replace(tmp, out)
+        con = sqlite3.connect(f"{out.resolve().as_uri()}?mode=ro&immutable=1", uri=True)
+    if export:
+        write_output(export, export_lines(con, proto.REG), recipients)
     con.close()
-    os.replace(tmp, out)
     return {"content_sha256": content, "state_sha256": state.hexdigest(), "counts": counts, "path": str(out)}
 
 

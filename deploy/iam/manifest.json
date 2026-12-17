@@ -1,0 +1,145 @@
+{
+ "attach": [
+  "arn:aws:iam::aws:policy/SecurityAudit",
+  "cloudmap-readonly",
+  "cloudmap-readonly-2",
+  "cloudmap-readonly-3",
+  "cloudmap-readonly-4",
+  "cloudmap-readonly-5",
+  "cloudmap-readonly-6"
+ ],
+ "counts": {
+  "allow_entries": 1040,
+  "allow_wildcards": 367,
+  "allowlist_universe_pairs": 5629,
+  "deny_actions": 124,
+  "granted_read_actions": 5339,
+  "not_in_securityaudit": 3144
+ },
+ "getobject_deny": {
+  "Action": "s3:GetObject",
+  "NotResource": "arn:*:s3:::*/AWSLogs/*/CloudTrail/*.json.gz",
+  "note": "denied everywhere except CloudTrail log objects (room for D7 in W3)"
+ },
+ "layout": "SecurityAudit plus the allowlist's read actions it lacks: exact actions, or prefix:Verb* where the vendored SAR says every matching action is List/Read and not data plane and no denied action matches. Split to stay under 6,144 characters per managed policy; the explicit Deny is in the first policy.",
+ "listbucket_deny": {
+  "Action": "s3:ListBucket",
+  "Condition": {
+   "StringNotLike": {
+    "s3:prefix": [
+     "AWSLogs/*/CloudTrail/*",
+     "*/AWSLogs/*/CloudTrail/*"
+    ]
+   }
+  }
+ },
+ "not_granted": [
+  "apigateway:GetAccount -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetApiKeys -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetBasePathMappings -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetClientCertificate -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetClientCertificates -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetDomainName -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetDomainNameAccessAssociations -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetDomainNames -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetRestApis -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetSdkType -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetSdkTypes -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetUsagePlans -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigateway:GetVpcLinks -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetApi -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetApiMappings -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetApis -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetAuthorizers -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetDeployments -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetDomainName -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetDomainNames -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetIntegrations -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetModels -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetRoutes -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetStages -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetTags -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetVpcLink -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "apigatewayv2:GetVpcLinks -> apigateway:GET (not a read-named action: may authorise data access; SecurityAudit grants it)",
+  "applicationcostprofiler:GetReportDefinition -> applicationcostprofiler:GetReportDefinition (no level in SAR)",
+  "applicationcostprofiler:ListReportDefinitions -> applicationcostprofiler:ListReportDefinitions (no level in SAR)",
+  "bedrock-agent:GetVpcConfiguration -> bedrock:GetVpcConfiguration (no level in SAR)",
+  "bedrock-agent:ListVpcConfigurations -> bedrock:ListVpcConfigurations (no level in SAR)",
+  "cloudfront:ListDistributionsByOwnedResource -> cloudfront:ListDistributionsByOwnedResource (no level in SAR; SecurityAudit grants it)",
+  "cloudhsm:DescribeHsm -> cloudhsm:DescribeHsm (no level in SAR)",
+  "cloudhsm:DescribeLunaClient -> cloudhsm:DescribeLunaClient (no level in SAR)",
+  "cloudhsm:ListHapgs -> cloudhsm:ListHapgs (no level in SAR)",
+  "cloudhsm:ListHsms -> cloudhsm:ListHsms (no level in SAR)",
+  "cloudhsm:ListLunaClients -> cloudhsm:ListLunaClients (no level in SAR)",
+  "cloudwatch:DescribeAlarmContributors -> cloudwatch:DescribeAlarmContributors (no level in SAR; SecurityAudit grants it)",
+  "codecatalyst:GetSpace -> codecatalyst:GetSpace (no level in SAR)",
+  "codecatalyst:GetUserDetails -> codecatalyst:GetUserDetails (no level in SAR)",
+  "codecatalyst:ListSpaces -> codecatalyst:ListSpaces (no level in SAR)",
+  "connect:DescribeTestCase -> connect:DescribeTestCase (no level in SAR)",
+  "connect:GetTestCaseExecutionSummary -> connect:GetTestCaseExecutionSummary (no level in SAR)",
+  "connect:ListContactFlowAliases -> connect:ListContactFlowAliases (no level in SAR)",
+  "connect:ListReplicationFindings -> connect:ListReplicationFindings (no level in SAR)",
+  "connect:ListTestCaseExecutions -> connect:ListTestCaseExecutions (no level in SAR)",
+  "connect:ListTestCases -> connect:ListTestCases (no level in SAR)",
+  "connect:SearchTestCases -> connect:SearchTestCases (no level in SAR)",
+  "docdb:DescribeServerlessV2PlatformVersions -> rds:DescribeServerlessV2PlatformVersions (no level in SAR; SecurityAudit grants it)",
+  "ec2:DescribeMetricCategories -> ec2:DescribeMetricCategories (no level in SAR; SecurityAudit grants it)",
+  "ec2:DescribeNetworkingFlexCostAllocationPolicies -> ec2:DescribeNetworkingFlexCostAllocationPolicies (no level in SAR; SecurityAudit grants it)",
+  "ec2:DescribeNetworkingFlexCostAllocationPolicyAssociations -> ec2:DescribeNetworkingFlexCostAllocationPolicyAssociations (no level in SAR; SecurityAudit grants it)",
+  "ec2:GetNetworkingFlexCostAllocationPolicyVersions -> ec2:GetNetworkingFlexCostAllocationPolicyVersions (no level in SAR)",
+  "iotthingsgraph:DescribeNamespace -> iotthingsgraph:DescribeNamespace (no level in SAR)",
+  "iotthingsgraph:GetEntities -> iotthingsgraph:GetEntities (no level in SAR)",
+  "iotthingsgraph:GetFlowTemplate -> iotthingsgraph:GetFlowTemplate (no level in SAR)",
+  "iotthingsgraph:GetFlowTemplateRevisions -> iotthingsgraph:GetFlowTemplateRevisions (no level in SAR)",
+  "iotthingsgraph:GetNamespaceDeletionStatus -> iotthingsgraph:GetNamespaceDeletionStatus (no level in SAR)",
+  "iotthingsgraph:GetSystemInstance -> iotthingsgraph:GetSystemInstance (no level in SAR)",
+  "iotthingsgraph:GetSystemTemplate -> iotthingsgraph:GetSystemTemplate (no level in SAR)",
+  "iotthingsgraph:GetSystemTemplateRevisions -> iotthingsgraph:GetSystemTemplateRevisions (no level in SAR)",
+  "iotthingsgraph:SearchFlowTemplates -> iotthingsgraph:SearchFlowTemplates (no level in SAR)",
+  "iotthingsgraph:SearchSystemInstances -> iotthingsgraph:SearchSystemInstances (no level in SAR)",
+  "iotthingsgraph:SearchSystemTemplates -> iotthingsgraph:SearchSystemTemplates (no level in SAR)",
+  "keyspaces:GetKeyspace -> cassandra:Select (not a read-named action: may authorise data access)",
+  "keyspaces:GetTable -> cassandra:Select (not a read-named action: may authorise data access)",
+  "keyspaces:GetTableAutoScalingSettings -> cassandra:SelectMultiRegionResource (not a read-named action: may authorise data access)",
+  "keyspaces:ListKeyspaces -> cassandra:Select (not a read-named action: may authorise data access)",
+  "keyspaces:ListTables -> cassandra:Select (not a read-named action: may authorise data access)",
+  "keyspaces:ListTagsForResource -> cassandra:ListTagsForResource (no level in SAR)",
+  "keyspaces:ListTypes -> cassandra:Select (not a read-named action: may authorise data access)",
+  "lexv2-models:ListBotAnalyzerHistory -> lex:ListBotAnalyzerHistory (no level in SAR)",
+  "lightsail:GetProfile -> lightsail:GetProfile (no level in SAR)",
+  "lightsail:GetSubdomains -> lightsail:GetSubdomains (no level in SAR)",
+  "mediaconnect:ListTagsForGlobalResource -> mediaconnect:ListTagsForGlobalResource (no level in SAR; SecurityAudit grants it)",
+  "mediatailor:GetFunction -> mediatailor:GetFunction (no level in SAR)",
+  "mediatailor:ListFunctions -> mediatailor:ListFunctions (no level in SAR)",
+  "neptune:DescribeServerlessV2PlatformVersions -> rds:DescribeServerlessV2PlatformVersions (no level in SAR; SecurityAudit grants it)",
+  "rds:DescribeServerlessV2PlatformVersions -> rds:DescribeServerlessV2PlatformVersions (no level in SAR; SecurityAudit grants it)",
+  "s3:ListDirectoryBuckets -> s3:ListDirectoryBuckets (no level in SAR)",
+  "sagemaker:DescribeClusterOperation -> sagemaker:DescribeClusterOperation (no level in SAR; SecurityAudit grants it)",
+  "sagemaker:ListClusterOperations -> sagemaker:ListClusterOperations (no level in SAR; SecurityAudit grants it)",
+  "sso-admin:ListAccounts -> sso:ListAccounts (no level in SAR)"
+ ],
+ "not_granted_note": "allowlisted ops left out: SAR has no access level for them, it is not List/Read, or the IAM action is not read-named (it may also authorise data access)",
+ "size_limit": 6144,
+ "sizes": {
+  "cloudmap-readonly-2.json": 5992,
+  "cloudmap-readonly-3.json": 5984,
+  "cloudmap-readonly-4.json": 5997,
+  "cloudmap-readonly-5.json": 5976,
+  "cloudmap-readonly-6.json": 3361,
+  "cloudmap-readonly.json": 5992
+ },
+ "source": {
+  "sar": {
+   "botocore": "1.44.6",
+   "host": "servicereference.us-east-1.amazonaws.com",
+   "modified_max": 1797483724,
+   "sar_versions": [
+    "v1.5"
+   ]
+  },
+  "securityaudit": {
+   "source": "moto bundled AWS managed policy snapshot",
+   "update_date": "2026-09-30T20:27:08+00:00"
+  }
+ }
+}

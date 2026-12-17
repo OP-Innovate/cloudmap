@@ -25,14 +25,25 @@ class KmsKey(Curated):
     service = "kms"
     ops = ("ListKeys", "DescribeKey", "GetKeyPolicy", "GetKeyRotationStatus", "ListAliases")
 
+    def __init__(self):
+        self.arns = {}      # KeyId -> KeyArn from ListKeys, for a key whose DescribeKey is denied
+
     def list_calls(self, ctx):
         return [Call("kms", "ListKeys", {})]
+
+    def on_list_error(self, ctx, call, err):
+        if call.op != "DescribeKey":
+            return None
+        kid = call.params["KeyId"]      # denied: list the key from ListKeys, partial (managed or not is unknown)
+        k, res = self.new(ctx, kid, {"KeyId": kid, "Arn": self.arns.get(kid)}, arn=self.arns.get(kid), tags={})
+        return Emit(resources=[(k, res)], calls=[self.detail("DescribeKey", {"KeyId": kid}, k)])   # memoised denial -> partial
 
     def is_detail(self, call):
         return call.key is not None
 
     def on_list(self, ctx, call, body):
         if call.op == "ListKeys":
+            self.arns.update({k["KeyId"]: k.get("KeyArn") for k in body.get("Keys") or []})
             return Emit(calls=[Call("kms", "DescribeKey", {"KeyId": k["KeyId"]}, paginate=False) for k in body.get("Keys") or []])
         md = body.get("KeyMetadata") or {}
         if md.get("KeyManager") != "CUSTOMER" or md.get("KeyState") == "PendingDeletion":

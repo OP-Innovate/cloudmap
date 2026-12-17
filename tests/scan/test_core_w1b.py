@@ -631,7 +631,6 @@ class TestSessionRenewal(unittest.TestCase):
                              [(f"role:{self.ROLE}", "SessionRenewalFailed"), ("caller", None)])
             self.assertEqual(f.renewal_failures[0]["error_code"], "AccessDenied")
             self.assertIn((self.ACCT, f"role:{self.ROLE}"), planner.dropped)
-            self.assertEqual(planner.deny, {}, "a failed renewal is not a denial of the operation")
             fired = len(inj.fired)
             self.assertIsInstance(e.execute(ctx, Call("ec2", "DescribeRouteTables", {})), dict)
             self.assertEqual(e.ledger[ctx.current_ukey].attempts[0]["principal"], "caller")

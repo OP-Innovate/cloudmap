@@ -171,7 +171,7 @@ def _probes():
 class TestParallelDeterminism(unittest.TestCase):
     def test_parallel_scan_seals_like_a_serial_scan(self):
         """32 workers, 4 per (account, Region), seal the same inventory as one worker: records ordered by
-        (scope, Region, collector order, local order), the account-wide deny cache sees the canonical order."""
+        (scope, Region, collector order, local order)."""
         d = env.scratch("w1-par")
         with mock_aws():
             _, mgmt, accts = _estate(2)
@@ -190,7 +190,7 @@ class TestParallelDeterminism(unittest.TestCase):
         con = sqlite3.connect(d / "par.cmap.sqlite")
         denied = con.execute("SELECT count(*) FROM api_call WHERE account_id=? AND operation='DescribeSubnets' AND "
                              "error_kind='access_denied'", (accts[0],)).fetchone()[0]
-        self.assertEqual(denied, 1, "account-wide deny cache: the second Region pays no second denial")
+        self.assertEqual(denied, 2, "a denial is per request: every Region is asked")
         self.assertGreater(con.execute("SELECT count(*) FROM resource WHERE resource_type='AWS::EC2::Subnet'").fetchone()[0], 0)
         seqs = sorted(r.seq for r in b["scan"].pending if r.collector == "subnetprobe")
         self.assertTrue(all(len(s) == 4 and s[0] == scan_mod.SCOPE_RANK["regional"] for s in seqs), seqs[:3])

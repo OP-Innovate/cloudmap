@@ -10,7 +10,8 @@ W1 batch 2:
     chained session); `time_fetcher` injects the clock (tests). A failed renewal raises SessionRenewalFailed (never a
     denial of the operation being signed), is recorded in `renewal_failures`, and every listener in
     `renewal_listeners` is told, so the planner moves that principal's remaining calls to the next principal. Later
-    refreshes of a failed session fail at once, without calling AWS again."""
+    refreshes of a refused session fail at once, without calling AWS again; after a transient failure (network,
+    throttling) the principal stays and the renewal is tried again."""
 from __future__ import annotations
 
 import datetime as dt
@@ -54,12 +55,16 @@ class SessionRenewalFailed(Exception):
     """A role session could not be renewed. Raised from the credential refresh (botocore keeps the old credentials in
     the advisory window, and propagates this in the mandatory one); the engine never records it as a denial."""
 
-    def __init__(self, account: str, role_arn: str, code: str, message: str = ""):
+    def __init__(self, account: str, role_arn: str, code: str, message: str = "",
+                 final: bool = True):
         super().__init__(f"session renewal failed for {role_arn} in {account}: {code} {message}".strip())
         self.account, self.role_arn, self.code, self.message = account, role_arn, code, message
+        self.final = final            # False: a transient failure, the session is renewed later
 
 
 SOURCE_IDENTITY_DENIED = ("AccessDenied", "AccessDeniedException")
+RENEWAL_FINAL = SOURCE_IDENTITY_DENIED + ("ExpiredToken", "ExpiredTokenException")   # trying again cannot succeed
+RENEWAL_RETRY_S = 30.0         # after any other failure (network, throttling), STS is asked again this much later
 
 
 _SI_BAD = re.compile(r"[^\w+=,.@-]")
@@ -159,7 +164,7 @@ class SessionFactory:
         name = f"{self.scan_tag}"[:64]
         if len(name) < 2:
             name = "cloudmap"
-        state = {"si": bool(self.source_identity and with_source_identity), "renewals": 0, "failed": None}
+        state = {"si": bool(self.source_identity and with_source_identity), "renewals": 0, "failed": None, "retry_at": 0.0}
 
         def call(si: bool):
             self.assume_limit.acquire()          # 50/s across the scan (W1)
@@ -201,11 +206,14 @@ class SessionFactory:
                     "expiry_time": _iso(c["Expiration"])}
 
         def renew():
-            if state["failed"] is not None:      # never storm STS: a failed session stays failed
+            if state["failed"] is not None and (state["failed"].final or time.monotonic() < state["retry_at"]):
+                # never storm STS: a refused session stays failed
                 raise state["failed"]
             state["renewals"] += 1
             try:
-                return fetch()
+                md = fetch()
+                state["failed"] = None
+                return md
             except Exception as e:  # noqa: BLE001  (any failure: the session cannot be renewed)
                 code, msg = type(e).__name__, str(e)[:300]
                 if isinstance(e, ClientError):
@@ -213,8 +221,11 @@ class SessionFactory:
                     code, msg = err.get("Code") or code, (err.get("Message") or "")[:300]
                 elif isinstance(e, SessionRenewalFailed):
                     code, msg = e.code, e.message
-                fail = SessionRenewalFailed(account, role_arn, code, msg)
-                state["failed"] = fail
+                final = e.final if isinstance(e, SessionRenewalFailed) else code in RENEWAL_FINAL
+                fail = SessionRenewalFailed(account, role_arn, code, msg, final)
+                state["failed"], state["retry_at"] = fail, time.monotonic() + RENEWAL_RETRY_S
+                if not final:
+                    raise fail from None
                 rec = {"account_id": account, "role_arn": role_arn, "kind": kind, "owner": owner_id,
                        "error_code": code, "error_message": msg, "renewal": state["renewals"]}
                 with self.lock:

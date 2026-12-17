@@ -54,9 +54,9 @@ class TestGeneratedPolicy(unittest.TestCase):
         self.assertEqual(sorted(self.manifest["attach"][1:]), sorted(n[:-5] for n in self.policies))
         self.assertLessEqual(len(self.manifest["attach"]), 10, "default quota: 10 managed policies per role")
 
-    def test_explicit_deny_in_the_first_policy(self):
-        first = self.policies["cloudmap-readonly.json"]["Statement"]
-        deny = [s for s in first if s["Effect"] == "Deny"]
+    def test_explicit_deny_covers_the_hard_deny_list(self):
+        self.assertEqual(self.policies["cloudmap-readonly.json"]["Statement"][0]["Effect"], "Deny")
+        deny = [s for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Deny"]
         denied = {a for s in deny for a in _acts(s)}
         for svc, op in G.HARD_DENY:
             self.assertIn(A.iam_action(svc, op), denied, f"{svc}:{op}")
@@ -71,14 +71,12 @@ class TestGeneratedPolicy(unittest.TestCase):
                 self.assertEqual(s.get("Resource"), "*")
                 self.assertNotIn("Condition", s)
         self.assertIn("kms:Decrypt", denied)
-        self.assertNotIn("Deny", {s["Effect"] for n, d in self.policies.items() if n != "cloudmap-readonly.json"
-                                  for s in d["Statement"]})
 
     def test_allows_are_reads_only(self):
         allows = [a for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Allow" for a in _acts(s)]
         self.assertTrue(allows)
         self.assertEqual(len(allows), len(set(allows)))
-        denied = [a for s in self.policies["cloudmap-readonly.json"]["Statement"] if s["Effect"] == "Deny"
+        denied = [a for d in self.policies.values() for s in d["Statement"] if s["Effect"] == "Deny"
                   for a in _acts(s)]
         safe = A._data()["wildcard_safe"]
         verb = re.compile(r"^[a-z0-9-]+:(BatchGet|Describe|Get|List|Lookup|Search)")

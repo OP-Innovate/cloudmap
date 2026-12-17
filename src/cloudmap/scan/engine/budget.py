@@ -67,7 +67,8 @@ class TimeBudget:
 
 @dataclass
 class SourceBudget:
-    """Pages / bytes / requests budget of one source in one scope. Thread-safe; `charge` after each call."""
+    """Pages / bytes / requests budget of one source in one scope. Thread-safe; `would_exhaust` after each page,
+    `charge` after each call."""
     source: str
     account: str = ""
     region: str = ""
@@ -88,12 +89,24 @@ class SourceBudget:
                 return False
             return True
 
-    def charge(self, pages: int = 0, nbytes: int = 0, requests: int = 1) -> bool:
-        """Account for one finished call; returns False once the budget is spent (the source must stop)."""
+    def would_exhaust(self, pages: int, nbytes: int) -> str | None:
+        """Checked after every page of a running call: what its pages and bytes so far use up, or None."""
+        with self.lock:
+            for what, used, limit in (("pages", self.pages + pages, self.max_pages),
+                                      ("bytes", self.bytes + nbytes, self.max_bytes),
+                                      ("requests", self.requests + pages, self.max_requests)):
+                if limit is not None and used >= limit:
+                    return what
+        return None
+
+    def charge(self, pages: int = 0, nbytes: int = 0, requests: int = 1, stopped: str | None = None) -> bool:
+        """Account for one finished call; returns False once the budget is spent (the source must stop). `stopped`:
+        the budget that already ended this call before its last page."""
         with self.lock:
             self.pages += int(pages or 0)
             self.bytes += int(nbytes or 0)
             self.requests += int(requests or 0)
+            self.exhausted_by = self.exhausted_by or stopped
             if not self.exhausted_by:
                 if self.max_pages is not None and self.pages >= self.max_pages:
                     self.exhausted_by = "pages"

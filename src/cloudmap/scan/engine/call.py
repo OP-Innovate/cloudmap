@@ -1,14 +1,14 @@
 """The one call wrapper. Every AWS call of a scan goes through CallEngine.execute():
 
-  memoised lookup in the work queue -> circuit breaker -> time budget -> per-principal attempts (planner order,
-  deny cache) -> token bucket -> botocore paginator (pages merged) -> outcome classification -> outer retries on
+  memoised lookup in the work queue -> circuit breaker -> time budget -> per-principal attempts (planner order)
+  -> token bucket -> botocore paginator (pages merged) -> outcome classification -> outer retries on
   throttling -> capture-time redaction -> one idempotent commit -> operation ledger.
 
 It never raises for AWS-side problems: the collector receives a dict (ok) or a CallError.
 
 W1 batch 2: an SCP Region deny confirmed by a probe (`engine.scp`, discovery/regions.py) skips the calls it covers in
-that (account, Region) before any principal is tried (unit skipped, skip reason scp_denied_region), so a Region the
-org forbids never poisons the account-wide deny cache; probes themselves bypass the deny cache (`deny_cache=False`).
+that (account, Region) before any principal is tried (unit skipped, skip reason scp_denied_region).
+A denial is about the exact request only: every other Region, bucket, key or parameter is still asked.
 A role session that cannot be renewed (SessionRenewalFailed) is not a denial of the operation: that principal
 leaves the account's reach and the call moves on to the next principal, or ends as an error unit (a gap).
 """
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from dataclasses import dataclass, field
 from botocore import xform_name
 from botocore.exceptions import (BotoCoreError, ClientError, ConnectTimeoutError, EndpointConnectionError,
                                  NoCredentialsError, ParamValidationError, ReadTimeoutError, UnknownServiceError)
+from botocore.paginate import PageIterator
 
 from ..collectors.base import Call, CallError
 from .guard import ReadOnlyViolation
@@ -31,6 +33,7 @@ from .queue import WriterDied, canon_dumps, unit_key
 from .sessions import SessionRenewalFailed
 
 RENEWAL_FAILED = "SessionRenewalFailed"
+RENEWAL_RETRY = "SessionRenewalRetry"        # transient: this call moves on, the principal stays
 
 DENIED = {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "AuthorizationError",
           "UnauthorizedException", "Forbidden", "AuthorizationErrorException", "NotAuthorized",
@@ -113,8 +116,8 @@ def classify_exception(e: BaseException) -> dict:
         return {"outcome": "invalid", "code": "ParamValidationError", "message": str(e), "http_status": None,
                 "request_id": None, "error_kind": "validation"}
     if isinstance(e, SessionRenewalFailed):
-        return {"outcome": "error", "code": RENEWAL_FAILED, "message": str(e)[:500], "http_status": None,
-                "request_id": None, "error_kind": "expired_token"}
+        return {"outcome": "error", "code": RENEWAL_FAILED if e.final else RENEWAL_RETRY, "message": str(e)[:500],
+                "http_status": None, "request_id": None, "error_kind": "expired_token"}
     if isinstance(e, (ReadOnlyViolation, OfflineViolation)):
         return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
                 "request_id": None, "error_kind": "other"}
@@ -129,6 +132,48 @@ def classify_exception(e: BaseException) -> dict:
                 "request_id": None, "error_kind": "other"}
     return {"outcome": "error", "code": type(e).__name__, "message": str(e), "http_status": None,
             "request_id": None, "error_kind": "other"}
+
+
+_TOKEN = re.compile(r"(next_?(page_?)?)?(token|marker)|position", re.I)
+
+
+def next_token(page, om) -> tuple[str | None, object] | None:
+    """(input member, token) of the page after `page`, or None on the last page. The member is None when the request
+    has no field for it: the next page exists but cannot be asked for."""
+    if om is None or not isinstance(page, dict) or page.get("IsTruncated") is False:
+        return None
+    for k in getattr(om.output_shape, "members", ()):
+        if _TOKEN.fullmatch(k) and page.get(k) and isinstance(page[k], str):
+            names = {n.lower(): n for n in getattr(om.input_shape, "members", ())}
+            low = k.lower()
+            return names.get(low) or names.get(low.removeprefix("next")) or names.get(low.replace("page", "")), page[k]
+    return None
+
+
+class _Pages:
+    """A botocore PageIterator that ends early when `stop(page)` says so; build_full_result merges what it yields."""
+
+    def __init__(self, it, stop):
+        self._it, self._stop = it, stop
+
+    def __getattr__(self, name):
+        return getattr(self._it, name)
+
+    def __iter__(self):
+        for page in self._it:
+            yield page
+            if self._stop(page):
+                return
+
+
+def merge_page(body: dict, page: dict) -> None:
+    for k, v in page.items():
+        if isinstance(v, list) and isinstance(body.get(k), list):
+            body[k] = body[k] + v
+        elif isinstance(v, dict) and isinstance(body.get(k), dict) and k != "ResponseMetadata":
+            body[k] = {**body[k], **v}
+        elif body.get(k) is None:
+            body[k] = v
 
 
 def now_iso() -> str:
@@ -280,9 +325,7 @@ class CallEngine:
                               last.get("http_status"), (last.get("request_ids") or [None])[0])
 
     # ---- the wrapper
-    def execute(self, ctx, call: Call, collector=None, *, deny_cache: bool = True):
-        """`deny_cache=False` (SCP Region probes): every reaching principal is tried whatever the account-wide deny
-        cache says, and a denial is not cached (a Region-specific deny must not hide the op in other Regions)."""
+    def execute(self, ctx, call: Call, collector=None):
         if self.stopped is not None:
             raise WriterDied(f"scan stopped: {self.stopped!r}")
         svc, op = call.service, call.op
@@ -320,16 +363,13 @@ class CallEngine:
             u = mk(cached["state"], cached["outcome"], cached["body"], cached["error_code"], cached["error_message"],
                    cached["attempts"], cached["pages"], cached=True, sha=cached["body_sha256"])
             u.collector = cached["collector"]
-            self._feed_breaker(bkey_op, bkey_svc, u.outcome, u.error_code or "")
-            for a in u.attempts:
-                if a.get("outcome") == "denied" and deny_cache:
-                    self.planner.record_deny(a.get("principal"), svc, op, ctx.account, a.get("error_code"))
+            self._feed_breaker(bkey_op, bkey_svc, u, call)
             self._record(u)
             with self.stats.lock:
                 self.stats.cached += 1
             budget = self._budget(ctx, call, api_region)
             if budget is not None and u.state == "done":
-                budget.charge(u.pages, self._body_len(u.body), 1)
+                self._charge(budget, u)
             return self._result_of(u)
 
         # 2. circuit breaker
@@ -343,9 +383,9 @@ class CallEngine:
                     self.stats.skipped += 1
                 return self._to_error(tripped[0], "CircuitOpen", u.error_message)
 
-        # 2b. SCP Region deny confirmed by a probe: not called (it would be denied, and would poison the deny cache)
+        # 2b. SCP Region deny confirmed by a probe: not called (it would be denied)
         scp = self.scp
-        if scp is not None and deny_cache:
+        if scp is not None:
             why = scp.denies(ctx.account, client_region, self.sar_action(svc, op))
             if why:
                 u = mk("skipped", "denied", code="SCPDeniedRegion", msg=why, skip="scp_denied_region")
@@ -377,16 +417,13 @@ class CallEngine:
         final = None
         body = None
         boot = getattr(ctx, "include_bootstrap", False)
-        cands = self.planner.candidates(ctx.account, svc, op, boot) if deny_cache else \
-            list(self.planner.reach(ctx.account, boot))
+        cands = list(self.planner.reach(ctx.account, boot))
         if not cands:
-            dcode = self.planner.deny_code(ctx.account, svc, op) if deny_cache else None
             dropped = self.planner.dropped_in(ctx.account) if hasattr(self.planner, "dropped_in") else []
-            if dcode or not dropped:
-                final = {"outcome": "denied", "code": dcode or "NoPrincipal",
-                         "message": ("denied for every principal earlier in this scan (deny cache)" if dcode
-                                     else "no principal reaches this account"), "http_status": None,
-                         "request_id": None, "error_kind": "access_denied"}
+            if not dropped:
+                final = {"outcome": "denied", "code": "NoPrincipal",
+                         "message": "no principal reaches this account", "http_status": None, "request_id": None,
+                         "error_kind": "access_denied"}
             else:
                 final = {"outcome": "error", "code": RENEWAL_FAILED, "http_status": None, "request_id": None,
                          "message": "not read: the session of every principal for this account could not be renewed ("
@@ -394,16 +431,15 @@ class CallEngine:
                          "error_kind": "expired_token"}
         for principal, session in cands:
             att, body = self._attempt(principal, session, svc, op, dict(call.params or {}), call.paginate, client_region,
-                                      ctx.account, api_region, om)
+                                      ctx.account, api_region, om, budget)
             attempts.append(att)
             final = att
             if att["outcome"] == "denied":
-                if deny_cache:
-                    self.planner.record_deny(principal, svc, op, ctx.account, att.get("error_code"))
                 continue
-            if att.get("error_code") == RENEWAL_FAILED:      # not a denial: this principal's session is gone
-                if hasattr(self.planner, "drop"):
-                    self.planner.drop(ctx.account, principal.id, RENEWAL_FAILED, att.get("error_message") or "")
+            if att.get("error_kind") == "expired_token":      # not a denial: this principal's session is gone
+                if att["error_code"] in (RENEWAL_FAILED, "ExpiredToken", "ExpiredTokenException") \
+                        and hasattr(self.planner, "drop"):
+                    self.planner.drop(ctx.account, principal.id, att["error_code"], att.get("error_message") or "")
                 continue
             break
         outcome = final["outcome"] if attempts else final["outcome"]
@@ -417,7 +453,7 @@ class CallEngine:
                 red_body = {}
         u = mk("done", outcome, red_body, code, self.redactor.redact_text(msg), attempts, pages)
         if budget is not None:
-            budget.charge(pages, self._body_len(red_body), 1)
+            self._charge(budget, u)
         try:
             self._commit(u, red_body)
         except WriterDied as e:
@@ -426,7 +462,7 @@ class CallEngine:
         if red_body is not None:
             import hashlib
             u.body_sha256 = hashlib.sha256(canon_dumps(red_body).encode("utf-8", "surrogatepass")).hexdigest()
-        self._feed_breaker(bkey_op, bkey_svc, outcome, code or "")
+        self._feed_breaker(bkey_op, bkey_svc, u, call)
         self._record(u)
         with self.stats.lock:
             self.stats.executed += 1
@@ -454,14 +490,25 @@ class CallEngine:
 
     CONNECT_CODES = ("EndpointConnectionError", "UnknownService", "ConnectTimeoutError")
 
-    def _feed_breaker(self, bkey_op, bkey_svc, outcome, code):
+    def _charge(self, budget, u: Unit) -> None:
+        stopped = (u.attempts[-1].get("truncated") or "") if u.attempts else ""
+        budget.charge(u.pages, self._body_len(u.body), max(1, u.pages),
+                      stopped=stopped.removeprefix("budget:") if stopped.startswith("budget:") else None)
+
+    def _feed_breaker(self, bkey_op, bkey_svc, u: Unit, call: Call):
+        outcome, code = u.outcome, u.error_code or ""
+        last = u.attempts[-1] if u.attempts else {}
+        if last.get("error_kind") == "expired_token" or (
+                call.params and outcome in ("unavailable", "error") and 400 <= (last.get("http_status") or 0) < 500):
+            return        # about this session, or this one resource (a 4xx): says nothing about the operation
         if outcome == "opted_out":
             self.breaker.record(bkey_svc, "opted_out", code)
         elif code in self.CONNECT_CODES:
             self.breaker.open_now(bkey_svc, "unavailable", code)
         self.breaker.record(bkey_op, outcome, code)
 
-    def _attempt(self, principal, session, svc, op, params, paginate, client_region, account, api_region, om):
+    def _attempt(self, principal, session, svc, op, params, paginate, client_region, account, api_region, om,
+                 budget=None):
         started = now_iso()
         t0 = time.monotonic()
         att = {"principal": principal.id, "started_at": started, "retries": 0, "request_ids": [], "pages": 0}
@@ -469,18 +516,44 @@ class CallEngine:
         bucket = self.limiter.bucket(account, api_region, svc)
         for n in range(self.outer_retries + 1):
             _CAPTURE.pages = []
+            cut = None                      # why the last page was not reached
+            size = 0
+
+            def over(page) -> bool:
+                nonlocal cut, size
+                if budget is None:
+                    return False
+                size += self._body_len(_jsonable(page))
+                why = budget.would_exhaust(len(_CAPTURE.pages), size)
+                if why and next_token(page, om):
+                    cut = f"budget:{why}"
+                return bool(why)
             try:
                 client = self.factory.client(session, principal.id, svc, client_region, account=account)
                 bucket.acquire()
                 pyname = xform_name(op)
                 if paginate and client.can_paginate(pyname):
-                    body = client.get_paginator(pyname).paginate(**params).build_full_result()
+                    body = PageIterator.build_full_result(_Pages(client.get_paginator(pyname).paginate(**params), over))
                 else:
-                    body = getattr(client, pyname)(**params)
+                    page = body = getattr(client, pyname)(**params)
+                    seen = set()
+                    while (tok := next_token(page, om)) and not over(page):
+                        name, value = tok
+                        if client.can_paginate(pyname) or name is None or value in seen:
+                            cut = "repeated page token" if value in seen else "next page not requested"
+                            break
+                        seen.add(value)
+                        bucket.acquire()
+                        page = getattr(client, pyname)(**{**params, name: value})
+                        merge_page(body, page)
+                    if seen and not cut:            # the first page's token: random, and no longer true
+                        body = {k: v for k, v in body.items() if not _TOKEN.fullmatch(k)}
                 pages = list(_CAPTURE.pages)
                 att.update(outcome="ok", error_code=None, error_message=None, error_kind=None,
                            http_status=(pages[-1]["http_status"] if pages else 200),
                            pages=max(1, len(pages)))
+                if cut:
+                    att["truncated"] = cut
                 att["request_ids"] = [p["request_id"] for p in pages if p.get("request_id")]
                 att["retries"] += sum(int(p.get("retries") or 0) for p in pages)
                 bucket.on_success()
@@ -488,7 +561,8 @@ class CallEngine:
             except Exception as e:  # noqa: BLE001  (never stop: everything becomes an outcome)
                 c = classify_exception(e)
                 pages = list(_CAPTURE.pages)
-                att.update(outcome=c["outcome"], error_code=c["code"], error_message=c["message"],
+                att.update(outcome=c["outcome"], error_code=c["code"],
+                           error_message=self.redactor.redact_text(c["message"]),
                            error_kind=c["error_kind"], http_status=c["http_status"], pages=len(pages))
                 if c["request_id"]:
                     att["request_ids"] = [c["request_id"]]
@@ -500,7 +574,7 @@ class CallEngine:
                         self.stats.throttled_retries += 1
                     time.sleep(self.backoff * (2 ** n))
                     continue
-                if c["error_kind"] == "expired_token" and n == 0 and c["code"] != RENEWAL_FAILED:
+                if c["code"] in EXPIRED and n == 0:
                     att["retries"] += 1
                     continue
                 break

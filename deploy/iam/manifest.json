@@ -6,22 +6,25 @@
   "cloudmap-readonly-3",
   "cloudmap-readonly-4",
   "cloudmap-readonly-5",
-  "cloudmap-readonly-6"
+  "cloudmap-readonly-6",
+  "cloudmap-readonly-7",
+  "cloudmap-readonly-8",
+  "cloudmap-readonly-9"
  ],
  "counts": {
-  "allow_entries": 1040,
-  "allow_wildcards": 367,
+  "allow_entries": 1450,
+  "allow_wildcards": 314,
   "allowlist_universe_pairs": 5629,
-  "deny_actions": 124,
-  "granted_read_actions": 5339,
-  "not_in_securityaudit": 3144
+  "deny_actions": 276,
+  "granted_read_actions": 5280,
+  "not_in_securityaudit": 3092
  },
  "getobject_deny": {
   "Action": "s3:GetObject",
   "NotResource": "arn:*:s3:::*/AWSLogs/*/CloudTrail/*.json.gz",
   "note": "denied everywhere except CloudTrail log objects (room for D7 in W3)"
  },
- "layout": "SecurityAudit plus the allowlist's read actions it lacks: exact actions, or prefix:Verb* where the vendored SAR says every matching action is List/Read and not data plane and no denied action matches. Split to stay under 6,144 characters per managed policy; the explicit Deny is in the first policy.",
+ "layout": "SecurityAudit plus the allowlist's read actions it lacks: exact actions, or prefix:Verb* where the vendored SAR says every matching action is List/Read and not data plane and no denied action matches. Split to stay under 6,144 characters per managed policy; the explicit Deny comes first, over as many policies as it needs.",
  "listbucket_deny": {
   "Action": "s3:ListBucket",
   "Condition": {
@@ -121,12 +124,15 @@
  "not_granted_note": "allowlisted ops left out: SAR has no access level for them, it is not List/Read, or the IAM action is not read-named (it may also authorise data access)",
  "size_limit": 6144,
  "sizes": {
-  "cloudmap-readonly-2.json": 5992,
-  "cloudmap-readonly-3.json": 5984,
-  "cloudmap-readonly-4.json": 5997,
-  "cloudmap-readonly-5.json": 5976,
-  "cloudmap-readonly-6.json": 3361,
-  "cloudmap-readonly.json": 5992
+  "cloudmap-readonly-2.json": 5981,
+  "cloudmap-readonly-3.json": 5968,
+  "cloudmap-readonly-4.json": 5969,
+  "cloudmap-readonly-5.json": 5994,
+  "cloudmap-readonly-6.json": 5982,
+  "cloudmap-readonly-7.json": 5994,
+  "cloudmap-readonly-8.json": 5985,
+  "cloudmap-readonly-9.json": 4300,
+  "cloudmap-readonly.json": 5978
  },
  "source": {
   "sar": {

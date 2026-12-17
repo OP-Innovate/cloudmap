@@ -13,7 +13,7 @@ of one); session renewal failures move a principal's calls to the next one; spec
 
 Concurrency (W1): a pool of workers (default 32) runs *lane steps*. Collectors (and sweeps) that share a botocore
 service form one lane per account; a lane walks its scopes in the canonical order (org, global, then Regions sorted)
-one step at a time, so everything a service's calls share (account-wide deny cache, circuit breaker, memo) sees the
+one step at a time, so everything a service's calls share (circuit breaker, memo) sees the
 same order as a sequential scan. Lanes of different services share no state and run in parallel, at most
 `per_scope` (4) at once per (account, Region). Records get a deterministic seq (scope, Region, collector order,
 local order), never arrival order, so the sealed inventory does not depend on scheduling (R7).
@@ -471,9 +471,9 @@ def startup_checks(opts: ScanOptions) -> tuple[Path, list[str]]:
         raise UnusableInput(f"SQLite {'.'.join(map(str, sq))} is too old: cloudmap needs >= {'.'.join(map(str, MIN_SQLITE))}")
     if opts.work:
         work = Path(opts.work).expanduser()
-    elif opts.out:
+    elif opts.out and not opts.plan:       # --plan must not replace the work DB an interrupted scan left
         work = default_work_path(opts.out)
-    else:                                  # --plan without --out: a throw-away work DB, removed afterwards
+    else:                                  # --plan: a throw-away work DB, removed afterwards
         work = default_work_dir() / f"plan-{uuid.uuid4().hex[:12]}.work.sqlite"
     warnings = []
     for what, p in (("work DB", work), ("output", Path(opts.out) if opts.out else None)):
@@ -936,8 +936,15 @@ class Scan:
                                                o.external_id, rank=10))
         if o.sso_start_url:
             from ..access.sso import SSOProvider
-            prov = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1", cache_dir=o.sso_cache_dir)
-            ps = prov.principals()
+            try:
+                ps = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1",
+                                 cache_dir=o.sso_cache_dir).principals()
+            except Exception as e:  # noqa: BLE001  (never stop: the other principals still scan)
+                ps, msg = [], self.redactor.redact_text(str(e)[:300])
+                self.banners.append(f"SSO NOT READ: {type(e).__name__}: {msg}; scanned without SSO principals")
+                self.add_gap(make_gap("capture_gap", "sso|*|principals", severity="major",
+                                      detail={"error": type(e).__name__, "message": msg,
+                                              "meaning": "accounts only SSO reaches were not read: unknown, not empty"}))
             self.planner.add(*ps)
             if ps:
                 self.banners.append("sso principals: client-side read-only only (no session policy possible)")
@@ -1153,8 +1160,6 @@ class Scan:
                     and result.code not in ("BudgetExhausted", "SourceOverBudget"):
                 u = self.engine.ledger.get(ukey)
                 tried = [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else [])]
-                if not tried and self.planner is not None:      # answered from the deny cache: who was denied before
-                    tried = self.planner.tried(account, call.service, call.op)
                 self.add_gap(make_gap("source_unavailable", f"{account}|{call.region or region}|sweep:{name}",
                                       account=account, region=call.region or region, severity="major", call=ukey,
                                       detail={"source": name, "operation": f"{call.service}:{call.op}",
@@ -1249,10 +1254,9 @@ class Scan:
             self.in_scope = set(self.account_ids)
         return ctx
 
-    def _unit_tried(self, ukey, account, service, op) -> list:
+    def _unit_tried(self, ukey) -> list:
         u = self.engine.ledger.get(ukey) if ukey else None
-        tried = [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else []) if a.get("principal")]
-        return tried or (self.planner.tried(account, service, op) if self.planner else [])
+        return [(a.get("principal"), a.get("error_code")) for a in (u.attempts if u else []) if a.get("principal")]
 
     def _org_gap(self, d, op, tag, severity, meaning, account=None, extra=None) -> None:
         e = d.error_of(op)
@@ -1264,7 +1268,7 @@ class Scan:
         self.add_gap(make_gap("blind_access_denied" if e[2] == "denied" else "capture_gap",
                               f"{acct}|global|organizations:{op}#{tag}", account=acct, region="global",
                               severity=severity, call=e[4], detail=detail,
-                              principals_tried=self._unit_tried(e[4], acct, "organizations", op)))
+                              principals_tried=self._unit_tried(e[4])))
 
     def _guardrail_gaps(self, d) -> None:
         """SCPs (and other policy types) not readable: the guardrails are unknown, SCP effects not evaluated."""
@@ -1277,7 +1281,7 @@ class Scan:
                                           "outcome": outcome, "error_code": code, "scp_effects": "not evaluated",
                                           "meaning": f"{ptype} guardrails unknown: Region and action denies were not "
                                                      f"predicted (not assumed absent)"},
-                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListPolicies")))
+                                  principals_tried=self._unit_tried(ukey)))
         unread = sorted(pid for pid, p in d.policies.items() if p.get("read_status") not in (None, "ok"))
         if unread:
             first = d.policies[unread[0]]
@@ -1288,8 +1292,7 @@ class Scan:
                                           "error_code": first.get("error_code"), "scp_effects": "not evaluated",
                                           "meaning": "policy content unknown: SCP effects not evaluated for the "
                                                      "accounts below these policies"},
-                                  principals_tried=self._unit_tried(first.get("call"), acct, "organizations",
-                                                                    "DescribePolicy")))
+                                  principals_tried=self._unit_tried(first.get("call"))))
         if d.target_errors:
             pid0 = sorted(d.target_errors)[0]
             outcome, code, ukey = d.target_errors[pid0]
@@ -1300,7 +1303,7 @@ class Scan:
                                           "policies": sorted(d.target_errors), "error_code": code,
                                           "scp_effects": "not evaluated",
                                           "meaning": "policy attachments unknown: SCP effects not evaluated"},
-                                  principals_tried=self._unit_tried(ukey, acct, "organizations", "ListTargetsForPolicy")))
+                                  principals_tried=self._unit_tried(ukey)))
 
     def account_state(self, acct):
         if not self.org or acct not in self.org.accounts:
@@ -1446,10 +1449,11 @@ class Scan:
         return out
 
     def scp_regions(self) -> None:
-        """Predict Region denies from the stored SCPs (aws:RequestedRegion), probe once per (policy chain, Region) with
-        ec2:DescribeRegions in that Region (the lowest account id of the chain; a control call in a Region the chain
-        allows tells an SCP deny from a missing IAM permission), and hand confirmed denies to the engine, which skips
-        the calls they cover (scp_denied_region gap naming the policy ARN). Inconclusive probes change nothing."""
+        """Predict Region denies from the stored SCPs (aws:RequestedRegion), probe once per (policy chain, Region), or
+        per account when the deny has other conditions, with ec2:DescribeRegions in that Region (the lowest account id; a
+        control call in a Region the chain allows tells an SCP deny from a missing IAM permission), and hand
+        confirmed denies to the engine, which skips the calls they cover (scp_denied_region gap naming the policy ARN).
+        Inconclusive probes change nothing."""
         preds = self.scp_predictions(lambda a: self.regions_for.get(a, []))
         groups: dict[tuple, list] = {}
         for acct in sorted(self.prepared):
@@ -1463,9 +1467,11 @@ class Scan:
                 self.scp_status[(acct, r)] = st
                 if rp and pred in ("DENY", "PARTIAL", "CONDITIONAL") and \
                         any(regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"] + rp["conditional"]):
-                    groups.setdefault((p["chain_key"], r), []).append(acct)
+                    # a deny with other conditions (aws:PrincipalArn, ...) may spare one account: each is probed
+                    sure = any(regions_mod.covers(x, regions_mod.PROBE_ACTION) for _, x in rp["statements"])
+                    groups.setdefault((p["chain_key"], r, "" if sure else acct), []).append(acct)
         gate = ScpGate()
-        for (ck, r), accts in sorted(groups.items()):
+        for (ck, r, own), accts in sorted(groups.items()):
             rep_acct = accts[0]
             res = self._scp_probe(rep_acct, r, preds[rep_acct])
             self.scp_probes.append({"chain_key": ck, "region": r, "account": rep_acct, "accounts": list(accts), **res})
@@ -1478,8 +1484,11 @@ class Scan:
                     continue
                 rp = preds[a]["regions"][r]
                 ents = [{"policy_id": pid, "arn": (self.org.policies.get(pid) or {}).get("arn"), "statement": x}
-                        for pid, x in rp["statements"] + rp["conditional"]
+                        for pid, x in (rp["conditional"] if own else rp["statements"])
                         if regions_mod.covers(x, regions_mod.PROBE_ACTION)]
+                if own and len(ents) > 1:       # which of them denied is unknown: skip nothing, every call is asked
+                    st["scp_denied"] = None
+                    continue
                 gate.add(a, r, ents)
                 arns = sorted({e["arn"] or e["policy_id"] for e in ents})
                 blind = any(regions_mod.denies_everything(e["statement"]) for e in ents)
@@ -1506,8 +1515,8 @@ class Scan:
         base = ScopeCtx(self, acct, region, SCP_PROBE, seq_base=(SCOPE_RANK["discovery"], region, -2))
         ctrl, control_region = None, (allowed[0] if allowed else None)
         if control_region:
-            ctrl = self.engine.execute(base.with_region(control_region), call, SCP_PROBE, deny_cache=False)
-        r = self.engine.execute(base, call, SCP_PROBE, deny_cache=False)
+            ctrl = self.engine.execute(base.with_region(control_region), call, SCP_PROBE)
+        r = self.engine.execute(base, call, SCP_PROBE)
         ukey = base.current_ukey
         if not isinstance(r, CallError):
             status = "ok"
@@ -1525,7 +1534,7 @@ class Scan:
         return {"status": status, "ukey": ukey, "error_code": r.code if isinstance(r, CallError) else None,
                 "control_region": control_region,
                 "control": None if ctrl is None else ("ok" if not isinstance(ctrl, CallError) else ctrl.code),
-                "tried": self._unit_tried(ukey, acct, *regions_mod.PROBE)}
+                "tried": self._unit_tried(ukey)}
 
     def _scp_counts(self, preds) -> None:
         """region_status scp_*_actions: how many allowlisted actions the prediction denies / allows / leaves

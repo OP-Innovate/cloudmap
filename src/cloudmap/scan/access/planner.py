@@ -1,5 +1,6 @@
-"""The access planner: reach map (principal x account via sts:GetCallerIdentity), ranking, per-call fallback on
-AccessDenied with a deny cache per (principal, service:action, account), and access_path rows as the report."""
+"""The access planner: reach map (principal x account via sts:GetCallerIdentity), ranking, and access_path rows as
+the report. The engine tries the reaching principals in rank order on every call: a denial says nothing about any other
+request, so none is remembered here (an exact repeat is answered by the engine's stored unit)."""
 from __future__ import annotations
 
 import threading
@@ -16,7 +17,6 @@ class Planner:
         self.lock = threading.RLock()
         self.reach_map: dict[str, list] = {}          # account -> [(principal, session)] in rank order
         self.failures: dict[tuple, AccessFailure] = {}  # (account, principal id) -> failure
-        self.deny: dict[tuple, str] = {}              # (principal id, service:op, account) -> error code
         self.paths: dict[tuple, dict] = {}            # (account, role_arn) -> access_path row
         self.used: dict[tuple, int] = {}              # (account, principal id) -> successful calls
         self.dropped: dict[tuple, dict] = {}          # (account, principal id) -> why it left the reach map (renewal)
@@ -122,30 +122,6 @@ class Planner:
         with self.lock:
             return sorted((pid, d) for (a, pid), d in self.dropped.items() if a == account)
 
-    # ---- per call
-    def candidates(self, account: str, service: str, op: str, include_bootstrap: bool = False) -> list:
-        reached = self.reach(account, include_bootstrap)
-        with self.lock:
-            return [(p, s) for p, s in reached if (p.id, f"{service}:{op}", account) not in self.deny]
-
-    def record_deny(self, principal, service: str, op: str, account: str, code: str | None) -> None:
-        pid = principal if isinstance(principal, str) else principal.id
-        with self.lock:
-            self.deny[(pid, f"{service}:{op}", account)] = code or "AccessDenied"
-
-    def deny_code(self, account: str, service: str, op: str) -> str | None:
-        with self.lock:
-            for (pid, act, acct), code in sorted(self.deny.items()):
-                if acct == account and act == f"{service}:{op}":
-                    return code
-        return None
-
-    def tried(self, account: str, service: str, op: str) -> list:
-        """Principals tried and their deny codes (for gap explanations)."""
-        with self.lock:
-            return sorted((pid, code) for (pid, act, acct), code in self.deny.items()
-                          if acct == account and act == f"{service}:{op}")
-
     def reachability(self, account: str) -> str:
         if self.reach(account):
             return "ok"
@@ -167,8 +143,6 @@ class Planner:
         return "error"
 
     def report(self) -> dict:
-        """Reach matrix and deny cache: an access report in its own right."""
+        """Reach matrix: an access report in its own right."""
         with self.lock:
-            return {"reach": {a: [p.id for p, _ in v] for (a, inc), v in sorted(self.reach_map.items()) if not inc},
-                    "denies": [{"principal": p, "action": act, "account": a, "code": c}
-                               for (p, act, a), c in sorted(self.deny.items())]}
+            return {"reach": {a: [p.id for p, _ in v] for (a, inc), v in sorted(self.reach_map.items()) if not inc}}

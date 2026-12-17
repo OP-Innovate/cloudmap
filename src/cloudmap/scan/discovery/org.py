@@ -4,6 +4,10 @@ DescribeOrganization -> ListRoots -> ListOrganizationalUnitsForParent / ListAcco
 ListAccounts (all states) -> ListPolicies per enabled type -> DescribePolicy + ListTargetsForPolicy ->
 ListDelegatedAdministrators (+ ListDelegatedServicesForAccount) -> ListAWSServiceAccessForOrganization ->
 ListTagsForResource per account. Falls back to a standalone account when Organizations is not in use or denied.
+Partial access (W1 item 9) is kept, never fatal: a denied ListPolicies is remembered per policy type
+(`policy_list_errors`), a denied DescribePolicy leaves an org_policy row with read_status 'denied' (its targets are
+still listed), a failed ListTargetsForPolicy is remembered (`target_errors`); the scan turns these into guardrail gaps
+and an UNKNOWN SCP prediction.
 Produces the org_* rows, the AWS::Organizations::{Account,OrganizationalUnit,Policy} resources and the
 member_of / policy_attached edges.
 """
@@ -50,7 +54,10 @@ class OrgDiscovery:
         self.trusted: list[dict] = []
         self.parent_of: dict[str, str] = {}
         self.policy_types: set[str] = set()
-        self.errors: list[tuple] = []
+        self.errors: list[tuple] = []            # (op, params, outcome, code, unit key)
+        self.summaries: dict[str, dict] = {}     # policy id -> ListPolicies summary (Arn, Name, Type, AwsManaged)
+        self.policy_list_errors: dict[str, tuple] = {}   # policy type -> (outcome, code, unit key)
+        self.target_errors: dict[str, tuple] = {}        # policy id -> (outcome, code, unit key)
 
     # ------------------------------------------------------------ collector protocol
     def enumerate(self, ctx):
@@ -60,12 +67,16 @@ class OrgDiscovery:
         op = call.op
         ukey = getattr(ctx, "current_ukey", None)
         if isinstance(result, CallError):
-            self.errors.append((op, call.params, result.outcome, result.code))
+            self.errors.append((op, call.params, result.outcome, result.code, ukey))
             if op == "DescribeOrganization":
                 self.mode_error = result
                 self.standalone_reason = result.code or result.outcome
-            if op == "ListAccounts" and not self.accounts:
-                pass
+            elif op == "ListPolicies":
+                self.policy_list_errors[call.params.get("Filter", "")] = (result.outcome, result.code, ukey)
+            elif op == "DescribePolicy":
+                return self._policy_not_read(call.params["PolicyId"], result, ukey)
+            elif op == "ListTargetsForPolicy":
+                self.target_errors[call.params["PolicyId"]] = (result.outcome, result.code, ukey)
             return Emit()
         h = getattr(self, "_on_" + op, None)
         return h(ctx, call, result, ukey) if h else Emit()
@@ -159,8 +170,19 @@ class OrgDiscovery:
         calls = []
         for p in r.get("Policies") or []:
             pid = p["Id"]
+            self.summaries[pid] = p
             calls.append(Call("organizations", "DescribePolicy", {"PolicyId": pid}, key=f"pol:{pid}"))
         return Emit(calls=calls)
+
+    def _policy_not_read(self, pid, err: CallError, ukey):
+        """DescribePolicy failed: keep the policy (read_status denied / error, no content) and still list its targets,
+        so the SCP chain of every account knows an unread policy sits on its path (prediction UNKNOWN)."""
+        s = self.summaries.get(pid) or {}
+        self.policies[pid] = dict(policy_id=pid, policy_type=s.get("Type") or "SERVICE_CONTROL_POLICY",
+                                  name=s.get("Name"), aws_managed=int(bool(s.get("AwsManaged"))),
+                                  read_status="denied" if err.outcome == "denied" else "error", content=None,
+                                  call=ukey, arn=s.get("Arn"), error_code=err.code)
+        return Emit(calls=[Call("organizations", "ListTargetsForPolicy", {"PolicyId": pid}, optional=True)])
 
     def _on_DescribePolicy(self, ctx, call, r, ukey):
         pol = r.get("Policy") or {}
@@ -173,7 +195,7 @@ class OrgDiscovery:
             pass
         self.policies[pid] = dict(policy_id=pid, policy_type=s.get("Type") or "SERVICE_CONTROL_POLICY", name=s.get("Name"),
                                   aws_managed=int(bool(s.get("AwsManaged"))), read_status="ok",
-                                  content=content, call=ukey)
+                                  content=content, call=ukey, arn=s.get("Arn") or (self.summaries.get(pid) or {}).get("Arn"))
         labels = [("aws_managed", "definitive", "org.policy.aws_managed")] if s.get("AwsManaged") else []
         rr = Res(type="AWS::Organizations::Policy", provider_id=pid, configuration=pol, arn=s.get("Arn"), name=s.get("Name"),
                  tags={}, region="global", labels=labels)
@@ -185,10 +207,11 @@ class OrgDiscovery:
         for i, t in enumerate(r.get("Targets") or []):
             self.targets.append(dict(policy_id=pid, target_id=t["TargetId"], target_kind=t.get("Type"), call=ukey,
                                      ptr=f"/Targets/{i}/TargetId"))
-        try:
-            ctx.resource(call.key).supplementary["organizations:ListTargetsForPolicy"] = r
-        except KeyError:
-            pass
+        if call.key is not None:
+            try:
+                ctx.resource(call.key).supplementary["organizations:ListTargetsForPolicy"] = r
+            except KeyError:
+                pass
         return Emit()
 
     def _on_ListDelegatedAdministrators(self, ctx, call, r, ukey):
@@ -216,6 +239,15 @@ class OrgDiscovery:
     @property
     def management_account(self) -> str | None:
         return (self.org or {}).get("MasterAccountId")
+
+    @property
+    def scp_list_error(self) -> str | None:
+        e = self.policy_list_errors.get("SERVICE_CONTROL_POLICY")
+        return f"{e[0]} ({e[1]})" if e else None
+
+    def error_of(self, op: str) -> tuple | None:
+        """The first recorded failure of an operation: (op, params, outcome, code, unit key)."""
+        return next((e for e in self.errors if e[0] == op), None)
 
     def account_path(self, acct: str) -> str | None:
         chain, cur = [acct], self.parent_of.get(acct)

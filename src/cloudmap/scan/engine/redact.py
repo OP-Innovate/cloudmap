@@ -11,6 +11,11 @@ Applied to every parsed response (and request params) before anything is written
   3. value detectors anywhere: AWS access key ids, PEM private keys, URLs with embedded credentials;
   4. a wire string that already looks like a marker becomes a marker_collision marker.
 The fingerprint is HMAC-SHA256(fp_key, value) truncated to 32 hex; the key never enters the inventory.
+
+Collector specs add pointers of their own (spec `redact:`; W1 batch 2): the engine turns them into extra pattern rules
+per (service, operation) with `add_rules`, applied at capture like the built-in ones, and re-applies them to the
+resource document with `redact_pointers` (pointer rules only: existing markers are kept, no value detectors). A
+glob that starts with `**` matches its tail at any depth (used when a spec's item path cannot be mapped exactly).
 """
 from __future__ import annotations
 
@@ -104,6 +109,18 @@ def _esc(tok: str) -> str:
     return tok.replace("~", "~0").replace("/", "~1")
 
 
+RULE_KINDS = ("secret", "pii", "network_secret")
+
+
+def ptr_match(ptr: str, glob: str) -> bool:
+    """RFC 6901 pointer vs a glob of the same depth (`*` = one token), or `**/tail`: the tail at any depth."""
+    if glob.startswith("**"):
+        tail = glob[2:].split("/")[1:]
+        toks = ptr.split("/")[1:]
+        return len(toks) >= len(tail) and all(fnmatchcase(p, t) for p, t in zip(toks[len(toks) - len(tail):], tail))
+    return fnmatchcase(ptr, glob) and ptr.count("/") == glob.count("/")
+
+
 def email_extra(value: str) -> str:
     local, _, domain = value.partition("@")
     extra = ":pii=email" + (f":domain={domain.replace(':', '')}" if domain else "")
@@ -118,6 +135,19 @@ class Redactor:
     def __init__(self, fp_key: bytes, kid: str | None = None):
         self.key = fp_key
         self.kid = kid or ("k" + hashlib.sha256(b"cmap-kid:" + fp_key).hexdigest()[:6])
+        self.extra_rules: tuple = ()      # (service, operation, pointer glob, kind, rule_id) from collector specs
+
+    def add_rules(self, rules) -> None:
+        """Extra pattern rules (spec `redact` pointers mapped to response pointers). Set up before the workers start;
+        the tuple is replaced, never mutated, so a concurrent `redact` sees the old or the new set, never half."""
+        new = []
+        for svc, op, glob, kind, rule in rules:
+            if kind not in RULE_KINDS:
+                raise ValueError(f"redaction kind {kind!r} not in {RULE_KINDS}")
+            if not re.fullmatch(r"[A-Za-z0-9_.\-]+", rule):
+                raise ValueError(f"redaction rule id {rule!r} (allowed: letters, digits, _ . -)")
+            new.append((svc, op, glob, kind, rule))
+        self.extra_rules = tuple(dict.fromkeys(self.extra_rules + tuple(new)))
 
     def fp(self, raw: str) -> str:
         return hmac.new(self.key, raw.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()[:32]
@@ -140,19 +170,33 @@ class Redactor:
 
     def _leaf(self, v, ptr, rules):
         for glob, kind, rule in rules:
-            if fnmatchcase(ptr, glob) and ptr.count("/") == glob.count("/"):
+            if ptr_match(ptr, glob):
                 return self._rule_marker(v, kind, rule)
         return self._rule_marker(v, "secret", "botocore.sensitive")
 
     # ---- walking
     def redact(self, obj, service: str = "", op: str = "", shape=None):
-        rules = [(g, k, r) for s, o, g, k, r in PATTERN_RULES if s == service and o == op]
+        rules = [(g, k, r) for s, o, g, k, r in PATTERN_RULES + list(self.extra_rules) if s == service and o == op]
         cond = [c[2:] for c in CONDITIONAL_RULES if c[0] == service and c[1] == op]
         return self._walk(obj, "", shape, rules, service, cond)   # no per-call state on self: workers share it
 
+    def redact_pointers(self, obj, rules, ptr: str = ""):
+        """Pointer rules [(glob, kind, rule_id)] only, over an already captured document (a resource row): a value
+        that is already a marker is kept as is; no value detectors, no marker-collision pass (capture did those)."""
+        if isinstance(obj, str) and obj.startswith(MARKER_PREFIX):
+            return obj
+        for glob, kind, rule in rules:
+            if ptr_match(ptr, glob):
+                return self._rule_marker(obj, kind, rule)
+        if isinstance(obj, dict):
+            return {k: self.redact_pointers(v, rules, f"{ptr}/{_esc(k)}") for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [self.redact_pointers(v, rules, f"{ptr}/{i}") for i, v in enumerate(obj)]
+        return obj
+
     def _walk(self, obj, ptr: str, shape, rules, svc: str = "", cond=()):
         for glob, kind, rule in rules:
-            if fnmatchcase(ptr, glob) and ptr.count("/") == glob.count("/"):
+            if ptr_match(ptr, glob):
                 return self._rule_marker(obj, kind, rule)
         if shape is not None and (getattr(shape, "metadata", None) or {}).get("sensitive") \
                 and (svc, getattr(shape, "name", "")) not in NOT_SECRET_SHAPES:

@@ -251,7 +251,7 @@ class TestPhasesSweepsBudgets(unittest.TestCase):
         s = res["scan"]
         self.assertIn("deepcc", [sw.name for sw in s.sweeps])
         self.assertIn(("cloudcontrol", "ListResources"), s.guard.allow)
-        self.assertIn("gates enabled: deep_cloudcontrol", s.banners)
+        self.assertIn("gates enabled: --deep cloudcontrol", s.banners)   # guard.enabled_gates(): command-line names
         self.assertIn("client-side read-only only (no session policy): caller", s.banners)
 
     def test_time_budget_skips_remaining_units_drops_cloudtrail_and_seals(self):

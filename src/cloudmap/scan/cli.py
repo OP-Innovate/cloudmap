@@ -1,6 +1,7 @@
 """cloudmap scan CLI.
 
-    python -m cloudmap.scan scan --out scan.cmap.sqlite [--work work.sqlite] [--resume]
+    python -m cloudmap.scan scan --out scan.cmap.sqlite [--work work.sqlite] [--resume] [--operator NAME]
+    python -m cloudmap.scan scan --plan [--regions ...] [access flags] [--json]
          [--role ARN | --role-template 'arn:aws:iam::{account}:role/cloudmap-readonly' | --hub ARN --spoke-role NAME |
           --profile NAME | --sso-start-url URL --sso-region R] [--ambient]
          [--regions us-east-1,...] [--accounts ...] [--collectors curated,modeldriven] [--time-budget 8h]
@@ -16,6 +17,11 @@ The scan always completes and seals the inventory, whatever fails. Exit codes:
   4  stopped before sealing because the work-DB writer died; rerun with --resume to continue
 The banner (gaps, client-side-only principals, enabled gates, PERMISSION REQUIRED / TOO LARGE notices) is printed
 on stdout and stored in the inventory's `scan` table; with --json it is part of the JSON summary.
+
+--plan reads the organization (as a scan does), then prints every remaining (account, Region, operation) with its IAM
+action and gate, one tab-separated line each (--json: one JSON document), and exits 0. It makes no other AWS call and
+writes no inventory. Every AssumeRole carries SourceIdentity cloudmap-<operator>-<run> (--operator, default: the OS
+user name); a trust policy that refuses it is retried without it and named in a notice.
 """
 from __future__ import annotations
 
@@ -60,7 +66,12 @@ def build_parser():
     ap = argparse.ArgumentParser(prog="cloudmap.scan", description="cloudmap read-only AWS scanner")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan", help="scan AWS into a sealed .cmap.sqlite inventory")
-    s.add_argument("--out", required=True)
+    s.add_argument("--out", help="the sealed inventory (required unless --plan)")
+    s.add_argument("--plan", action="store_true",
+                   help="read the organization, then print every planned (account, Region, operation), its IAM action "
+                        "and gate; no other AWS call, no inventory")
+    s.add_argument("--operator", help="name in the AssumeRole SourceIdentity cloudmap-<operator>-<run> "
+                                      "(default: the OS user name)")
     s.add_argument("--work")
     s.add_argument("--resume", action="store_true")
     s.add_argument("--role")
@@ -114,6 +125,9 @@ def main(argv=None) -> int:
     if a.sso_start_url and not a.sso_region:
         print("cloudmap: --sso-start-url needs --sso-region", file=sys.stderr)
         return 2
+    if not a.out and not a.plan:
+        print("cloudmap: --out is required (unless --plan)", file=sys.stderr)
+        return 2
     from .engine.scan import ScanOptions, run_scan
     opts = ScanOptions(out=a.out, work=a.work, resume=a.resume, role=a.role, roles=_csv(a.roles) or [],
                        role_template=a.role_template, hub=a.hub, spoke_role=a.spoke_role, profile=a.profile,
@@ -124,10 +138,13 @@ def main(argv=None) -> int:
                        management_account=a.management_account, argv=["cloudmap", "scan"] + argv,
                        strict=a.strict, accept_gaps=list(a.accept_gap), deep=sorted(set(a.deep)),
                        cost_evidence=a.cost_evidence, trail_max_pages=a.trail_max_pages,
-                       trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress)
+                       trail_max_bytes=a.trail_max_bytes, progress=not a.no_progress and not a.plan,
+                       plan=a.plan, operator=a.operator)
     code, res = run_scan(opts)
     if code == 2:
         return 2
+    if a.plan:
+        return print_plan(res.get("plan") or {}, a.json)
     s = res.get("scan")
     if code == 4:
         if a.json:
@@ -137,7 +154,8 @@ def main(argv=None) -> int:
                "resources": res.get("counts", {}).get("resource"), "edges": res.get("counts", {}).get("edge"),
                "api_calls": res.get("counts", {}).get("api_call"), "gaps": res.get("counts", {}).get("gap"),
                "cached_units": s.engine.stats.cached if s else None, "executed_units": s.engine.stats.executed if s else None,
-               "exit_code": code}
+               "exit_code": code,
+               "gates": s.guard.enabled_gates() if s is not None and getattr(s, "guard", None) is not None else []}
     banner = list(dict.fromkeys(s.banners)) if s else []
     if a.json:
         summary["banner"] = banner
@@ -149,6 +167,25 @@ def main(argv=None) -> int:
         print("cloudmap: sealed %(out)s (%(resources)s resources, %(edges)s edges, %(api_calls)s calls, %(gaps)s gaps)"
               % summary)
     return code
+
+
+def print_plan(plan: dict, as_json: bool = False) -> int:
+    if as_json:
+        print(json.dumps({"plan": plan}, sort_keys=True))
+        return 0
+    mgmt = f" (management account {plan.get('management_account')})" if plan.get("management_account") else ""
+    print(f"cloudmap plan: {plan.get('mode')} {plan.get('org_id')}{mgmt}; {len(plan.get('accounts') or [])} account(s) "
+          f"in scope; {len(plan.get('regions') or [])} Region(s) ({plan.get('regions_source')}); gates: "
+          f"{', '.join(plan.get('gates') or []) or 'none'}")
+    print(f"cloudmap plan: calls made: {', '.join(plan.get('calls_made') or [])}")
+    for b in plan.get("banners") or []:
+        print(f"cloudmap: {b}")
+    print("ACCOUNT\tREGION\tOPERATION\tIAM ACTION\tGATE\tPHASE\tNOTE")
+    for r in plan.get("rows") or []:
+        print("\t".join([r["account"], r["region"], r["operation"], r["iam_action"], r["gate"] or "-", r["phase"],
+                         r["note"] or ""]))
+    print(f"cloudmap plan: {len(plan.get('rows') or [])} operation(s) planned; nothing else was called")
+    return 0
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ class Planner:
         self.deny: dict[tuple, str] = {}              # (principal id, service:op, account) -> error code
         self.paths: dict[tuple, dict] = {}            # (account, role_arn) -> access_path row
         self.used: dict[tuple, int] = {}              # (account, principal id) -> successful calls
+        self.dropped: dict[tuple, dict] = {}          # (account, principal id) -> why it left the reach map (renewal)
         self._reach_locks: dict[tuple, threading.Lock] = {}   # one reach computation per (account, bootstrap)
 
     def add(self, *ps) -> None:
@@ -105,6 +106,22 @@ class Planner:
                 "session_name": None, "session_policy_sha256": None, "first_attempt_at": None, "assumed_at": None,
                 "assumed_n": 0, "principal": None, "client_side_only": False}
 
+    def drop(self, account: str, principal_id: str, code: str, message: str = "", reason: str = "session_renewal_failed") -> bool:
+        """Take a principal out of an account's reach (its session could not be renewed): the remaining calls go to the
+        next principal in rank order, or find none left. Returns True the first time."""
+        with self.lock:
+            if (account, principal_id) in self.dropped:
+                return False
+            self.dropped[(account, principal_id)] = {"code": code, "message": (message or "")[:300], "reason": reason}
+            for key in ((account, False), (account, True)):
+                if key in self.reach_map:
+                    self.reach_map[key] = [(p, s) for p, s in self.reach_map[key] if p.id != principal_id]
+            return True
+
+    def dropped_in(self, account: str) -> list[tuple[str, dict]]:
+        with self.lock:
+            return sorted((pid, d) for (a, pid), d in self.dropped.items() if a == account)
+
     # ---- per call
     def candidates(self, account: str, service: str, op: str, include_bootstrap: bool = False) -> list:
         reached = self.reach(account, include_bootstrap)
@@ -133,6 +150,10 @@ class Planner:
         if self.reach(account):
             return "ok"
         sts = [r["status"] for (a, _), r in sorted(self.paths.items()) if a == account]
+        with self.lock:
+            renewed_out = any(a == account for (a, _) in self.dropped)
+        if renewed_out:
+            return "ok"           # reached, then its session(s) could not be renewed: reached, with gaps after that
         if "denied" in sts:
             return "denied"
         if "no_role" in sts:

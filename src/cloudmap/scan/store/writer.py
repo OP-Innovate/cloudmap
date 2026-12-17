@@ -66,7 +66,8 @@ def storage_gap(kind: str, subject: str, detail) -> tuple[str, str, object]:
 
 # columns that legitimately differ between two scans of the same responses
 VOLATILE = {
-    "scan": {"scan_id", "started_at", "finished_at", "args", "tool", "caller_arn_fp", "plan_sha256"},
+    "scan": {"scan_id", "started_at", "finished_at", "args", "tool", "caller_arn_fp", "plan_sha256",
+             "source_identity_fp"},
     "meta": {"scan_id", "content_sha256", "table_sha256", "state_sha256", "chain_sha256", "row_counts", "sealed_by_sqlite"},
     "api_call": {"request_id", "started_at", "duration_ms", "retries", "parse_note"},
     "access_path": {"first_attempt_at", "assumed_at", "session_name", "assumed_n"},
@@ -519,8 +520,10 @@ def write_inventory(scan, out) -> dict:
             add("org_node", nrow["node_id"], nrow["kind"], nrow["parent_id"], nrow["name"], nrow["arn"], nrow["path"],
                 nrow["depth"], nrow["uid"], cid(nrow["call"]), nrow["ptr"])
         for pid, p in sorted(d.policies.items()):
-            add("org_policy", pid, p["policy_type"], p["name"], p["aws_managed"], "ok",
-                canon.sha256_hex(p["content"]) if p["content"] is not None else None,
+            rs = p.get("read_status") or "ok"
+            rs = rs if rs in ("ok", "denied", "error", "not_attempted") else "error"
+            add("org_policy", pid, p["policy_type"], p["name"], p["aws_managed"], rs,
+                canon.sha256_hex(p["content"]) if (p["content"] is not None and rs == "ok") else None,
                 uid_of("AWS::Organizations::Policy", pid), cid(p["call"]))
         seen = set()
         for t in sorted(d.targets, key=lambda t: (t["policy_id"], t["target_id"])):
@@ -577,8 +580,15 @@ def write_inventory(scan, out) -> dict:
                 mode = "blind_disabled"
             else:
                 mode = "skipped_config"
-            add("region_status", acct, PART, ORG, region, opt, rinfo.get("source") or "assumed", int(mode == "full"), None,
-                "UNKNOWN", None, 0, 0, 0, None, "not_probed", None, None, None, mode, cid(rinfo.get("ukey")))
+            scp = (getattr(scan, "scp_status", None) or {}).get((acct, region)) or {}
+            if mode == "full" and scp.get("scan_mode") in ("partial_scp", "blind_scp"):
+                mode = scp["scan_mode"]
+            den, alw, cond = scp.get("counts") or (0, 0, 0)
+            add("region_status", acct, PART, ORG, region, opt, rinfo.get("source") or "assumed",
+                int(mode in ("full", "partial_scp")), scp.get("scp_denied"), scp.get("prediction") or "UNKNOWN",
+                scp.get("chain_key"), den, alw, cond, scp.get("probe_action"), scp.get("probe_status") or "not_probed",
+                cid(scp.get("probe_ukey")), "service control" if scp.get("deny_policy_arn") else None,
+                scp.get("deny_policy_arn"), mode, cid(rinfo.get("ukey")))
     for (acct, arn), r in sorted(scan.planner.paths.items()):
         if acct not in scan.account_ids or len(acct) != 12 or not acct.isdigit():
             continue
@@ -596,9 +606,11 @@ def write_inventory(scan, out) -> dict:
             method = "mgmt_role"
         gap_kind = "unreachable_account" if (st not in ("ok", "skipped", "not_attempted") and
                                              scan.planner.reachability(acct) != "ok") else None
+        si = (getattr(scan.factory, "si_status", None) or {}).get((acct, arn))   # SourceIdentity: set | dropped
         add("access_path", acct, PART, ORG, arn, r["hop"] if r["hop"] in (0, 1, 2) else 2, method, st, reason,
             r["error_code"], redactor.redact_text(r["error_message"]) if r["error_message"] else None, r["deny_policy_type"],
-            None, r["sts_region"], r["session_name"], r["session_policy_sha256"], None, None, None, None,
+            None, r["sts_region"], r["session_name"], r["session_policy_sha256"], canon.dumps(si) if si else None,
+            None, None, None,
             r["first_attempt_at"], r["assumed_at"], r["assumed_n"], None, gap_kind, acct if gap_kind else None)
     seen = set()
     for s in sorted(scan.factory.issued, key=lambda x: (x["account_id"], x["seq"])):
@@ -661,8 +673,10 @@ def write_inventory(scan, out) -> dict:
             "collectors": sorted({f"{getattr(c, 'name', None) or c.service}@{getattr(c, 'version', None) or '0.1.0'}" for c in scan.collectors})}
     org_key = scan.opts.org_key or (ORG if ORG != "standalone" else f"acct-{scan.caller.get('Account', 'unknown')}")
     hub = next((p.hub_arn for p in scan.planner.principals if getattr(p, "hub_arn", None)), None)
+    si = getattr(scan, "source_identity", None)
+    si_fp = "hmac-sha256:%s:%s" % (redactor.kid, redactor.fp(si)) if si and scan.factory.issued else None
     add("scan", scan.scan_id, org_key, PART, ORG, "aws", ORG, scan.mode if scan.mode in ("organization", "standalone", "subset") else "organization",
-        status, scan.started_at, scan.finished_at, scan.caller.get("Account"), caller_fp, hub, None, canon.sha256_hex(plan),
+        status, scan.started_at, scan.finished_at, scan.caller.get("Account"), caller_fp, hub, si_fp, canon.sha256_hex(plan),
         canon.sha256_hex(sorted(map(list, scan.guard.allow))), None, canon.dumps(tool),
         canon.dumps({"argv": list(scan.opts.argv)}), _budget_json(scan, canon),
         0.0, scan.exit_code, canon.dumps(sorted(set(scan.banners))))

@@ -11,7 +11,7 @@ SUMMARY = grep -E "^(Ran |OK|FAILED|FAIL: |ERROR: )"
 
 test:  ## core, collector, fixture and Tier B suites
 	@mkdir -p $(LOG_DIR)
-	@cd tests/scan && env $(SAFE) $(PY) -W ignore -m unittest discover -p 'test_[ctf]*.py' > $(LOG_DIR)/test.log 2>&1; \
+	@cd tests/scan && env $(SAFE) $(PY) -W ignore -m unittest discover -p 'test_[bcflt]*.py' > $(LOG_DIR)/test.log 2>&1; \
 	  s=$$?; $(SUMMARY) $(LOG_DIR)/test.log; echo "log: $(LOG_DIR)/test.log"; exit $$s
 
 e2e:   ## end-to-end scan of the moto estate (several minutes)

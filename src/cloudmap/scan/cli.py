@@ -208,9 +208,9 @@ def main(argv=None) -> int:
 
 def pick_profile(ask=input, out=sys.stderr) -> str | None:
     """Profiles of the AWS config, numbered; 0 (or Enter) keeps the current credentials (environment, default chain)."""
-    import botocore.session
     from .access.profile import sso_settings
-    cfg = botocore.session.Session().full_config
+    from .engine.sessions import new_session
+    cfg = new_session().full_config
     names = sorted(cfg.get("profiles") or {})
     if not names:
         return None

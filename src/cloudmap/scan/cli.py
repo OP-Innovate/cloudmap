@@ -3,7 +3,8 @@
     python -m cloudmap.scan scan --out scan.cmap.sqlite [--work work.sqlite] [--resume] [--operator NAME]
     python -m cloudmap.scan scan --plan [--regions ...] [access flags] [--json]
          [--role ARN | --role-template 'arn:aws:iam::{account}:role/cloudmap-readonly' | --hub ARN --spoke-role NAME |
-          --profile NAME | --sso-start-url URL --sso-region R] [--ambient]
+          --profile NAME | --sso-start-url URL --sso-region R] [--ambient] [--sso-exclude ROLE|ACCOUNT:ROLE,...]
+         [--robust]
          [--regions us-east-1,...] [--accounts ...] [--collectors curated,modeldriven] [--time-budget 8h]
          [--allow-reports] [--deep cloudcontrol] [--cost-evidence] [--trail-max-pages 100] [--trail-max-bytes 512MiB]
          [--encrypt-to age1... ...] [--export rows.jsonl] [--secret-scan]
@@ -16,6 +17,11 @@ The scan always completes and seals the inventory, whatever fails. Exit codes:
      --endpoint-url without CMAP_OFFLINE=1, --encrypt-to without pyrage or with a bad recipient
   3  only with --strict: sealed, but gaps nobody accepted (--accept-gap) remain
   4  stopped before sealing because the work-DB writer died; rerun with --resume to continue
+Choosing credentials: with no access flag on a terminal, the scan first asks which profile of the AWS config to use.
+A plain IAM user or role profile scans only its own account. An SSO profile scans every account and role its login
+reaches (the operator may leave some out; default: all). Several roles in one account share the work: a role already
+denied for an operation there is not asked again while another role is left; --robust asks every role every time.
+
 The banner (gaps, client-side-only principals, enabled gates, PERMISSION REQUIRED / TOO LARGE notices) is printed
 on stdout and stored in the inventory's `scan` table; with --json it is part of the JSON summary.
 
@@ -88,6 +94,9 @@ def build_parser():
     s.add_argument("--sso-start-url")
     s.add_argument("--sso-region")
     s.add_argument("--sso-cache-dir")
+    s.add_argument("--sso-exclude", help="SSO roles not to use: ROLE or ACCOUNT:ROLE, comma separated")
+    s.add_argument("--robust", action="store_true",
+                   help="ask every role on every request, even one already denied for that operation in that account")
     s.add_argument("--ambient", action="store_true", help="opt in: collect with the caller's own credentials too")
     s.add_argument("--external-id")
     s.add_argument("--regions")
@@ -147,10 +156,16 @@ def main(argv=None) -> int:
     if not a.out and not a.plan:
         print("cloudmap: --out is required (unless --plan)", file=sys.stderr)
         return 2
+    choose_roles = None
+    if sys.stdin.isatty() and not (a.json or a.endpoint_url or a.resume):
+        if not any([a.role, a.roles, a.role_template, a.hub, a.profile, a.sso_start_url, a.ambient]):
+            a.profile = pick_profile()
+        choose_roles = choose_sso_roles
     from .engine.scan import ScanOptions, run_scan
     opts = ScanOptions(out=a.out, work=a.work, resume=a.resume, role=a.role, roles=_csv(a.roles) or [],
                        role_template=a.role_template, hub=a.hub, spoke_role=a.spoke_role, profile=a.profile,
                        sso_start_url=a.sso_start_url, sso_region=a.sso_region, sso_cache_dir=a.sso_cache_dir,
+                       sso_exclude=_csv(a.sso_exclude) or [], choose_roles=choose_roles, robust=a.robust,
                        ambient=a.ambient, external_id=a.external_id, regions=_csv(a.regions), accounts=_csv(a.accounts),
                        collectors=_csv(a.collectors) or [], time_budget=a.time_budget, allow_reports=a.allow_reports,
                        endpoint_url=a.endpoint_url, workers=a.workers, org_key=a.org_key,
@@ -189,6 +204,39 @@ def main(argv=None) -> int:
         print("cloudmap: sealed %(out)s (%(resources)s resources, %(edges)s edges, %(api_calls)s calls, %(gaps)s gaps)"
               % summary)
     return code
+
+
+def pick_profile(ask=input, out=sys.stderr) -> str | None:
+    """Profiles of the AWS config, numbered; 0 (or Enter) keeps the current credentials (environment, default chain)."""
+    import botocore.session
+    from .access.profile import sso_settings
+    cfg = botocore.session.Session().full_config
+    names = sorted(cfg.get("profiles") or {})
+    if not names:
+        return None
+    print("cloudmap: which AWS profile should the scan use?", file=out)
+    print("  0) current credentials (environment / default chain)", file=out)
+    for i, n in enumerate(names, 1):
+        kind = "sso: every account and role it reaches" if sso_settings(cfg, n) else "iam: its own account only"
+        print(f"  {i}) {n}  [{kind}]", file=out)
+    while True:
+        ans = ask("profile number [0]: ").strip() or "0"
+        if ans.isdigit() and int(ans) <= len(names):
+            return names[int(ans) - 1] if int(ans) else None
+        print(f"cloudmap: enter a number from 0 to {len(names)}", file=out)
+
+
+def choose_sso_roles(pairs, ask=input, out=sys.stderr) -> set:
+    """Every (account, role) the SSO login reaches is used unless the operator leaves it out here."""
+    print(f"cloudmap: the SSO login reaches {len(pairs)} account role(s); all are used by default:", file=out)
+    for i, (acct, role) in enumerate(pairs, 1):
+        print(f"  {i}) {acct}  {role}", file=out)
+    while True:
+        ans = ask("numbers to leave out, comma separated [none]: ").strip()
+        picks = [x.strip() for x in ans.split(",") if x.strip()]
+        if all(x.isdigit() and 1 <= int(x) <= len(pairs) for x in picks):
+            return {pairs[int(x) - 1] for x in picks}
+        print(f"cloudmap: enter numbers from 1 to {len(pairs)}, or press Enter to use all", file=out)
 
 
 def print_plan(plan: dict, as_json: bool = False) -> int:

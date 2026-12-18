@@ -108,6 +108,9 @@ class ScanOptions:
     sso_start_url: str | None = None
     sso_region: str | None = None
     sso_cache_dir: str | None = None
+    sso_exclude: list = field(default_factory=list)   # "ROLE" or "ACCOUNT:ROLE" pairs an SSO login may use but should not
+    choose_roles: object = None            # CLI, interactive: [(account, role)] -> set of pairs to leave out
+    robust: bool = False                   # every principal asked on every request (no known-denied skip)
     ambient: bool = False
     external_id: str | None = None
     regions: list | None = None
@@ -796,6 +799,7 @@ class Scan:
                                  partition=self.partition, deadline=self.budgets.time.deadline, kill_after=kill_after,
                                  budgets=self.budgets, clock=self.clock)
         self.engine.secret_scan = o.secret_scan
+        self.engine.robust = o.robust
 
     def _make_guard(self, allow) -> Guard:
         """Guard-side gates (allow_reports, deep_cloudcontrol, cost_evidence) when the guard supports them."""
@@ -945,17 +949,32 @@ class Scan:
         o, f = self.opts, self.factory
         src = f.base_session(profile=o.profile) if o.profile else f.base_session()
         self.source_session = src
-        ident = caller_identity(f, src, owner="source")
-        refuse_root(ident["Arn"])
-        self.caller = ident
-        f.caller_account = ident["Account"]
+        from ..access.profile import sso_settings
+        sso_cfg = sso_settings(src.full_config, o.profile) if o.profile and not o.sso_start_url else None
+        if sso_cfg and sso_cfg["start_url"]:      # an SSO profile: every account x role the login reaches, not just its own
+            o.sso_start_url, o.sso_region = sso_cfg["start_url"], o.sso_region or sso_cfg["region"]
+        else:
+            sso_cfg = None
+        try:
+            ident = caller_identity(f, src, owner="source")
+        except Exception as e:  # noqa: BLE001
+            if not sso_cfg:
+                raise
+            ident, ident_error = None, e      # no or expired SSO token: the SSO login below (device flow) resolves it
+        if ident:
+            self._set_caller(ident)
         configured = any([o.role, o.role_template, o.roles, o.hub, o.sso_start_url])
-        collect_caller = bool(o.ambient or o.profile or not configured)
+        if o.profile and not configured and not o.accounts:     # one IAM user or role: its own account only
+            o.accounts = [ident["Account"]]
+            self.banners.append(f"profile {o.profile} is a single IAM principal: scanning account {ident['Account']} only")
+        collect_caller = bool(o.ambient or (o.profile and not sso_cfg) or not configured)
         kind = "profile" if o.profile else ("ambient" if o.ambient else "caller")
-        cp = CallerPrincipal(src, ident["Account"], ident["Arn"], id=f"{kind}:{o.profile}" if o.profile else kind,
-                             kind=kind, rank=60, collect=collect_caller)
-        self.planner.add(cp)
-        if o.profile and ":assumed-role/" not in ident["Arn"]:
+        cp = None
+        if ident:
+            cp = CallerPrincipal(src, ident["Account"], ident["Arn"], id=f"{kind}:{o.profile}" if o.profile else kind,
+                                 kind=kind, rank=60, collect=collect_caller)
+            self.planner.add(cp)
+        if ident and o.profile and not sso_cfg and ":assumed-role/" not in ident["Arn"]:
             self.banners.append("long-lived access keys via profile")
         if o.role:
             from ..access.role import RolePrincipal
@@ -974,17 +993,41 @@ class Scan:
         if o.sso_start_url:
             from ..access.sso import SSOProvider
             try:
-                ps = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1",
-                                 cache_dir=o.sso_cache_dir, readonly_role=o.role_template).principals()
+                ps = SSOProvider(f, src, o.sso_start_url, o.sso_region or "us-east-1", cache_dir=o.sso_cache_dir,
+                                 session_name=sso_cfg and sso_cfg["session_name"], readonly_role=o.role_template).principals()
             except Exception as e:  # noqa: BLE001  (never stop: the other principals still scan)
                 ps, msg = [], self.redactor.redact_text(str(e)[:300])
                 self.banners.append(f"SSO NOT READ: {type(e).__name__}: {msg}; scanned without SSO principals")
                 self.add_gap(make_gap("capture_gap", "sso|*|principals", severity="major",
                                       detail={"error": type(e).__name__, "message": msg,
                                               "meaning": "accounts only SSO reaches were not read: unknown, not empty"}))
+            ex = set(o.sso_exclude or [])
+            out = {(p.account, p.role_name) for p in ps if p.role_name in ex or f"{p.account}:{p.role_name}" in ex}
+            if o.choose_roles and ps:
+                out |= set(o.choose_roles([(p.account, p.role_name) for p in ps if (p.account, p.role_name) not in out]))
+            if out:
+                self.banners.append("SSO roles not used (left out by the operator): "
+                                    + ", ".join(f"{a}:{r}" for a, r in sorted(out)))
+            ps = [p for p in ps if (p.account, p.role_name) not in out]
+            if not ps and cp and sso_cfg and not out:  # the SSO listing failed: the profile's own role still scans
+                cp.collect = collect_caller = True
             self.planner.add(*ps)             # the banner names those that stay client-side only (banner_lines)
+            for p in ps if not ident else ():
+                try:
+                    ident = caller_identity(f, p.open(p.account, f), owner=p.id)
+                    self._set_caller(ident)
+                    break
+                except Exception:  # noqa: BLE001
+                    continue
+        if not ident:
+            raise ident_error
         if collect_caller:
             self.banners.append(f"collecting with the caller's own credentials ({kind}); read-only is enforced client-side")
+
+    def _set_caller(self, ident: dict) -> None:
+        refuse_root(ident["Arn"])
+        self.caller = ident
+        self.factory.caller_account = ident["Account"]
 
     def _on_renewal_failed(self, rec: dict) -> None:
         """SessionFactory listener: a role session could not be renewed. Every principal that reaches the account

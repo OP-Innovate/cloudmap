@@ -152,11 +152,17 @@ class TestDenialIsPerRequest(unittest.TestCase):
         with mock_aws():
             names = self._buckets()
             with answers(self._deny_all_but(names[-1], owners=(f"role:{ROLE}",))):
-                _, s, _ = scan(env.scratch("r1-fallback"), "a", [BucketProbe()], role=ROLE, roles=[FALLBACK])
-        self.assertEqual(gaps(s, "partial_capture"), [])
-        self.assertEqual([x for x in s.notices if x.get("action") == "s3:GetBucketPolicy"], [])
+                _, s, _ = scan(env.scratch("r1-fallback"), "a", [BucketProbe()], role=ROLE, roles=[FALLBACK], robust=True)
+                _, s2, _ = scan(env.scratch("r1-fallback-default"), "a", [BucketProbe()], role=ROLE, roles=[FALLBACK],
+                                workers=1)
+        for x in (s, s2):
+            self.assertEqual(gaps(x, "partial_capture"), [])
+            self.assertEqual([n for n in x.notices if n.get("action") == "s3:GetBucketPolicy"], [])
         used = {u.params: u.attempts[-1]["principal"] for u in s.engine.ledger.values() if u.operation == "GetBucketPolicy"}
-        self.assertEqual([used[p] for p in sorted(used)], [f"role:{FALLBACK}"] * 11 + [f"role:{ROLE}"])
+        self.assertEqual([used[p] for p in sorted(used)], [f"role:{FALLBACK}"] * 11 + [f"role:{ROLE}"])  # --robust
+        # default: once denied for GetBucketPolicy, ROLE is not asked again while FALLBACK is left; every bucket still read
+        self.assertEqual({u.outcome for u in s2.engine.ledger.values() if u.operation == "GetBucketPolicy"}, {"ok"})
+        self.assertGreater(s2.engine.stats.known_denied_skips, 0)
 
 
 class UserKeys:

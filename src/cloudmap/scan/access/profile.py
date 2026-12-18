@@ -5,6 +5,18 @@ from __future__ import annotations
 from .base import CallerPrincipal, RefusedCredentials, caller_identity, refuse_root
 
 
+def sso_settings(full_config: dict, name: str) -> dict | None:
+    """The SSO settings of a config profile (an sso-session section or the legacy sso_* keys); None for a plain IAM
+    user or role profile."""
+    prof = (full_config.get("profiles") or {}).get(name) or {}
+    if prof.get("sso_session"):
+        sec = (full_config.get("sso_sessions") or {}).get(prof["sso_session"]) or {}
+        return {"start_url": sec.get("sso_start_url"), "region": sec.get("sso_region"), "session_name": prof["sso_session"]}
+    if prof.get("sso_start_url"):
+        return {"start_url": prof["sso_start_url"], "region": prof.get("sso_region"), "session_name": None}
+    return None
+
+
 def profile_principal(factory, name: str, rank: int = 30) -> CallerPrincipal:
     if not name or name == "default":
         raise RefusedCredentials("--profile needs an explicit, non-default profile name")

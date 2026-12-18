@@ -292,7 +292,8 @@ class TestRedaction(unittest.TestCase):
 class TestPlanner(unittest.TestCase):
     def test_fallback_on_access_denied_in_every_region(self):
         """Template role denied ec2:DescribeVpcs -> the engine retries the same unit with the next principal;
-        the deny is cached so the second Region pays no second denial; provenance names the reader."""
+        with --robust the denial is per request (asked again in the second Region); provenance names the reader. The
+        default skip of a role already denied for the operation is in test_core_profiles."""
         from botocore.awsrequest import AWSResponse
         d = env.scratch("planner")
         hook_path = d / "denyhook.py"
@@ -315,7 +316,7 @@ class TestPlanner(unittest.TestCase):
                 code, res = run_scan(ScanOptions(out=str(d / "p.cmap.sqlite"), role_template=TEMPLATE,
                                                  roles=[f"arn:aws:iam::{member}:role/fallback-reader"],
                                                  regions=["us-east-1", "eu-west-1"], collectors=[],
-                                                 extra_collectors=[VpcProbe()], workers=1))
+                                                 extra_collectors=[VpcProbe()], workers=1, robust=True))
         finally:
             os.environ.pop("CMAP_TEST_HOOKS", None)
         self.assertEqual(code, 0)

@@ -351,6 +351,10 @@ def banner_lines(scan, unaccepted=None) -> list[str]:
     cso = sorted(p.id for p in (scan.planner.principals if scan.planner else []) if p.client_side_only and p.id in used)
     if cso:
         lines.append("client-side read-only only (no session policy): " + ", ".join(cso))
+    saved = scan.engine.stats.known_denied_skips
+    if saved:
+        lines.append(f"{saved} call(s) not made: the role was already denied for that operation in that account and "
+                     f"another role was asked (--robust asks every role every time)")
     guard = getattr(scan, "guard", None)
     gates = guard.enabled_gates() if guard is not None and hasattr(guard, "enabled_gates") else sorted(scan.opts.gates)
     lines.append("gates enabled: " + (", ".join(gates) if gates else "none"))

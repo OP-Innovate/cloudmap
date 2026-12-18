@@ -248,6 +248,7 @@ class EngineStats:
     cached: int = 0
     skipped: int = 0
     throttled_retries: int = 0
+    known_denied_skips: int = 0          # attempts saved: a role already denied for the operation in that account
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -273,6 +274,8 @@ class CallEngine:
         self.ledger: dict[str, Unit] = {}
         self.ledger_lock = threading.Lock()
         self.stats = EngineStats()
+        self.robust = False                  # --robust: every principal is tried on every request
+        self.known_denied: set[tuple] = set()   # (account, principal id, service, operation) that answered "denied"
         self.kill_after = kill_after         # tests: os._exit after N fresh commits (simulated crash)
         factory.client_hooks.insert(0, capture_hook)
         self._models = {}
@@ -421,6 +424,15 @@ class CallEngine:
         body = None
         boot = getattr(ctx, "include_bootstrap", False)
         cands = list(self.planner.reach(ctx.account, boot))
+        skipped = []
+        if not self.robust and len(cands) > 1:
+            # several roles in one account (SSO): one already denied for this operation is not asked again while another
+            # is left; when all were, the best ranked one still gets this exact request
+            with self.ledger_lock:
+                known = [(p, s) for p, s in cands if (ctx.account, p.id, svc, op) in self.known_denied]
+            fresh = [c for c in cands if c not in known]
+            skipped = [p.id for p, _ in known] if fresh else [p.id for p, _ in known[1:]]
+            cands = fresh or known[:1]
         if not cands:
             dropped = self.planner.dropped_in(ctx.account) if hasattr(self.planner, "dropped_in") else []
             if not dropped:
@@ -438,6 +450,8 @@ class CallEngine:
             attempts.append(att)
             final = att
             if att["outcome"] == "denied":
+                with self.ledger_lock:
+                    self.known_denied.add((ctx.account, principal.id, svc, op))
                 continue
             if att.get("error_kind") == "expired_token":      # not a denial: this principal's session is gone
                 if att["error_code"] in (RENEWAL_FAILED, "ExpiredToken", "ExpiredTokenException") \
@@ -449,6 +463,12 @@ class CallEngine:
         code = (final.get("error_code") if attempts else final["code"])
         msg = (final.get("error_message") if attempts else final["message"])
         pages = final.get("pages", 0) if attempts else 0
+        if skipped:
+            with self.stats.lock:
+                self.stats.known_denied_skips += len(skipped)
+            if outcome != "ok":
+                msg = f"{msg or ''} (not asked, already denied for {op} in this account: {', '.join(skipped)}; " \
+                      f"--robust asks every role)"
         red_body = None
         if outcome == "ok":
             raw = _jsonable(body)

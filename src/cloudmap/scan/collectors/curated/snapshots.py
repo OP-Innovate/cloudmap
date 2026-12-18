@@ -1,10 +1,10 @@
 """EBS / RDS snapshots: count-only for the bulk, full rows only for snapshots that are public or shared (collectors.md s4).
 
 The sharing posture of an owned snapshot is only readable per snapshot (DescribeSnapshotAttribute createVolumePermission,
-DescribeDB[Cluster]SnapshotAttributes restore), so the reads are bounded: MAX_SHARE_CHECKS per (account, Region, type), newest
-first. EBS adds one DescribeSnapshots(RestorableByUserIds=all), which lists exactly the owned public snapshots, so every
+DescribeDB[Cluster]SnapshotAttributes restore): every shareable snapshot is read, one call each (user decision 2026-12-18).
+MAX_SHARE_CHECKS (None = no bound) can cap it per (account, Region, type), newest first. EBS adds one DescribeSnapshots(RestorableByUserIds=all), which lists exactly the owned public snapshots, so every
 public EBS snapshot is read whatever its age. RDS automated snapshots cannot be shared and are never read. Snapshots
-beyond the bound are counted in the `summarized` gap note. A denied attribute read yields a row with posture
+beyond a bound are counted in the `summarized` gap note. A denied attribute read yields a row with posture
 Known=False (unknown, never "private"). IncludePublic is not used: it lists every public snapshot of every account.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from cloudmap.scan.collectors.base import Call, CallError, Emit
 
 from ._common import Curated, clean, failed, ok
 
-MAX_SHARE_CHECKS = 50
+MAX_SHARE_CHECKS = None
 PUBLIC = ("public", "definitive", "snapshot.public")
 _RDS_REDACT = [{"pointer": "/configuration/MasterUsername", "kind": "pii", "rule": "rds.master_username"}]
 
@@ -76,8 +76,8 @@ class _Snapshot(Curated):
         with self._lock:
             self._items[k] = {i[self.id_field]: i for i in targets}
             self._summary[k] = {"count": len(items), "gap": "summarized",
-                                "note": f"{len(targets)} of {len(cand)} shareable snapshots read for sharing; "
-                                        f"the rest are not checked (bound {MAX_SHARE_CHECKS})"}
+                                "note": f"{len(targets)} of {len(cand)} shareable snapshots read for sharing"
+                                        + ("" if len(targets) == len(cand) else f"; the rest are not checked (bound {MAX_SHARE_CHECKS})")}
         return Emit(calls=[Call(self.service, self.attr_op, self.attr_params(i[self.id_field]), paginate=False,
                                 key=self.key(ctx, i[self.id_field]), optional=True) for i in targets])
 

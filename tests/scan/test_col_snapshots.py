@@ -46,7 +46,7 @@ def ebs(**kw):
 
 
 class TestEbs(unittest.TestCase):
-    def run_ebs(self, bound=50):
+    def run_ebs(self, bound=None):
         col = S.EbsSnapshot()
         d = Canned(ebs())
         with mock.patch.object(S, "MAX_SHARE_CHECKS", bound):

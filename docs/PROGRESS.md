@@ -51,10 +51,10 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 
 ## Next action
 - **Build complete on main (`af34024`), 2026-12-18.** W0-W4 merged; Opus reviews #1 (10 findings) and #2 (12 findings) fixed with regression tests (`test_core_review1`, `test_core_review2`).
-- Final gate: `make test` 367 OK (1 skipped); `make e2e` 6/7. The 1 failure is test_3 (`terraform validate`): Terraform 1.17.2 and a hashicorp/aws 6.73.0 provider mirror are not on this machine (environment, not scanner).
+- Final gate: `make test` 367 OK (1 skipped); `make e2e` 7/7 after the toolchain setup: the system Terraform 1.15.7 (tfgen needs >= 1.12) plus a hashicorp/aws 6.73.0 filesystem mirror under `$CMAP_TOOLCHAIN/build/terraform-repro/` (tfenv.sh, tf.rc, mirror/), outside the repo.
 - User decisions applied: a denial counts only for the exact request; org-trail logs readable (D7) with size-first TOO LARGE; CloudTrail last and lowest priority (R8).
 - IAM: SecurityAudit + 7 generated policies = 8 attachments; attach all of them (the Deny is spread over several files). The 3 D7 actions (s3:ListBucket/GetObject on the trail bucket, kms:Decrypt via S3) are not granted: the notice names them.
-- Open for the user: (1) Terraform toolchain for e2e test_3; (2) snapshot sharing reads only the newest 50 per account/Region (public EBS snapshots are all found), the rest is a recorded gap; (3) throughput is unproven: moto capped at 18 calls/s, target 1.4M calls/day needs ~49/s, re-measure on a real org.
+- Snapshot sharing: every shareable snapshot is read (user removed the 50 cap 2026-12-18; one call per snapshot). Open: (1) throughput is unproven: moto capped at 18 calls/s, target 1.4M calls/day needs ~49/s, re-measure on a real org.
 - Not yet done anywhere: a run against real AWS.
 
 ## W4 scale

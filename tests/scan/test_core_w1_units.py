@@ -228,6 +228,18 @@ class TestProgress(unittest.TestCase):
         self.assertTrue(p.stream.getvalue().endswith("\n"))
 
 
+class TestFindPointer(unittest.TestCase):
+    def test_copied_items_are_found_without_a_search_per_item(self):
+        body = {"Items": [{"Id": i, "a/b": {"n": [i]}} for i in range(20000)]}
+        cache = {}
+        t0 = time.process_time()
+        got = [scan_mod.find_pointer(body, dict(it), cache) for it in body["Items"]]
+        self.assertLess(time.process_time() - t0, 30)       # about 1 s; a search per item takes many minutes
+        self.assertEqual(got, [f"/Items/{i}" for i in range(20000)])
+        self.assertEqual(scan_mod.find_pointer(body, {"n": [7]}, cache), "/Items/7/a~1b")
+        self.assertEqual(scan_mod.find_pointer(body, {"n": [-1]}, cache), "")
+
+
 class TestStartupAndCli(unittest.TestCase):
     def test_old_python_or_sqlite_is_unusable_input(self):
         d = env.scratch("startup")

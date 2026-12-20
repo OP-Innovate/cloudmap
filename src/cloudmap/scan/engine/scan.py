@@ -52,7 +52,7 @@ from . import offline
 from .budget import COST_MAX_REQUESTS, TRAIL_MAX_BYTES, TRAIL_MAX_PAGES, BudgetSet, TimeBudget
 from .call import CallEngine
 from .guard import Guard
-from .queue import WorkQueue, WriterDied
+from .queue import WorkQueue, WriterDied, canon_dumps
 from .ratelimit import CircuitBreaker, RateLimiter
 from .redact import Redactor
 from .sessions import SessionFactory, new_session, source_identity
@@ -241,6 +241,10 @@ def _ptr_index(obj, base="", out=None):
     return out
 
 
+def _digest(o) -> bytes:
+    return hashlib.sha256(canon_dumps(o).encode("utf-8", "surrogatepass")).digest()
+
+
 def find_pointer(container, target, cache: dict) -> str:
     if target is None or container is None:
         return ""
@@ -253,15 +257,20 @@ def find_pointer(container, target, cache: dict) -> str:
     if p is not None:
         return p
     if isinstance(target, (dict, list)) and target:      # equality fallback (collector copied the item)
-        stack = [(container, "")]
-        while stack:
-            o, b = stack.pop()
-            if o == target:
-                return b
-            if isinstance(o, dict):
-                stack.extend((v, f"{b}/{str(k).replace('~', '~0').replace('/', '~1')}") for k, v in o.items())
-            elif isinstance(o, list):
-                stack.extend((v, f"{b}/{i}") for i, v in enumerate(o))
+        eq = cache.get("eq")
+        if eq is None:      # indexed once per response: a search per item is quadratic (an hour for 20,000 patches)
+            eq, stack = {}, [(container, "")]
+            while stack:
+                o, b = stack.pop()
+                if isinstance(o, dict):
+                    stack.extend((v, f"{b}/{str(k).replace('~', '~0').replace('/', '~1')}") for k, v in o.items())
+                elif isinstance(o, list):
+                    stack.extend((v, f"{b}/{i}") for i, v in enumerate(o))
+                else:
+                    continue
+                eq.setdefault(_digest(o), b)
+            cache["eq"] = eq
+        return eq.get(_digest(target), "")
     return ""
 
 

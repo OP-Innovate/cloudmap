@@ -48,7 +48,7 @@ class TestSSO(unittest.TestCase):
                                                                     {"roleName": "AdministratorAccess", "accountId": "111122223333"}]},
                                 {"accessToken": "tok", "accountId": "111122223333"})
                 st.add_response("get_role_credentials", {"roleCredentials": {
-                    "accessKeyId": "ASIAEXAMPLEEXAMPLE00", "secretAccessKey": "s", "sessionToken": "t", "expiration": 1}},
+                    "accessKeyId": "ASIAEXAMPLEEXAMPLE00", "secretAccessKey": "s", "sessionToken": "t", "expiration": 4102444800000}},
                     {"roleName": "AdministratorAccess", "accountId": "111122223333", "accessToken": "tok"})
                 st.activate()
                 stubs[id(c)] = st

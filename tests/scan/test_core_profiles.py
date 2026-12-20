@@ -4,19 +4,23 @@ from __future__ import annotations
 
 import test_core__env as env  # noqa: F401  (safety prologue first)
 
+import datetime as dt
 import os
 import unittest
 from unittest import mock
 
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from cloudmap.scan import cli
 from cloudmap.scan.access.profile import sso_settings
 from cloudmap.scan.access.sso import SSOPrincipal, SSOProvider
 from cloudmap.scan.collectors.base import Call
+from cloudmap.scan.engine.guard import Guard
+from cloudmap.scan.engine.sessions import SessionFactory, SessionRenewalFailed
 from test_core_engine import VpcProbe
 from test_core_review1 import ACCT, ROLE, engine, scan
-from test_core_w1b import W, _org
+from test_core_w1b import Clock, W, _org
 
 CFG = {"profiles": {"dev": {"aws_access_key_id": "testing"},
                     "org": {"sso_session": "corp", "sso_account_id": "111111111111", "sso_role_name": "ReadOnly"},
@@ -113,6 +117,46 @@ class TestProfiles(unittest.TestCase):
         self.assertEqual(sorted(p.id for p in s.planner.principals if p.kind == "sso"), ["sso:111111111111:ReadOnly"])
         self.assertNotIn("profile:org", [p.id for p in s.planner.principals])   # no SSO token: the login resolved the caller
         self.assertTrue(any("left out by the operator" in b for b in s.banners))
+        self.assertIn("111111111111", s.in_scope, "organization not readable: the SSO accounts are still scanned")
+
+    def test_the_profiles_own_role_left_out_is_not_used_for_discovery(self):
+        d = env.scratch("prof-own")
+
+        def init(self, factory, *a, **kw):
+            self.partition, self.readonly_role = "aws", "arn:{partition}:iam::{account}:role/cloudmap-readonly"
+        with mock_aws(), mock.patch.dict(os.environ, {"AWS_CONFIG_FILE": config_file(d)}), \
+                mock.patch("cloudmap.scan.engine.scan.caller_identity", lambda f, s, owner="": {
+                    "Account": "111111111111", "Arn": f"arn:aws:sts::111111111111:assumed-role/x/{owner}", "UserId": "u"}), \
+                mock.patch.object(SSOProvider, "__init__", init), \
+                mock.patch.object(SSOProvider, "principals", lambda self: [SSOPrincipal(self, "111111111111", r)
+                                                                          for r in ("Audit", "ReadOnly")]), \
+                mock.patch.object(SSOPrincipal, "open", lambda self, acct, f: f.static_session("testing", "testing", "t")):
+            code, s, _ = scan(d, "a", [VpcProbe()], profile="org", sso_exclude=["ReadOnly"])
+        self.assertEqual(code, 0)
+        self.assertEqual([p.id for p in s.planner.principals], ["sso:111111111111:Audit"])
+        self.assertTrue(s.caller["Arn"].endswith("sso:111111111111:Audit"))
+
+    def test_sso_credentials_are_renewed_and_a_failed_renewal_is_not_a_denial(self):
+        clock, n = Clock(), []
+
+        def creds(**kw):
+            if len(n) == 2:
+                raise ClientError({"Error": {"Code": "UnauthorizedException", "Message": "token expired"}}, "GetRoleCredentials")
+            n.append(1)
+            return {"roleCredentials": {"accessKeyId": f"AKIA{len(n)}", "secretAccessKey": "s", "sessionToken": "t",
+                                        "expiration": int((clock.t + dt.timedelta(hours=1)).timestamp() * 1000)}}
+        provider = mock.Mock(token="t", partition="aws", readonly_role="arn:{partition}:iam::{account}:role/x")
+        provider.client.return_value.get_role_credentials.side_effect = creds
+        f = SessionFactory(Guard(), time_fetcher=clock)
+        with mock.patch.object(f, "assume", side_effect=RuntimeError("no such role")):
+            s = SSOPrincipal(provider, ACCT, "ReadOnly").open(ACCT, f)
+        key = lambda: s.get_credentials().get_frozen_credentials().access_key  # noqa: E731
+        self.assertEqual(key(), "AKIA1")
+        clock.t += dt.timedelta(minutes=57)
+        self.assertEqual(key(), "AKIA2")
+        clock.t += dt.timedelta(minutes=57)
+        with self.assertRaises(SessionRenewalFailed):
+            key()
 
 
 class TestPrompts(unittest.TestCase):

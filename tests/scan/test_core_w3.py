@@ -193,7 +193,8 @@ class TestSSODownscope(unittest.TestCase):
     def reach(self, denied):
         provider = mock.Mock(token="t", partition="aws", readonly_role="arn:{partition}:iam::{account}:role/cloudmap-readonly")
         provider.client.return_value.get_role_credentials.return_value = {
-            "roleCredentials": {"accessKeyId": "ASIAEXAMPLEEXAMPLE00", "secretAccessKey": "s", "sessionToken": "t"}}
+            "roleCredentials": {"accessKeyId": "ASIAEXAMPLEEXAMPLE00", "secretAccessKey": "s", "sessionToken": "t",
+                                "expiration": 4102444800000}}
         p = SSOPrincipal(provider, ACCT, "AdministratorAccess")
         with mock_aws(), answers(lambda r, o, op, pa, a: "AccessDenied" if denied and op == "AssumeRole" else None) as hook:
             f = SessionFactory(Guard())

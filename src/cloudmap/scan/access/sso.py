@@ -14,6 +14,9 @@ import os
 import time
 from pathlib import Path
 
+from botocore.exceptions import ClientError
+
+from ..engine.sessions import SessionRenewalFailed
 from .base import AccessFailure, Principal, classify_assume_error
 
 SSO_OIDC_OPS = (("sso-oidc", "RegisterClient"), ("sso-oidc", "StartDeviceAuthorization"), ("sso-oidc", "CreateToken"))
@@ -75,7 +78,7 @@ class SSOPrincipal(Principal):
         super().__init__(id=f"sso:{account}:{role_name}", kind="sso", method="caller", rank=40 + role_rank(role_name),
                          client_side_only=True, note="client-side read-only only (SSO credentials take no session policy)")
         self.provider, self.account, self.role_name = provider, account, role_name
-        self._session = None
+        self._session = self._sso_session = None
         self.chain_arn = provider.readonly_role.replace("{account}", account).replace("{partition}", provider.partition)
 
     def role_arn(self, account):
@@ -84,16 +87,31 @@ class SSOPrincipal(Principal):
     def hint(self, account):
         return account == self.account
 
+    def _credentials(self, factory) -> dict:
+        r = self.provider.client(factory).get_role_credentials(roleName=self.role_name, accountId=self.account,
+                                                               accessToken=self.provider.token)
+        c = r["roleCredentials"]
+        when = dt.datetime.fromtimestamp(c["expiration"] / 1000, dt.timezone.utc).isoformat()
+        return {"access_key": c["accessKeyId"], "secret_key": c["secretAccessKey"], "token": c["sessionToken"],
+                "expiry_time": when}
+
+    def _fetch(self, factory):
+        """Role credentials last as long as the permission set's session (default 1 h): asked again before they expire."""
+        if self._sso_session is None:
+            return self._credentials(factory)
+        try:
+            return self._credentials(factory)
+        except Exception as e:  # noqa: BLE001  (a failed renewal is never recorded as a denial)
+            code = (e.response.get("Error") or {}).get("Code", "") if isinstance(e, ClientError) else type(e).__name__
+            raise SessionRenewalFailed(self.account, self.role_arn(self.account), code, str(e)[:300],
+                                       final=code in ("UnauthorizedException", "ForbiddenException")) from None
+
     def open(self, account, factory):
         if account != self.account:
             raise AccessFailure("not_attempted", "", "SSO role belongs to another account")
         if self._session is None:
             try:
-                sso = self.provider.client(factory)
-                r = sso.get_role_credentials(roleName=self.role_name, accountId=account, accessToken=self.provider.token)
-                c = r["roleCredentials"]
-                self._session = self._sso_session = factory.static_session(c["accessKeyId"], c["secretAccessKey"],
-                                                                           c["sessionToken"])
+                self._session = self._sso_session = factory.refreshable_session(lambda: self._fetch(factory), "cloudmap-sso")
             except Exception as e:  # noqa: BLE001
                 raise classify_assume_error(e) from None
             try:

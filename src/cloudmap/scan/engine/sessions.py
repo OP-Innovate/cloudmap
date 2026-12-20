@@ -143,6 +143,13 @@ class SessionFactory:
         s.set_credentials(ak, sk, token)
         return s
 
+    def refreshable_session(self, fetch, method: str) -> botocore.session.Session:
+        """fetch() -> {access_key, secret_key, token, expiry_time}; called again before the credentials expire."""
+        s = new_session()
+        s._credentials = RefreshableCredentials.create_from_metadata(fetch(), refresh_using=fetch, method=method)
+        s._credentials._time_fetcher = self.time_fetcher
+        return s
+
     def client(self, session, owner_id: str, service: str, region: str, account: str | None = None):
         key = (owner_id, id(session), service, region)
         with self.lock:

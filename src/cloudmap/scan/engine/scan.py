@@ -1009,6 +1009,10 @@ class Scan:
                 self.banners.append("SSO roles not used (left out by the operator): "
                                     + ", ".join(f"{a}:{r}" for a, r in sorted(out)))
             ps = [p for p in ps if (p.account, p.role_name) not in out]
+            own = src.full_config["profiles"][o.profile] if sso_cfg else {}
+            if cp and (own.get("sso_account_id"), own.get("sso_role_name")) in out:   # left out: not for discovery either
+                self.planner.principals.remove(cp)
+                ident, ident_error = None, RefusedCredentials("no SSO role left in use could be opened")
             if not ps and cp and sso_cfg and not out:  # the SSO listing failed: the profile's own role still scans
                 cp.collect = collect_caller = True
             self.planner.add(*ps)             # the banner names those that stay client-side only (banner_lines)
@@ -1291,7 +1295,8 @@ class Scan:
             failed.append((acct, d))
         self.org = d or OrgDiscovery()
         d = self.org
-        role_accts = {p.account for p in self.planner.principals if getattr(p, "account", None) and p.kind in ("role",)}
+        role_accts = {p.account for p in self.planner.principals
+                      if getattr(p, "account", None) and p.kind in ("role", "sso")}
         if d.org:
             self.org_id = d.org_id
             self.management_account = d.management_account

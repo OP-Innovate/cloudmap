@@ -274,6 +274,7 @@ class CallEngine:
         self.ledger: dict[str, Unit] = {}
         self.ledger_lock = threading.Lock()
         self.stats = EngineStats()
+        self.inflight: dict[int, tuple] = {}    # thread id -> (start, service, operation, pages so far): the progress line
         self.robust = False                  # --robust: every principal is tried on every request
         self.known_denied: set[tuple] = set()   # (account, principal id, service, operation) that answered "denied"
         self.kill_after = kill_after         # tests: os._exit after N fresh commits (simulated crash)
@@ -543,6 +544,7 @@ class CallEngine:
         bucket = self.limiter.bucket(account, api_region, svc)
         for n in range(self.outer_retries + 1):
             _CAPTURE.pages = []
+            self.inflight[threading.get_ident()] = (time.monotonic(), svc, op, _CAPTURE.pages)
             cut = None                      # why the last page was not reached
             size = 0
 
@@ -611,6 +613,7 @@ class CallEngine:
                 break
             finally:
                 _CAPTURE.pages = None
+                self.inflight.pop(threading.get_ident(), None)
         att["duration_ms"] = int((time.monotonic() - t0) * 1000)
         return att, body
 

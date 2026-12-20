@@ -21,7 +21,7 @@ Read this file and `docs/scanner-build-plan.md` at the start of every lead sessi
 - 2026-12-17 · W1 · collectors merged (`0c5e30e`): `spec_loader.py` (COLLECTORS is a callable; load errors in `LOAD_ERRORS`), `edges/declared.py`, `test_col_specs` (13 tests). Proof: RAM ResourceShare and RDS DBInstance rows are identical between YAML and Python. make test 133 OK (1 skip); e2e 6/7 (test_3 env gap).
 
 - 2026-12-17 · W1 · core-safety merged: SAR check (5,715 pairs, 195 KB, fetched once from the public servicereference host), hard-deny list, AST client test, 6 generated IAM policies plus SecurityAudit, redaction rules and canaries, guard gates. **Found and closed a live read-only violation in the PoC's Tier B:** stepfunctions:GetActivityTask pulls a real task off a worker queue. Six ops are now refused.
-- 2026-12-17 · W1 · core-engine batch 1 merged: Sweep protocol and GapKind, workers per (account, service group), supervised writer, budget and ETA, startup checks, exit codes (new: 4 = writer died, resumable), PERMISSION REQUIRED and TOO LARGE notices, scan phases with CloudTrail last.
+- 2026-12-17 · W1 · core-engine batch 1 merged: Sweep protocol and GapKind, workers per (account, service group), supervised writer, budget and ETA (ETA removed 2026-12-20: steps are too uneven to predict), startup checks, exit codes (new: 4 = writer died, resumable), PERMISSION REQUIRED and TOO LARGE notices, scan phases with CloudTrail last.
 - 2026-12-17 · W1 · Lead integration fixes: spec_loader now gets its session from sessions.new_session (the AST test caught it); the engine passes gates to Guard as a dict. Unit suite: 213 run, all fixed; e2e 6/7 (test_3 env gap).
 
 ## Decisions taken in W1 (reported to the user)

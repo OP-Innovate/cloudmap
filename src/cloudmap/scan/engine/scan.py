@@ -28,6 +28,7 @@ import inspect
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import sys
 import threading
@@ -137,7 +138,7 @@ class ScanOptions:
     trail_max_bytes: int = TRAIL_MAX_BYTES
     sweeps: list | None = None             # None: every loaded sweep; else the names to run
     extra_sweeps: list = field(default_factory=list)
-    progress: bool = False                 # live progress line + ETA on stderr (the CLI turns it on)
+    progress: bool = False                 # live progress line on stderr (the CLI turns it on)
     progress_stream: object = None
     progress_interval: float | None = None
     clock: object = None                   # tests: injected monotonic clock (time budget, progress)
@@ -381,7 +382,8 @@ def _fmt_s(s) -> str:
 
 
 class Progress:
-    """Live progress line and ETA on stderr: '\\r'-updated on a terminal, one line every `interval` otherwise."""
+    """Live progress line on stderr: '\\r'-updated on a terminal, one line every `interval` otherwise. No ETA: steps
+    last from seconds to over an hour and nothing tells which beforehand; the longest call still running is shown."""
 
     def __init__(self, scan, stream=None, interval: float | None = None, clock=time.monotonic):
         self.scan, self.clock = scan, clock
@@ -390,25 +392,21 @@ class Progress:
         self.tty = tty
         self.interval = interval if interval is not None else (1.0 if tty else float(os.environ.get("CMAP_PROGRESS_INTERVAL", "30")))
         self.t0 = clock()
-        self.phase, self.phase_t0, self.sched = "setup", self.t0, None
+        self.phase, self.sched = "setup", None
         self._stop = threading.Event()
         self._thread = None
         self.lines: list[str] = []
 
     def set_phase(self, name: str, sched=None) -> None:
-        self.phase, self.phase_t0, self.sched = name, self.clock(), sched
+        self.phase, self.sched = name, sched
 
     def line(self) -> str:
         st = self.scan.engine.stats if getattr(self.scan, "engine", None) else None
         now = self.clock()
         parts = [f"cloudmap [{self.phase}]"]
         sch = self.sched
-        eta = None
         if sch is not None:
-            done, total = sch.done, sch.total
-            parts.append(f"{done}/{total} steps")
-            if done:
-                eta = (now - self.phase_t0) / done * max(0, total - done)
+            parts.append(f"{sch.done}/{sch.total} steps")
         if st is not None:
             el = max(1e-6, now - self.t0)
             parts.append(f"{st.executed} calls ({st.cached} cached, {st.skipped} skipped), {st.executed / el:.1f}/s")
@@ -419,9 +417,12 @@ class Progress:
             if left <= 0:
                 parts.append("time budget spent: remaining units are recorded as not reached")
             else:
-                eta = min(eta, left) if eta is not None else None
                 parts.append(f"budget left {_fmt_s(left)}")
-        parts.append(f"ETA {_fmt_s(eta)}" if eta is not None else "ETA ?")
+        running = list(self.scan.engine.inflight.values()) if st is not None else []
+        if running:
+            t0, svc, op, pages = min(running, key=lambda r: r[0])
+            if (secs := time.monotonic() - t0) >= 10:
+                parts.append(f"waiting {_fmt_s(secs)}, {len(pages)} pages read: {svc}:{op}")
         return " | ".join(parts)
 
     def emit(self, final: bool = False) -> None:
@@ -429,7 +430,8 @@ class Progress:
         self.lines.append(ln)
         try:
             if self.tty:
-                self.stream.write("\r" + ln[:200].ljust(120) + ("\n" if final else ""))
+                w = shutil.get_terminal_size().columns - 1      # a wrapped line could not be overwritten
+                self.stream.write("\r" + ln[:w].ljust(w) + ("\n" if final else ""))
             else:
                 self.stream.write(ln + "\n")
             self.stream.flush()

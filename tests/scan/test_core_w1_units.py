@@ -197,14 +197,16 @@ class TestRatesAndBudgets(unittest.TestCase):
 
 
 class TestProgress(unittest.TestCase):
-    def test_line_has_phase_steps_rate_eta_and_budget(self):
+    def test_line_has_phase_steps_rate_longest_call_and_budget(self):
         t = [0.0]
 
         class Stats:
             executed, cached, skipped = 50, 5, 0
 
         class FakeScan:
-            engine = type("E", (), {"stats": Stats()})()
+            engine = type("E", (), {"stats": Stats(), "inflight": {
+                1: (time.monotonic() - 5, "ec2", "DescribeVpcs", []),
+                2: (time.monotonic() - 840, "ssm", "ListDocuments", [{}] * 31)}})()
             budgets = BudgetSet(TimeBudget(600, clock=lambda: t[0]))
         p = Progress(FakeScan(), stream=io.StringIO(), interval=99, clock=lambda: t[0])
         sch = Scheduler(1, 1)
@@ -215,7 +217,10 @@ class TestProgress(unittest.TestCase):
         self.assertIn("[collection:tier-a]", ln)
         self.assertIn("4/10 steps", ln)
         self.assertIn("50 calls", ln)
-        self.assertIn("ETA 1m00s", ln)          # 40 s for 4 steps -> 60 s for the remaining 6
+        self.assertNotIn("ETA", ln)
+        self.assertIn("waiting 14m00s, 31 pages read: ssm:ListDocuments", ln)
+        p.scan.engine.inflight.pop(2)
+        self.assertNotIn("waiting", p.line())     # short calls are not worth a word
         self.assertIn("budget left 9m20s", ln)
         t[0] = 700.0
         self.assertIn("time budget spent", p.line())

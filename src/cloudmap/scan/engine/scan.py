@@ -1859,9 +1859,6 @@ class Scan:
     def run(self) -> dict:
         self.setup()
         try:
-            if self.opts.progress:
-                self.progress = Progress(self, self.opts.progress_stream, self.opts.progress_interval, clock=self.clock)
-                self.progress.start()
             try:
                 self.build_principals()
             except RefusedCredentials:
@@ -1870,6 +1867,9 @@ class Scan:
                 raise
             except Exception as e:  # noqa: BLE001
                 raise RefusedCredentials(f"cannot resolve the caller identity: {e}") from e
+            if self.opts.progress:            # after the role question: the live line would overwrite it
+                self.progress = Progress(self, self.opts.progress_stream, self.opts.progress_interval, clock=self.clock)
+                self.progress.start()
             self.run_discovery()
             tier_a = [c for c in self.collectors if (getattr(c, "tier", None) or "curated") not in TIER_B]
             tier_b = [c for c in self.collectors if (getattr(c, "tier", None) or "curated") in TIER_B]

@@ -89,7 +89,7 @@ class SSOPrincipal(Principal):
 
     def _credentials(self, factory) -> dict:
         r = self.provider.client(factory).get_role_credentials(roleName=self.role_name, accountId=self.account,
-                                                               accessToken=self.provider.token)
+                                                               accessToken=self.provider.access_token())
         c = r["roleCredentials"]
         when = dt.datetime.fromtimestamp(c["expiration"] / 1000, dt.timezone.utc).isoformat()
         return {"access_key": c["accessKeyId"], "secret_key": c["secretAccessKey"], "token": c["sessionToken"],
@@ -130,11 +130,22 @@ class SSOProvider:
         self.readonly_role = readonly_role or "arn:{partition}:iam::{account}:role/cloudmap-readonly"
         self.factory, self.base, self.start_url, self.region = factory, base_session, start_url, sso_region
         self.permission_sets = set(permission_sets or [])
-        self.token = token or cached_token(start_url, cache_dir, session_name)
+        self.session_name, self.token = None if cache_dir else session_name, None
+        self.token = token or self.access_token() or cached_token(start_url, cache_dir, session_name)
         if not self.token and allow_device_flow:
             self.token = device_flow(factory, base_session, sso_region, start_url)
         if not self.token:
             raise AccessFailure("expired", "NoSSOToken", "no cached SSO token and the device flow is disabled")
+
+    def access_token(self) -> str | None:
+        """The portal token. With an sso-session profile botocore renews it (it often lasts 1 h) from the refresh token in
+        the AWS CLI cache and saves it there, as the CLI does; a new `aws sso login` during the scan is picked up too."""
+        if self.session_name:
+            try:
+                return self.base.get_auth_token().get_frozen_token().token
+            except Exception:  # noqa: BLE001  (no, expired or unrenewable cache entry: the token already held)
+                pass
+        return self.token
 
     def client(self, factory):
         return factory.client(self.base, "sso", "sso", self.region)

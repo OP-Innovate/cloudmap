@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from cloudmap.scan import cli
+from cloudmap.scan.access.base import RefusedCredentials
 from cloudmap.scan.access.profile import sso_settings
 from cloudmap.scan.access.sso import SSOPrincipal, SSOProvider
 from cloudmap.scan.collectors.base import Call
@@ -159,7 +160,28 @@ class TestProfiles(unittest.TestCase):
             key()
 
 
+class TestToken(unittest.TestCase):
+    def test_the_portal_token_is_the_renewed_one_else_the_one_held(self):
+        base = mock.Mock()
+        frozen = base.get_auth_token.return_value.get_frozen_token
+        frozen.side_effect = [mock.Mock(token="t1"), mock.Mock(token="t2"), RuntimeError("expired")]
+        p = SSOProvider(mock.Mock(partition="aws"), base, "https://x/start", "us-east-1", session_name="corp",
+                        allow_device_flow=False)
+        self.assertEqual([p.token, p.access_token(), p.access_token()], ["t1", "t2", "t1"])
+
+
 class TestPrompts(unittest.TestCase):
+    def test_no_progress_line_while_the_operator_is_asked(self):
+        seen = []
+
+        def build(run):
+            seen.append(run.progress)
+            raise RefusedCredentials("stop here")
+        d = env.scratch("prof-progress")
+        with mock_aws(), mock.patch("cloudmap.scan.engine.scan.Scan.build_principals", build), mock.patch("sys.stderr"):
+            scan(d, "a", [], progress=True)
+        self.assertEqual(seen, [None])
+
     def test_pick_profile(self):
         d = env.scratch("prof-pick")
         out = open(os.devnull, "w")

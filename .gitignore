@@ -22,6 +22,9 @@ poc/tests/out_dd/
 docs/working/build/map-ui/exp/
 docs/working/build/map-ui/vendor-dl/
 docs/working/build/recon-min/sqlite3372-src/
+# what run.py / run_tofu.py write on each run (with the moto server's throwaway keys); the scripts and result*.json are the record
+docs/working/build/terraform-repro/review/e5_readback_abort/*/
+docs/working/build/terraform-repro/review/e5_readback_abort/moto.log
 
 # agent worktrees
 .claude/worktrees/

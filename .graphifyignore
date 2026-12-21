@@ -1,3 +1,7 @@
 # The PoC scanner is ported to src/cloudmap/scan; keep it out of the graph so lookups return one copy.
 poc/scanner/
 .claude/worktrees/
+# The PoC view model, page shell and 3D view are ported to src/cloudmap/visualize (Explorer and Matrix are not).
+poc/viewmodel/
+poc/generator/
+poc/views/stack3d/

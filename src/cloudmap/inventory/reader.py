@@ -92,6 +92,11 @@ def _parse_row(table: str, row: sqlite3.Row) -> dict:
     return d
 
 
+# a Region was read when a collection in it came back; `scannable` only says that it could have been
+_READ = ("FROM region_status s WHERE scannable = 1 AND EXISTS (SELECT 1 FROM collection_attempt c WHERE c.account_id = s.account_id "
+         "AND c.region = s.region AND c.status IN ('ok', 'ok_empty', 'partial', 'summarized'))")
+
+
 class Inventory:
     def __init__(self, path: str | Path):
         p = Path(path).resolve()
@@ -126,11 +131,9 @@ class Inventory:
     def scan(self) -> dict:
         row = self._q("SELECT * FROM scan")[0]
         d = _parse_row("scan", row)
-        d["regions_read"] = [r[0] for r in self._q(
-            "SELECT DISTINCT region FROM region_status WHERE scannable = 1 ORDER BY region")]
+        d["regions_read"] = [r[0] for r in self._q(f"SELECT DISTINCT region {_READ} ORDER BY region")]
         d["regions_not_read"] = [r[0] for r in self._q(
-            "SELECT DISTINCT region FROM region_status WHERE region NOT IN "
-            "(SELECT region FROM region_status WHERE scannable = 1) ORDER BY region")]
+            f"SELECT DISTINCT region FROM region_status WHERE region NOT IN (SELECT region {_READ}) ORDER BY region")]
         d["accounts_total"] = self._q("SELECT count(*) FROM account")[0][0]
         d["accounts_scanned"] = self._q("SELECT count(*) FROM account WHERE reachability = 'ok'")[0][0]
         d["schema_version"] = self._meta.get("schema_version")
@@ -140,7 +143,8 @@ class Inventory:
     # -------------------------------------------------------------- organization
     def accounts(self) -> list[dict]:
         names = {r["node_id"]: r["name"] for r in self._q("SELECT node_id, name FROM org_node")}
-        paths = {r["account_id"]: r for r in self._q("SELECT * FROM access_path WHERE hop = 2")}
+        # with several roles tried, the one that worked comes last and wins
+        paths = {r["account_id"]: r for r in self._q("SELECT * FROM access_path WHERE hop = 2 ORDER BY status = 'ok', role_arn")}
         out = []
         for row in self._q("SELECT * FROM account ORDER BY account_id"):
             d = _parse_row("account", row)
@@ -154,9 +158,7 @@ class Inventory:
             d["access_status"] = d["reachability"]
             d["access_method"] = ap["method"] if ap else None
             d["access_role_arn"] = ap["role_arn"] if ap else None
-            d["regions_read"] = [r[0] for r in self._q(
-                "SELECT region FROM region_status WHERE account_id = ? AND scannable = 1 ORDER BY region",
-                (d["account_id"],))]
+            d["regions_read"] = [r[0] for r in self._q(f"SELECT region {_READ} AND account_id = ? ORDER BY region", (d["account_id"],))]
             out.append(d)
         return out
 
@@ -170,8 +172,9 @@ class Inventory:
             content = None
             if p["uid"]:
                 r = self.get(p["uid"])
-                if r and r["configuration"] and r["configuration"].get("Content") is not None:
-                    content = json.loads(r["configuration"]["Content"])
+                raw = (r and r["configuration"] or {}).get("Content")
+                if raw is not None and not is_marker(raw):      # redaction can replace a whole document
+                    content = json.loads(raw)
             targets = [dict(t) for t in self._q(
                 "SELECT target_id, target_kind FROM org_policy_target WHERE policy_id = ? ORDER BY target_id",
                 (p["policy_id"],))]
@@ -188,7 +191,7 @@ class Inventory:
 
     # -------------------------------------------------------------- resources
     def resources(self, type: str | None = None, account: str | None = None, region: str | None = None,
-                  include_placeholders: bool = True) -> Iterator[dict]:
+                  include_placeholders: bool = True, include_detail: bool = True) -> Iterator[dict]:
         where, args = [], []
         for col, val in (("resource_type", type), ("account_id", account), ("region", region)):
             if val is not None:
@@ -196,6 +199,8 @@ class Inventory:
                 args.append(val)
         if not include_placeholders:
             where.append("capture_status NOT IN ('referenced_only', 'discovered_only')")
+        if not include_detail:      # Tier B and sweep rows, marked by the scanner (docs/spec/breadth.md, Noise)
+            where.append("uid NOT IN (SELECT uid FROM attr WHERE key = 'layer' AND value = 'detail')")
         sql = "SELECT * FROM resource" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY uid"
         for row in self.con.execute(sql, args).fetchall():
             yield _parse_row("resource", row)

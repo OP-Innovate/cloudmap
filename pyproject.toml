@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cloudmap"
 version = "0.1.0"
-description = "Read-only AWS organization scanner: sealed inventory for the map and Terraform generators"
+description = "Read-only AWS organization scanner (sealed inventory) and its 3D map"
 requires-python = ">=3.12"
 # Runtime is botocore only (LLD §1); boto3 and moto are test-only.
 dependencies = ["botocore==1.44.6", "pyyaml>=6"]
@@ -16,6 +16,7 @@ test = ["boto3==1.44.6", "moto[server]==5.2.5", "pytest", "pyrage==1.4.0"]
 
 [project.scripts]
 cloudmap-scan = "cloudmap.scan.cli:main"
+cloudmap-visualize = "cloudmap.visualize.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -23,4 +24,5 @@ where = ["src"]
 [tool.setuptools.package-data]
 "cloudmap" = ["data/*.json"]
 "cloudmap.inventory" = ["schema.sql", "catalog.json"]
+"cloudmap.visualize" = ["web/*"]
 "cloudmap.scan" = ["collectors/modeldriven/overrides/*.yaml", "collectors/curated/specs/*/*.yaml"]

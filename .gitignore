@@ -8,6 +8,7 @@ __pycache__/
 # scan outputs and work databases (sensitive: attack-surface blueprint)
 *.cmap.sqlite
 *.cmap.age
+*.map.html
 *.db
 *.db-wal
 *.db-shm

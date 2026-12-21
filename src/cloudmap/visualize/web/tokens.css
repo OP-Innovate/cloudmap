@@ -1,0 +1,12 @@
+/* Colours (light, dark) and fonts of the page. */
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#F2F5F3,#0A1116); --surface:light-dark(#FFFFFF,#0F1A21); --ink:light-dark(#13202A,#D8E2E7);
+  --muted:light-dark(#55636D,#8C9DA8); --rule:light-dark(#CBD4D6,#223039);
+  --water:light-dark(#E1ECF1,#0F2732); --water-line:light-dark(#9DBFCE,#2F5A6C); --zone:light-dark(#F8E9F1,#2A1324);
+  --accent:light-dark(#0E5D7B,#5DB3D6); --accent-soft:light-dark(#DCEBF1,#12303D); --overprint:light-dark(#B0137A,#EE68BE);
+  --crit:var(--overprint); --high:light-dark(#BF430D,#F78A57); --med:light-dark(#8F6200,#D9AE48); --low:light-dark(#3D6B8E,#84ADCD); --ok:light-dark(#2C7A4E,#5BBE88);
+  --font-display:"Archivo","Arial Narrow",Arial,system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}

@@ -9,10 +9,11 @@ SUMMARY = grep -E "^(Ran |OK|FAILED|FAIL: |ERROR: )"
 
 .PHONY: test e2e all toolchain
 
-test:  ## core, collector, fixture and Tier B suites
+test:  ## core, collector, fixture and Tier B suites, then the map (cloudmap.visualize)
 	@mkdir -p $(LOG_DIR)
 	@cd tests/scan && env $(SAFE) $(PY) -W ignore -m unittest discover -p 'test_[bcflt]*.py' > $(LOG_DIR)/test.log 2>&1; \
-	  s=$$?; $(SUMMARY) $(LOG_DIR)/test.log; echo "log: $(LOG_DIR)/test.log"; exit $$s
+	  s=$$?; cd ../visualize && env $(SAFE) $(PY) -W ignore -m unittest discover -p 'test_*.py' >> $(LOG_DIR)/test.log 2>&1 || s=1; \
+	  $(SUMMARY) $(LOG_DIR)/test.log; echo "log: $(LOG_DIR)/test.log"; exit $$s
 
 e2e:   ## end-to-end scan of the moto estate (several minutes)
 	@mkdir -p $(LOG_DIR)

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="generator" content="cloudmap.visualize">
+<meta name="color-scheme" content="light dark">
+<title>{{TITLE}}</title>
+<style>
+{{STYLE}}</style>
+</head>
+<body class="cm">
+{{ICONS}}<a class="cm-skip" href="#cm-map">Skip to the map</a>
+<header class="cm-head">
+  <div class="cm-brand"><b>cloudmap</b><span class="cm-org" id="cm-org"></span></div>
+  <div class="cm-prov" id="cm-prov"></div>
+</header>
+<div class="cm-cover" id="cm-cover"></div>
+<nav class="cm-bar" aria-label="Map controls">
+  <div class="cm-grp" role="group" aria-label="Presets" id="cm-presets"></div>
+  <div class="cm-grp" role="group" aria-label="Layers" id="cm-layers"></div>
+  <div class="cm-search" role="search">
+    <input id="cm-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search name or id" aria-label="Search resources, outside parties, findings and paths" role="combobox" aria-expanded="false" aria-controls="cm-results" aria-autocomplete="list">
+    <ul id="cm-results" class="cm-results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+</nav>
+<main class="cm-main">
+  <div class="cm-map" id="cm-map" tabindex="-1"><noscript>This map is drawn with JavaScript, which is turned off here.</noscript></div>
+  <aside class="cm-panel" aria-label="Details">
+    <div class="cm-panel-head">
+      <h2 id="cm-panel-title" aria-live="polite"></h2>
+      <button type="button" class="cm-btn" id="cm-find" hidden>Show on map</button>
+      <button type="button" class="cm-btn cm-x" id="cm-panel-close" aria-label="Clear the selection">×</button>
+    </div>
+    <div class="cm-panel-body" id="cm-panel-body" tabindex="0" role="region" aria-labelledby="cm-panel-title"></div>
+  </aside>
+</main>
+<script type="application/json" id="cmap-view">{{DATA}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

@@ -56,7 +56,12 @@
     function part(title, rows) { return rows.length ? '<h4>' + title + '</h4><div class="s3d-leg">' + rows.join('') + '</div>' : ''; }
     var kinds = new Set(M.edges.map(function (e) { return e.kind; })), known = new Set(M.globe.regions.concat(M.onprem || []).map(function (r) { return r.recon_class; })), types = new Map();
     M.nodes.forEach(function (n) { if (n.layers.indexOf('detail') < 0 && n.type !== 'unread' && !types.has(n.type)) types.set(n.type, n.icon); });
-    return part('Lines', Object.keys(LINES).filter(function (k) { return kinds.has(k); }).map(function (k) {
+    return part('Show: Risks', [
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3' }, s); }, 'strong: on an attack path, or what a critical or high finding is about'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3;opacity:.6' }, s); }, 'lighter: another finding, a missing or unknown control from outside, an unidentified party'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-trust', d: 'M3 11H42', style: 'stroke-width:2.6;opacity:.1' }, s); }, 'faint: nothing found about it; context lines (pins, hierarchy, DNS, route tables) show on selection'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3' }, s); var g = el('g', { 'class': 's3d-bn', transform: 'translate(24 11)' }, s); el('rect', { 'class': 's3d-f-inet', x: -11, y: -8, width: 22, height: 16, rx: 8 }, g); el('text', { y: 4 }, g).textContent = '×7'; }, 'several lines of one kind between the outside and one VPC or account: click it to split it')]) +
+      part('Lines', Object.keys(LINES).filter(function (k) { return kinds.has(k); }).map(function (k) {
       var L = LINES[k], open = L[2] && L[2].charAt(0) === 'o';
       return row(function (s) {
         el('path', { 'class': 's3d-cn s3d-k-' + L[0], d: 'M3 11H42', style: 'stroke-width:' + (k === 'trust' ? L[1] + 2.4 : L[1]) }, s);
@@ -65,7 +70,7 @@
       }, L[3]);
     })) + part('On a line', [['ok', 'the control is there'], ['bad', 'the control is missing'], ['unk', 'not visible to the scanner']].map(function (g) {
       return row(function (s) { el('circle', { 'class': 's3d-gc s3d-gc-' + g[0], r: 6.5, cx: 24, cy: 11 }, s); el('path', { 'class': 's3d-gp s3d-gp-' + g[0], d: glyphPath(g[0]), transform: 'translate(24 11)' }, s); }, g[1]);
-    })) + part('Findings', [['crit', 'critical'], ['high', 'high'], ['med', 'medium or low']].map(function (g) { return row(function (s) { sevBadge(g[0], s, 24, 11); }, g[1]); })) +
+    })) + part('Findings', [['crit', 'critical'], ['high', 'high'], ['med', 'medium or low (in Risks: on selection)']].map(function (g) { return row(function (s) { sevBadge(g[0], s, 24, 11); }, g[1]); })) +
       part('Outside parties', Object.keys(KNOWN).filter(function (k) { return known.has(k); }).map(function (k) { return row(function (s) { reconBadge(k, s, 24, 11); }, k.toLowerCase().replace('_', ' ') + ': ' + KNOWN[k]); })) +
       part('Plates', [
         row(function (s) { el('rect', { 'class': 's3d-plate s3d-plate-hz', x: 14, y: 1, width: 20, height: 20, rx: 5 }, s); }, 'reachable from outside now, or as soon as a route opens'),
@@ -83,6 +88,7 @@
     root.className = 's3d';
     root.innerHTML =
       '<div class="s3d-bar" role="toolbar" aria-label="3D stack controls">' +
+      '<span class="s3d-grp" role="group" aria-label="What to show"><span class="s3d-grp-l">Show</span><button type="button" class="s3d-btn" data-quiet="1" aria-pressed="true" title="what has a finding or is on an attack path is strong and named; the rest fades, context lines wait for a selection, and lines to one outside party merge per account">Risks</button><button type="button" class="s3d-btn" data-quiet="0" aria-pressed="false" title="every line on its own, at full strength">All</button></span>' +
       '<label class="s3d-rngw">Tilt <input class="s3d-rng" type="range" min="12" max="90" step="1" value="26" data-rng="tilt" aria-label="Tilt in degrees"><span class="s3d-out" data-out="tilt">26°</span></label>' +
       '<label class="s3d-rngw">Explode <input class="s3d-rng" type="range" min="100" max="1000" step="5" value="300" data-rng="explode" aria-label="Distance between planes"><span class="s3d-out" data-out="explode">300</span></label>' +
       '<label class="s3d-rngw">Rotate <input class="s3d-rng" type="range" min="-180" max="180" step="1" value="-7" data-rng="yaw" aria-label="Rotation in degrees"><span class="s3d-out" data-out="yaw">-7°</span></label>' +
@@ -191,7 +197,8 @@
     });
     var edgesOf = {};
     EDGES.forEach(function (e) { (edgesOf[e.a] = edgesOf[e.a] || []).push(e); (edgesOf[e.b] = edgesOf[e.b] || []).push(e); });
-    var PATHS = M.paths;
+    var PATHS = M.paths, ONPATH = {};
+    PATHS.forEach(function (p) { p.edges.forEach(function (id) { ONPATH[id] = 1; }); });
 
     /* ================= floor plan: strips packed by OU, VPC boxes with subnets ================= */
     // CELL is the width step. CELLY is the depth step: standing tokens are seen at the default tilt (26 deg), which compresses
@@ -354,7 +361,7 @@
     var S = {
       yaw: -7, tilt: TILT, explode: EXPLODE, focusAmt: 0, expAmt: 0, expand: '', expTree: '', treeHover: '', zoom: 1, panX: 0, panY: 0, fitS: 0, fitX: 0, fitY: 0,
       pres: zeroes(1), lift: zeroes(0), liftT: zeroes(0), vis: zeroes(1), focus: '', findings: true, preset: 'overview', emph: '',
-      sel: '', selE: '', selPath: null, hover: '', hoverE: '', narrow: false, dragMode: 'pan'
+      sel: '', selE: '', selPath: null, hover: '', hoverE: '', narrow: false, dragMode: 'pan', quiet: true, openB: ''
     };
     var ON = new Set();
     var CAM = {
@@ -535,11 +542,17 @@
       if (n.kind === 'vpc') NODES.forEach(function (m) { if (m.src && m.src.vpc === n.id) related[m.id] = 1; });
     }
     function emphLinked(n) { return (edgesOf[n.id] || []).some(function (e) { if (!edgeExists(e)) return false; var o = N[e.a === n.id ? e.b : e.a]; return o && o.plane === S.emph; }); }
+    // the Risks view: rank (model.py rank()) 2 is strong and named, 1 drawn as it is, none recedes; containers never fade
+    function rk(x) { return (x.src && x.src.rank) || 0; }
+    function quietTok(n) { return S.quiet && !related && !rk(n) && (n.kind === 'tok' || n.kind === 'att' || n.region); }
+    function lit(e) { return relE ? !!relE[e.id] : !!(related && related[e.a] && related[e.b]); }
+    var CTX = { pin: 1, ctx: 1, dns: 1, assoc: 1 };
     function nodeAlpha(n) {
       var a = 1;
       if (S.emph && S.emph !== 'outside' && isOut(n) && !n.globe && !emphLinked(n)) a = Math.min(a, 0.3);
       if (S.emph === 'outside' && !isOut(n) && !emphLinked(n)) a = Math.min(a, 0.35);
       if (related && !related[n.id]) a = Math.min(a, 0.22);
+      if (quietTok(n)) a = Math.min(a, 0.3);
       return a;
     }
     function edgeAlpha(e) {
@@ -547,6 +560,7 @@
       if (S.emph && S.emph !== 'outside' && N[e.a].plane !== S.emph && N[e.b].plane !== S.emph) a = Math.min(a, 0.25);
       if (relE) { if (!relE[e.id]) a = Math.min(a, 0.1); }
       else if (related && !(related[e.a] && related[e.b])) a = Math.min(a, 0.1);
+      else if (!related && S.quiet && rk(e) < 2) a = Math.min(a, rk(e) ? 0.6 : 0.1);
       if (e.k === 'assoc' && !(S.emph === 'network' || (related && related[e.a]))) a = Math.min(a, 0.45);
       return a;
     }
@@ -602,7 +616,10 @@
     // heads and badges keep the approved proportion to the grid (0.495 px per unit), down to half their size
     function heads() { return Math.max(0.5, Math.min(1, S.fitS * S.zoom / 0.495)); }
     function putGate(c, p, op) { c.gateEl.setAttribute('transform', 'translate(' + f1(p[0]) + ' ' + f1(p[1]) + ') scale(' + Math.max(0.7, heads()).toFixed(2) + ')'); c.gateEl.style.opacity = op; }
-    function edgeDrawn(e) { return edgeExists(e) && !(e.k === 'pin' && pins > 20 && !(related && related[e.a] && related[e.b])); }
+    function edgeDrawn(e) {
+      var both = related && related[e.a] && related[e.b];
+      return edgeExists(e) && !(e.k === 'pin' && pins > 20 && !both) && !(S.quiet && CTX[e.k] && !rk(e) && !both);
+    }
     function build() {
       // the scene is drawn anew: keyboard focus goes back to the same item, or to the stage when that item is gone
       var act = scene.contains(document.activeElement) && document.activeElement, key = act && ['data-tree', 'data-id', 'data-expand', 'data-grip'].filter(function (a) { return act.hasAttribute(a); })[0], val = key && act.getAttribute(key);
@@ -613,7 +630,7 @@
       pins = EDGES.filter(function (e) { return e.k === 'pin' && edgeExists(e); }).length;
       scene.textContent = '';
       var lodNow = lodLevel();
-      R = { lod: lodNow, planes: {}, gaps: {}, sgaps: {}, toks: {}, cross: [], scab: [], sph: [], labs: [], titles: {}, corners: [], byNode: {}, byEdge: {} };
+      R = { lod: lodNow, planes: {}, gaps: {}, sgaps: {}, toks: {}, cross: [], scab: [], sph: [], labs: [], titles: {}, corners: [], byNode: {}, byEdge: {}, bund: {} };
       R.backG = el('g', { 'class': 's3d-back' }, scene);
       R.globeG = el('g', null, R.backG); R.outLines = el('g', null, R.backG);
       for (var i = ORDER.length - 1; i >= 0; i--) {
@@ -687,7 +704,29 @@
         var o = n.region ? makeMarker(n) : makeOnprem(n);
         R.sph.push(o); regN(n.id, o.g);
       });
-      // cables: slab to slab (split per gap), globe/region/on-prem to slab, outside to outside
+      // cables: slab to slab (split per gap), globe/region/on-prem to slab, outside to outside. In the Risks view the lines of
+      // one kind between the outside and one VPC (or account) merge into one ×N line, unless they are lit or on an attack path:
+      // lines to addresses (network ranges, DNS targets: the user's 0.0.0.0 and WWW) into the globe itself, or into their
+      // party when a critical or high finding is about them; other lines per party, and only when nothing is found about them
+      // (the plan: weak-gate and unidentified lines are never merged). A click opens one (S.openB): its lines are drawn on
+      // their own and listed in the panel.
+      var bund = {}, ADDR = { inet: 1, latent: 1, nat: 1, dns: 1, policy: 1 };
+      function cable(e, many, outN, key) {
+        var na = N[e.a], nb = N[e.b], st = edgeInfo(e), inner = isOut(na) ? nb : na, bothOut = isOut(na) && isOut(nb);
+        var al = many ? Math.max.apply(null, many.map(edgeAlpha)) : key ? 1 : edgeAlpha(e);
+        var c = { e: e, out: isOut(na) ? na : nb, inn: inner, bothOut: bothOut, st: st, al: al, o: connEls(st, bothOut ? R.outLines : R.sgaps[inner.plane], al, e.id) };
+        c.ends = endEls(st, c.o.g);
+        if (e.gate) c.gate = true;
+        regE(e.id, c.o.g); R.scab.push(c);
+        if (!many) return;
+        // the inner end lands on the plane amid its members (update() follows them); hovering a member lights the line
+        c.many = many; c.key = key; c.out = outN; c.mem = many.map(function (m) { return isOut(N[m.a]) ? N[m.b] : N[m.a]; });
+        c.inn = { id: '', plane: inner.plane, flat: true, x: 0, y: 0 };
+        var vb = inner.src && inner.src.vpc && N[inner.src.vpc]; c.box = vb && vb.rect ? vb : null;
+        if (isOut(na)) { c.na = outN; c.nb = c.inn; } else { c.na = c.inn; c.nb = outN; }
+        many.forEach(function (m) { if (m !== e) regE(m.id, c.o.g); });
+        R.bund[e.id] = c;
+      }
       EDGES.forEach(function (e) {
         if (!edgeDrawn(e)) return;
         var na = N[e.a], nb = N[e.b];
@@ -696,11 +735,14 @@
         if (isOut(na) || isOut(nb)) {
           var inner = isOut(na) ? nb : na;
           if ((isOut(na) && !na._on) || (isOut(nb) && !nb._on)) return;
-          var bothOut = isOut(na) && isOut(nb);
-          var c = { e: e, out: isOut(na) ? na : nb, inn: inner, bothOut: bothOut, st: st, al: al, o: connEls(st, bothOut ? R.outLines : R.sgaps[inner.plane], al, e.id) };
-          c.ends = endEls(st, c.o.g);
-          if (e.gate) c.gate = true;
-          regE(e.id, c.o.g); R.scab.push(c); return;
+          var o = isOut(na) ? na : nb, addr = ADDR[e.k] && o.region && (o.layer === 'network' || o.layer === 'recon');
+          if (S.quiet && !(isOut(na) && isOut(nb)) && !ONPATH[e.id] && !lit(e) && (addr || !rk(e))) {
+            var wide = addr && rk(e) < 2 && gN._on;
+            var key = [isOut(na) ? 'in' : 'out', wide ? GLOBE_ID : o.id, e.k, e.tunnel, inner.plane, (inner.src && inner.src.vpc) || inner.acct].join('|');
+            if (key === S.openB) { cable(e, null, null, key); return; }
+            (bund[key] = bund[key] || { out: wide ? gN : o, list: [] }).list.push(e); return;
+          }
+          cable(e); return;
         }
         var up = IDX[na.plane] < IDX[nb.plane], top = up ? na : nb, bot = up ? nb : na, ia = IDX[top.plane], ib = IDX[bot.plane];
         var cc = { e: e, top: top, bot: bot, ia: ia, ib: ib, st: st, al: al, bLower: up, segs: [] };
@@ -709,16 +751,31 @@
         if (e.gate) cc.gate = true;
         R.cross.push(cc);
       });
+      Object.keys(bund).forEach(function (key) {      // a merged line carries the worst control of its members; one party: it ends there
+        var b = bund[key], GW = { bad: 3, unk: 2, ok: 1 }, outs = b.list.map(function (m) { return isOut(N[m.a]) ? N[m.a] : N[m.b]; });
+        if (b.list.length < 2) cable(b.list[0]);
+        else cable(b.list.reduce(function (r, m) { return (GW[m.gate] || 0) > (GW[r.gate] || 0) ? m : r; }), b.list,
+          outs.every(function (x) { return x === outs[0]; }) ? outs[0] : b.out, key);
+      });
       // gate dots, plane titles, corner names, grips
       R.gateG = el('g', { 'class': 's3d-gates' }, scene);
       R.cross.concat(R.scab).concat(ORDER.reduce(function (a, p) { return a.concat(R.planes[p].edges); }, [])).forEach(function (c) {
         if (!c.gate) return;
         var k = c.e.gate;
         c.gateEl = el('g', { 'class': 's3d-gd s3d-hlx', style: 'opacity:' + (c.al != null ? c.al : edgeAlpha(c.e)) }, R.gateG);
-        el('title', null, c.gateEl).textContent = N[c.e.a].name + ' → ' + N[c.e.b].name + ': ' + (k === 'ok' ? 'control present' : k === 'bad' ? 'control missing' : 'not visible to the scanner') + (c.e.gt ? ' (' + c.e.gt + ')' : '');
+        el('title', null, c.gateEl).textContent = c.many ? bundleText(c) : N[c.e.a].name + ' → ' + N[c.e.b].name + ': ' + (k === 'ok' ? 'control present' : k === 'bad' ? 'control missing' : 'not visible to the scanner') + (c.e.gt ? ' (' + c.e.gt + ')' : '');
         el('circle', { 'class': 's3d-gc s3d-gc-' + k, r: 6.5 }, c.gateEl);
         el('path', { 'class': 's3d-gp s3d-gp-' + k, d: glyphPath(k) }, c.gateEl);
-        regE(c.e.id, c.gateEl);
+        (c.many || [c.e]).forEach(function (m) { regE(m.id, c.gateEl); });
+      });
+      R.cntG = el('g', { 'class': 's3d-cnts' }, scene);
+      R.scab.forEach(function (c) {
+        if (!c.many) return;
+        var t = '×' + c.many.length; c.cntW = Math.ceil(tw(t, 'sub')) + 12;
+        c.cnt = el('g', { 'class': 's3d-bn s3d-hlx', 'data-e': c.e.id, style: 'opacity:' + c.al }, R.cntG);
+        el('rect', { 'class': 's3d-f-' + c.st.k, x: -c.cntW / 2, y: -8, width: c.cntW, height: 16, rx: 8 }, c.cnt);
+        el('text', { y: 4 }, c.cnt).textContent = t;
+        c.many.forEach(function (m) { regE(m.id, c.cnt); });
       });
       R.titleG = el('g', { 'class': 's3d-titles' }, scene);
       ORDER.forEach(function (pid) { R.titles[pid] = el('text', { 'class': 's3d-t-ptitle s3d-ptbtn', 'data-expand': pid, tabindex: '0', role: 'button', 'aria-label': PL[pid].name + ' plane: ' + (S.expand === pid ? 'back to the stack' : 'expand') }, R.titleG); R.titles[pid].textContent = PL[pid].n + ' ' + PL[pid].name; });
@@ -747,12 +804,28 @@
         if (gN._on) mkGrip('globe', 'Move the internet globe');
         if (OPN && OPN._on) mkGrip('op', 'Move the on-prem block');
       }
+      R.quietNote = '';
+      if (S.quiet) {      // what the Risks view leaves out, counted on what is shown
+        var vp = visPres(), inB = {};
+        var shown = function (n) { return vp[isOut(n) ? 'outside' : n.plane] && (!isOut(n) || n._on); };
+        var vis = Object.keys(R.bund).map(function (k) { return R.bund[k]; }).filter(function (c) { return vp[c.inn.plane] && vp.outside; });
+        vis.forEach(function (c) { c.many.forEach(function (m) { inB[m.id] = c; }); });
+        var seen = EDGES.filter(function (e) { return edgeExists(e) && shown(N[e.a]) && shown(N[e.b]); });
+        var hid = seen.filter(function (e) { return !edgeDrawn(e); }).length;
+        var faded = related ? 0 : seen.filter(function (e) { return edgeDrawn(e) && (inB[e.id] ? inB[e.id].al : edgeAlpha(e)) <= 0.1; }).length;
+        var later = NODES.filter(function (n) { var ws = S.findings && worstSev(n); return ws && nodeExists(n) && shown(n) && !badgeOK(ws, n); }).length;
+        var merged = vis.reduce(function (a, c) { return a + c.many.length; }, 0);
+        later = [hid ? hid + ' context lines' : '', later ? later + ' medium/low badges' : ''].filter(Boolean).join(' and ');
+        R.quietNote = ['Risks', faded ? faded + ' quiet lines faded' : '', vis.length ? merged + ' lines to the outside merged into ' + vis.length + ' (click one to split it)' : '',
+          later ? later + ' show on selection' : ''].filter(Boolean).join(' · ');
+      }
       treeBuild();
       R.labG = el('g', { 'class': 's3d-labs' }, scene);
       update(); sortTokens(); place();
       if (S.hover || S.hoverE) applyHL();
       if (act) (qa('[tabindex]').filter(function (x) { return key && x.getAttribute(key) === val; })[0] || stage).focus({ preventScroll: true });
     }
+    function badgeOK(ws, n) { return S.findings && ws && (!S.quiet || ws === 'crit' || ws === 'high' || n.id === S.sel || !!(related && related[n.id])); }
     function makeToken(n, parent) {
       var al = nodeAlpha(n);
       var tg = el('g', { 'class': 's3d-tok', style: 'opacity:' + al }, parent), t = { n: n, g: tg, flat: !!n.flat };
@@ -765,7 +838,7 @@
         var fs = n.kind === 'ou' ? 7 : n.kind === 'subnet' ? 6 : 8;
         if (S.sel === n.id) el('rect', { 'class': 's3d-plate s3d-plate-sel', x: -fs - 2, y: -fs - 2, width: fs * 2 + 4, height: fs * 2 + 4, rx: 3 }, ng);
         el('use', { href: '#ic-' + ic, x: -fs, y: -fs, width: fs * 2, height: fs * 2 }, ng);
-        var ws0 = worstSev(n); if (S.findings && ws0) sevBadge(ws0, ng, fs + 1, -fs);
+        var ws0 = worstSev(n); if (badgeOK(ws0, n)) sevBadge(ws0, ng, fs + 1, -fs);
         return t;
       }
       var hs = n.kind === 'att' ? 9 : 13, many = n.src.members && n.src.members.length;
@@ -779,7 +852,7 @@
       else el('use', { href: '#ic-' + ic, x: -(hs - 2.5), y: -(hs - 2.5), width: (hs - 2.5) * 2, height: (hs - 2.5) * 2 }, ng);
       if (many) { t.txt = el('text', { 'class': 's3d-many', x: hs + 3, y: hs + 5 }, ng); t.txt.textContent = '×' + many; }
       var ws = worstSev(n);
-      if (S.findings && ws) sevBadge(ws, ng, hs - 1, -hs + 1);
+      if (badgeOK(ws, n)) sevBadge(ws, ng, hs - 1, -hs + 1);
       return t;
     }
     function makeOnprem(n) {
@@ -810,7 +883,7 @@
       el('rect', { 'class': 's3d-plate s3d-rim-NAMED' + (S.sel === n.id ? ' s3d-plate-sel' : ''), x: -16, y: -16, width: 32, height: 32, rx: 6 }, ng);
       el('use', { href: '#ic-' + icon(n.ic, 'datacenter-group'), x: -12, y: -12, width: 24, height: 24 }, ng);
       if (ON.has('recon')) reconBadge('NAMED', ng, 14, 14);
-      var ws = worstSev(n); if (S.findings && ws) sevBadge(ws, ng, 14, -14);
+      var ws = worstSev(n); if (badgeOK(ws, n)) sevBadge(ws, ng, 14, -14);
       return o;
     }
     function makeMarker(n) {
@@ -823,7 +896,7 @@
       el('circle', { r: big ? 13 : 9.5, 'class': 's3d-plate', style: 'stroke:none;opacity:.92' }, ng);
       el('use', { href: '#ic-' + icon(n.ic, 'globe'), x: big ? -10 : -7, y: big ? -10 : -7, width: big ? 20 : 14, height: big ? 20 : 14 }, ng);
       if (n.recon && (ON.has('recon') || n.recon === 'UNIDENTIFIED')) reconBadge(n.recon, ng, big ? 12 : 9, big ? 12 : 9);
-      var ws = worstSev(n); if (S.findings && ws) sevBadge(ws, ng, big ? 12 : 9, big ? -12 : -9);
+      var ws = worstSev(n); if (badgeOK(ws, n)) sevBadge(ws, ng, big ? 12 : 9, big ? -12 : -9);
       return { n: n, g: g, ng: ng, patch: patch, marker: true, back: false };
     }
 
@@ -928,11 +1001,13 @@
       });
       // cables from the globe, its regions and the on-prem block
       R.scab.forEach(function (c) {
-        var e = c.e, na = N[e.a], nb = N[e.b];
+        if (c.many && c.box) { var ow = sphereWorld(c.out), bp = boxPort(c.box, { x: ow[0], y: ow[1] }); c.inn.x = bp[0]; c.inn.y = bp[1]; }
+        else if (c.many) { var sx = 0, sy = 0; c.mem.forEach(function (m) { sx += m.x; sy += m.y; }); c.inn.x = sx / c.mem.length; c.inn.y = sy / c.mem.length; }
+        var e = c.e, na = c.na || N[e.a], nb = c.nb || N[e.b];
         var op = po * (c.bothOut ? 1 : S.pres[c.inn.plane]);
         var vis = op > 0.01;
-        c.o.g.style.display = vis ? '' : 'none'; if (c.gateEl) c.gateEl.style.display = vis ? '' : 'none';
-        if (!vis) { c.gp = null; return; }
+        c.o.g.style.display = vis ? '' : 'none'; if (c.gateEl) c.gateEl.style.display = vis ? '' : 'none'; if (c.cnt) c.cnt.style.display = vis ? '' : 'none';
+        if (!vis) { c.gp = null; c.cntPts = null; return; }
         c.o.g.style.opacity = c.al * op;
         function wpt(n, other) {
           if (!isOut(n)) { var zz = v.ZL[n.plane] + (n.flat ? 0 : STEM); return [n.x, n.y, zz]; }
@@ -945,6 +1020,10 @@
         var C1 = [A[0] + (B[0] - A[0]) * 0.42, A[1] + (B[1] - A[1]) * 0.42, A[2] + (isOut(na) ? 0 : 24)];
         var C2 = [B[0] + (A[0] - B[0]) * 0.32, B[1] + (A[1] - B[1]) * 0.32, B[2] + (isOut(nb) ? 0 : 24)];
         var cd = curveD([A, C1, C2, B]); setConn(c.o, cd.d, cd.f);
+        if (c.cnt) {      // place() picks the first of these spots that covers no icon, gate or name
+          c.cntPts = [0.6, 0.5, 0.7, 0.4, 0.8].map(function (s) { var mm = bez(A, C1, C2, B, s); return P(mm[0], mm[1], mm[2]); });
+          var pm = c.cntPts[c.cntI || 0]; c.cnt.setAttribute('transform', 'translate(' + f1(pm[0]) + ' ' + f1(pm[1]) + ')'); c.cnt.style.opacity = c.al * op;
+        }
         var dirB = norm2(cd.c, cd.e), bk = isOut(nb) ? (nb.globe ? 3 : nb.marker ? 13 : 2) : (nb.flat ? 3 : 16);
         var dirA = norm2(cd.b, cd.a), ak = isOut(na) ? (na.globe ? 0 : na.marker ? 11 : 0) : (na.flat ? 0 : 14);
         var gm = bez(A, C1, C2, B, 0.35), q2 = P(gm[0], gm[1], gm[2]);
@@ -1205,6 +1284,7 @@
       if (S.expand && S.expand !== 'accounts' && n.plane === S.expand) return true;
       if (S.expTree === 'accounts' && n.plane === 'accounts') return false;
       if (n.onprem && S.emph === 'network') return true;
+      if (S.quiet && !related && !S.expand && rk(n) > 1) return true;
       if (R.lod >= 1 && inView(HEAD[n.id])) return true;
       return false;
     }
@@ -1215,7 +1295,13 @@
       var placed = (R.titleBoxes || []).concat(R.cornerBoxes || []), obst = [], po = S.pres.outside;
       Object.keys(HEAD).forEach(function (id) { var h = HEAD[id], n = N[id]; if (!h || !n || n.globe) return; if (isOut(n) ? po < 0.5 : S.pres[n.plane] < 0.5) return; var r = (n.onprem ? 26 : n.flat ? 9 : 15) * h[2]; obst.push({ x: h[0] - r, y: h[1] - r, w: 2 * r, h: 2 * r + 2, id: id }); });
       R.cross.concat(R.scab).forEach(function (c) { if (c.gp && c.gateEl && c.gateEl.style.display !== 'none') obst.push({ x: c.gp[0] - 8, y: c.gp[1] - 8, w: 16, h: 16 }); });
-      var items = NODES.filter(wantsLabel).map(function (n) { var t = labelText(n); return { n: n, t: t, w: Math.ceil(tw(t, 'name') + 12), h: 19, pri: n.id === S.sel ? 1000 : (related && related[n.id] ? 100 : 0) + (findByNode[n.id] ? 10 : 0) }; });
+      R.scab.forEach(function (c) {
+        if (!c.cntPts || c.cnt.style.display === 'none') return;
+        var bx = function (p) { return { x: p[0] - c.cntW / 2, y: p[1] - 8, w: c.cntW, h: 16 }; }, k = 0;
+        for (var i = 0; i < c.cntPts.length; i++) { var b = bx(c.cntPts[i]); if (!placed.some(function (q) { return overlap(q, b, 1); }) && !obst.some(function (q) { return overlap(q, b); })) { k = i; break; } }
+        c.cntI = k; placed.push(bx(c.cntPts[k]));
+      });
+      var items = NODES.filter(wantsLabel).map(function (n) { var t = labelText(n); return { n: n, t: t, w: Math.ceil(tw(t, 'name') + 12), h: 19, pri: n.id === S.sel ? 1000 : (related && related[n.id] ? 100 : 0) + (findByNode[n.id] ? 10 : 0) + (S.quiet ? rk(n) * 20 : 0) }; });
       items.sort(function (a, b) { return b.pri - a.pri; });
       var hidden = 0;
       items.forEach(function (it) {
@@ -1231,7 +1317,7 @@
           if (obst.some(function (p) { return p.id !== it.n.id && overlap(p, b); })) continue;
           best = b; break;
         }
-        if (!best && it.n.id === S.sel) for (var j = 0; j < c.length && !best; j++) { var b2 = { x: c[j][0], y: c[j][1], w: w, h: hh }; if (b2.x >= 2 && b2.y >= 2 && b2.x + w <= VW - 2 && b2.y + hh <= VH - 2 && !placed.some(function (p) { return overlap(p, b2, 1); })) best = b2; }
+        if (!best && (it.n.id === S.sel || (S.quiet && !related && worstSev(it.n) === 'crit'))) for (var j = 0; j < c.length && !best; j++) { var b2 = { x: c[j][0], y: c[j][1], w: w, h: hh }; if (b2.x >= 2 && b2.y >= 2 && b2.x + w <= VW - 2 && b2.y + hh <= VH - 2 && !placed.some(function (p) { return overlap(p, b2, 1); })) best = b2; }
         if (!best) { if (inView(h)) hidden++; return; }
         placed.push(best);
         var dx = best.x - h[0], dy = best.y - h[1];
@@ -1253,7 +1339,7 @@
         R.labs.push({ g: g, gate: c, n: c.top || c.inn || N[c.e.b], dx: best.x - c.gp[0], dy: best.y - c.gp[1] }); regE(c.e.id, g);
       });
       hidden += R.corners.filter(function (c) { return c.g.style.display === 'none' && S.pres[c.n.plane] > 0.5; }).length;
-      hiddenMsg.textContent = [hidden ? hidden + ' name' + (hidden > 1 ? 's' : '') + ' did not fit without covering an icon: hover the icons' : '', pins > 20 ? pins + ' pins are drawn only for the selected item' : ''].filter(Boolean).join(' · ');
+      hiddenMsg.textContent = hiddenMsg.title = [R.quietNote, hidden ? hidden + ' name' + (hidden > 1 ? 's' : '') + ' did not fit without covering an icon: hover the icons' : '', pins > 20 && !S.quiet ? pins + ' pins are drawn only for the selected item' : ''].filter(Boolean).join(' · ');
       update();
       if (S.hover || S.hoverE) applyHL();
     }
@@ -1264,7 +1350,8 @@
     function applyHL() {
       if (!R) return;
       var ids = {}, eids = {};
-      if (S.hoverE && E[S.hoverE]) {
+      if (S.hoverE && R.bund[S.hoverE]) R.bund[S.hoverE].many.forEach(function (e) { eids[e.id] = 1; ids[e.a] = 1; ids[e.b] = 1; });
+      else if (S.hoverE && E[S.hoverE]) {
         var ps = pathsOf(S.hoverE), list = ps.length ? [].concat.apply([], ps.map(function (p) { return p.edges; })) : [S.hoverE];
         if (list.indexOf(S.hoverE) < 0) list.push(S.hoverE);
         list.forEach(function (id) { var e = E[id]; if (!e || !edgeExists(e)) return; eids[id] = 1; ids[e.a] = 1; ids[e.b] = 1; });
@@ -1292,7 +1379,16 @@
       if (n.region) h += '<div class="s3d-mut">scanned footprint ' + (n.foot || 'point') + (n.src.footprint_why ? ' (' + esc(n.src.footprint_why) + ')' : '') + (n.src.connector === 'later' ? ' · connector later' : '') + '</div>';
       return h;
     }
+    function bundleText(c) {
+      var t = {}, w = { bad: 'control missing', unk: 'not visible to the scanner', ok: 'control present' }, m0 = c.mem[0], vpc = m0.src && m0.src.vpc && N[m0.src.vpc];
+      c.many.forEach(function (m) { if (m.gate) t[m.gate] = (t[m.gate] || 0) + 1; });
+      var outs = c.many.map(function (m) { return isOut(N[m.a]) ? N[m.a] : N[m.b]; }).filter(function (o, i, a) { return a.indexOf(o) === i; });
+      return c.many.length + ' lines (' + LINES[c.e.src.kind][3] + ') between ' + (outs.length > 1 ? outs.length + ' outside parties' : outs[0].short) + ' and ' + (vpc ? vpc.short + ' in ' : '') + (acctName(m0.acct) || 'no account') +
+        ['bad', 'unk', 'ok'].filter(function (k) { return t[k]; }).map(function (k, i) { return (i ? ', ' : ': ') + t[k] + ' ' + w[k]; }).join('');
+    }
     function tipEdgeHTML(e) {
+      var b = R && R.bund[e.id];
+      if (b) return '<b>' + esc(bundleText(b)) + '</b><div>' + few(b.mem.filter(function (n, i, a) { return a.indexOf(n) === i; }).map(function (n) { return esc(n.short); }), 6, function (k) { return '+' + k + ' more'; }).join(', ') + '</div><div class="s3d-mut">click to see each line</div>';
       var ps = pathsOf(e.id);
       return '<b>' + esc(LINES[e.src.kind][3]) + '</b><div>' + esc(N[e.a].short) + ' → ' + esc(N[e.b].short) + '</div>' + (e.label ? '<div class="s3d-mut">' + esc(e.label) + (e.src.labels ? ' +' + (e.src.labels.length - 1) + ' more' : '') + '</div>' : '') + (e.gt ? '<div>gate: ' + esc(e.gt) + '</div>' : '') + (ps.length ? '<div class="s3d-kind">path: ' + esc(ps.map(function (p) { return p.title; }).join(' · ')) + '</div>' : '');
     }
@@ -1385,8 +1481,16 @@
       fitNow(true, { yaw: c.yaw, tilt: c.tilt, explode: c.explode, pres: vp });
     }
     function selectLocal(id, opts) {
-      S.sel = id && N[id] ? id : ''; S.selE = opts && opts.edge && E[opts.edge] ? opts.edge : ''; S.selPath = opts && opts.path ? opts.path : null;
+      S.sel = id && N[id] ? id : ''; S.selE = opts && opts.edge && E[opts.edge] ? opts.edge : ''; S.selPath = opts && opts.path ? opts.path : null; S.openB = '';
       build();
+    }
+    function openBundle(c) {
+      var lis = c.many.map(function (m) {
+        var o = isOut(N[m.a]) ? N[m.a] : N[m.b], i = o === N[m.a] ? N[m.b] : N[m.a];
+        return '<li>' + CM.link(CM.kindOf(i.id), i.id, i.short) + ' · ' + CM.link(CM.kindOf(o.id), o.id, o.short) + (m.label ? ' <span class="cm-empty">' + esc(m.label) + '</span>' : '') + '</li>';
+      });
+      showTip(''); S.openB = c.key; build();
+      CM.show({ title: bundleText(c), html: '<p>Drawn on their own on the map until you select something or press Escape.</p><ul>' + lis.join('') + '</ul>' });
     }
     function emitSelect(id) { bus.emit('select', id ? { kind: CM.kindOf(id), id: id } : null); }
     function panelPlane(pid) {
@@ -1398,12 +1502,13 @@
       var t = ev.target;
       var xb = t.closest('[data-expand],[data-back]');
       if (xb && root.contains(xb)) { if (xb.hasAttribute('data-back')) collapsePlane(); else expandPlane(xb.getAttribute('data-expand')); return; }
-      var nb = t.closest('[data-dmode],[data-arrange],[data-resetlay],[data-tour],[data-gstep]');
+      var nb = t.closest('[data-dmode],[data-arrange],[data-resetlay],[data-tour],[data-gstep],[data-quiet]');
       if (nb && root.contains(nb)) {
         if (nb.hasAttribute('data-dmode')) { S.dragMode = nb.getAttribute('data-dmode'); qa('[data-dmode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === nb)); }); }
         else if (nb.hasAttribute('data-arrange')) { var onA = !root.classList.contains('s3d-arr'); root.classList.toggle('s3d-arr', onA); nb.setAttribute('aria-pressed', String(onA)); }
         else if (nb.hasAttribute('data-resetlay')) resetLayout();
         else if (nb.hasAttribute('data-tour')) tourStep(+nb.getAttribute('data-tour'));
+        else if (nb.hasAttribute('data-quiet')) { var was = S.openB; S.quiet = nb.getAttribute('data-quiet') === '1'; S.openB = ''; qa('[data-quiet]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === nb)); }); if (was) emitSelect(''); else build(); }
         else gStep(+nb.getAttribute('data-gstep'));
         return;
       }
@@ -1463,6 +1568,7 @@
     }
     function expandPlane(pid) {
       if (S.expand === pid) { collapsePlane(); return; }
+      S.openB = '';
       if (!S.expand) S.expSaved = { yaw: S.yaw, tilt: S.tilt, zoom: S.zoom, panX: S.panX, panY: S.panY, fitS: S.fitS, fitX: S.fitX, fitY: S.fitY };
       S.expand = pid; S.expTree = pid; S.treeHover = '';
       root.classList.add('s3d-expanded'); backBtn.hidden = false; backBtn.textContent = '← Back to the stack · ' + PL[pid].name.toLowerCase() + ' expanded';
@@ -1494,7 +1600,7 @@
         el('rect', { 'class': 's3d-plate' + (S.sel === t.ref ? ' s3d-plate-sel' : ''), x: -big, y: -big, width: big * 2, height: big * 2, rx: 6 }, ng);
         var acc = acctById[t.ref];
         el('use', { href: '#ic-' + (t.kind === 'root' ? icon('organization') : t.kind === 'ou' ? icon('ou') : acc && acc.is_management ? icon('management-account', 'account') : icon('account-group')), x: -big + 3, y: -big + 3, width: big * 2 - 6, height: big * 2 - 6 }, ng);
-        var ws = worstSev({ id: t.ref }); if (ws && S.findings) sevBadge(ws, ng, big - 1, -big + 1);
+        var ws = worstSev({ id: t.ref }); if (badgeOK(ws, { id: t.ref })) sevBadge(ws, ng, big - 1, -big + 1);
         var tx = big + 6, ty = -3, nt = el('text', { 'class': 's3d-t-name', x: tx, y: ty }, ng); nt.textContent = t.name;
         if (t.sub && t.sub !== t.name) { var st = el('text', { 'class': 's3d-t-cidr', x: tx, y: ty + 13 }, ng); st.textContent = t.sub; }
         var cy = t.sub ? ty + 20 : ty + 7;
@@ -1650,6 +1756,7 @@
           lastTap = { id: d.id, t: tn };
           emitSelect(d.id === S.sel ? '' : d.id); return;
         }
+        if (d.eid && R && R.bund[d.eid]) { openBundle(R.bund[d.eid]); return; }
         if (d.eid) { emitSelect(d.eid); return; }
         if (d.obj && d.obj.getAttribute && d.obj.getAttribute('data-plane') && !S.expand) { expandPlane(d.obj.getAttribute('data-plane')); return; }
         if (d.obj && ev) { var pv = vb(ev), w = unproject(pv[0], pv[1]); if (w) centerOnWorld(w[0], w[1], 450); }
@@ -1689,7 +1796,7 @@
       } else if (arrow) animateTo({ panX: (TW.panX ? TW.panX.to : S.panX) - ax * 60, panY: (TW.panY ? TW.panY.to : S.panY) - ay * 60 }, 160);
       else if ((k === 'Enter' || k === ' ') && ev.target.closest && ev.target.closest('[data-expand]')) { expandPlane(ev.target.closest('[data-expand]').getAttribute('data-expand')); ev.preventDefault(); return; }
       else if ((k === 'Enter' || k === ' ') && nodeEl) { emitSelect(nodeEl.getAttribute('data-id')); ev.preventDefault(); return; }
-      else if (k === 'Escape') { ev.preventDefault(); if (S.expand) { collapsePlane(); return; } if (S.sel || S.selE || S.selPath) emitSelect(''); return; }
+      else if (k === 'Escape') { ev.preventDefault(); if (S.expand) { collapsePlane(); return; } if (S.sel || S.selE || S.selPath || S.openB) emitSelect(''); return; }
       else if (k === '+' || k === '=') zoomAt(1.4, view.scx, view.scy, 240);
       else if (k === '-' || k === '_') zoomAt(1 / 1.4, view.scx, view.scy, 240);
       else if (k === '0') fitNow(true);

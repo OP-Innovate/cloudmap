@@ -1,6 +1,6 @@
 """Findings for the map: a small rule set evaluated over inventory facts and the built graph.
 
-Each rule returns dicts {rule, severity, title, node, region?, detail?, meta?}. Finding ids are the rule id, with a
+Each rule returns dicts {rule, severity, title, node, region?, detail?, edges?, meta?}; edges: the ids of the lines it is about. Finding ids are the rule id, with a
 "-2", "-3", ... suffix when a rule fires more than once (ordered deterministically).
 """
 from __future__ import annotations
@@ -24,10 +24,12 @@ SEV = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 WORKLOADS = {"ec2-instance", "rds-instance", "rds-cluster", "AWS::Lambda::Function", "AWS::ECS::Service", "AWS::EKS::Cluster"}
 
 
-def _f(rule, sev, title, node, region=None, detail=None, **meta):
+def _f(rule, sev, title, node, region=None, detail=None, edges=(), **meta):
     d = {"rule": rule, "severity": sev, "title": title, "node": node, "detail": detail or title}
     if region:
         d["region"] = region
+    if edges:
+        d["edges"] = list(edges)
     d["meta"] = meta
     return d
 
@@ -63,7 +65,7 @@ def r_oidc_no_sub(B):
                           f"{reg['label']} OIDC trust checks "
                           f"{'aud only, no sub' if e['gate']['text'] == 'no sub claim' else 'a sub claim that is only a wildcard'}: "
                           f"any {who} assumes {called(role)}{esc}",
-                          role["id"], reg["id"]))
+                          role["id"], reg["id"], edges=[e["id"]]))
     return out
 
 
@@ -74,7 +76,7 @@ def r_open_to_all(B):
         if B.emeta[e["id"]].get("public"):
             n = B.N[e["to"]]
             rule, sev = OPEN_TO_ALL.get(n["type"], ("CM-XACCT-007", "high"))
-            out.append(_f(rule, sev, f"{n['short']}: {e['gate']['text']} ({e['label']})", n["id"], e["from"]))
+            out.append(_f(rule, sev, f"{n['short']}: {e['gate']['text']} ({e['label']})", n["id"], e["from"], edges=[e["id"]]))
     return out
 
 
@@ -88,7 +90,8 @@ def r_ext_no_externalid(B):
             who = unidentified(reg) if reg["recon_class"] == "UNIDENTIFIED" else reg["party"]
             out.append(_f("CM-XACCT-003", "medium" if not sure else "critical" if pr == "admin" else "high",
                           f"{who} assume{'s' * ('members' not in reg)} {called(role)}{f' ({pols})' * bool(pols)} with no ExternalId" +
-                          ("" if sure else "; it can be an account of this organization, the member list was not read"), role["id"], reg["id"]))
+                          ("" if sure else "; it can be an account of this organization, the member list was not read"), role["id"], reg["id"],
+                          edges=[e["id"]]))
     return out
 
 
@@ -142,7 +145,7 @@ def r_member_root_trust(B):
             role = B.N[e["to"]]
             out.append(_f("CM-XACCT-001", "high" if B.role_priv.get(role["id"], ("",))[0] == "admin" else "medium",
                           f"{F.acct_name(role['account'])} {role['name'].split(' · ')[0]} trusts the {F.acct_name(e['from'])} "
-                          f"account with no condition", role["id"]))
+                          f"account with no condition", role["id"], edges=[e["id"]]))
     return out
 
 
@@ -157,7 +160,7 @@ def r_exposed(B):
                           f"{n['short']}: {', '.join(sorted(ports))} reachable from any internet address now"
                           + (f", {' and '.join(adm)} included" if adm else ""), n["id"], "x-any",
                           detail="A public address, a route to the internet and a security group rule all exist. Network ACLs and what "
-                                 "listens on the host were not checked."))
+                                 "listens on the host were not checked.", edges=[e["id"]]))
     return out
 
 
@@ -172,12 +175,12 @@ def r_wide_rules(B):
         if reg["id"] == "x-any":
             if adm and why:
                 out.append(_f("CM-NET-001", "medium", f"{n['short']}: the security group opens {' and '.join(adm)} to any address; {why}",
-                              n["id"], reg["id"]))
+                              n["id"], reg["id"], edges=[e["id"]]))
         elif reg["recon_class"] == "CLOUD_RANGE" or reg["_what"] == "wide address range":
             cls = "cloud range" if reg["recon_class"] == "CLOUD_RANGE" else "unidentified range"
             out.append(_f("CM-RECON-003", "high" if adm else "medium",
                           f"SG admits {ports} from {cls} {called(reg)}{'' if 'members' in reg else ' (' + reg['party'] + ')'}; {why or 'reachable now'}",
-                          n["id"], reg["id"]))
+                          n["id"], reg["id"], edges=[e["id"]]))
     return out
 
 
@@ -189,7 +192,7 @@ def r_dangling_dns(B):
             if e["kind"] == "dns" and text.endswith(" (dangling)"):
                 out.append(_f("CM-RECON-202", "high", f"{text.split(' ', 1)[1][:-11]} is dangling: no EIP/ENI in "
                                                      f"{F.scan['accounts_scanned']}/{len(F.accounts)} accounts (Regions read: "
-                                                     f"{', '.join(F.scan['regions_read'])})", e["from"], e["to"]))
+                                                     f"{', '.join(F.scan['regions_read'])})", e["from"], e["to"], edges=[e["id"]]))
     return out
 
 
@@ -216,7 +219,7 @@ def r_flat_tgw(B):
         who = "every VPC and on-prem reach each other" if vpn else "every VPC reaches every other"
         tail = "; the inspection VPC is bypassed" if byp else ""
         out.append(_f("CM-TGW-001", "critical" if (byp or vpn) else "high", f"One flat TGW route table: {who}{tail}", tid,
-                      bypassed=byp))
+                      edges=[e["id"] for e in B.edges if e["kind"] == "tgw_attachment" and tid in (e["from"], e["to"])], bypassed=byp))
     return out
 
 
@@ -236,7 +239,7 @@ def r_spoke_own_igw(B):
                 continue
             fw = any(F.vpc_att(w, t) for w in walls for t in tgws)       # a firewall on the same transit gateway
             out.append(_f("CM-TGW-003", "high", f"{B.N[vid]['short']} has its own IGW: it bypasses central egress"
-                                                + (" and inspection" if fw else ""), e["to"]))
+                                                + (" and inspection" if fw else ""), e["to"], edges=[e["id"]]))
     return out
 
 
@@ -266,7 +269,7 @@ def r_unidentified_grant(B):
             out.append(_f("CM-EXT-001", "high" if write and not F.unread("members") else "medium",
                           f"{unidentified(B.R[e['from']])} can {'write' if write else 'read'} "
                                                 f"{('the ' + cls.replace('-', ' ') + ' ') if cls else ''}{b['short']} "
-                                                f"({e['label'].replace('resource policy: ', '')})", b["id"], e["from"]))
+                                                f"({e['label'].replace('resource policy: ', '')})", b["id"], e["from"], edges=[e["id"]]))
     return out
 
 
@@ -362,7 +365,8 @@ def r_dormant_grant(B):
             continue
         acts = " + ".join(a.split(":")[-1].replace("Object", "") for a in B.granted(e))
         out.append(_f("CM-EPR-013", "medium", f"Conditioned grant with no satisfier: {called(B.R[reg])} {acts} is dormant "
-                                              "behind the perimeter, one policy edit from live", B.bucket_pol.get(b, b), reg))
+                                              "behind the perimeter, one policy edit from live", B.bucket_pol.get(b, b), reg,
+                          edges=[x["id"] for x in B.edges if x["kind"] == "grant" and (x["from"], x["to"]) == (reg, b)]))
     return out
 
 
@@ -385,6 +389,8 @@ def evaluate(B) -> list[dict]:
              "node": f["node"], "detail": f["detail"]}
         if f.get("region"):
             d["region"] = f["region"]
+        if f.get("edges"):
+            d["edges"] = f["edges"]
         d["_meta"] = f["meta"]
         out.append(d)
     return out

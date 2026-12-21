@@ -1744,6 +1744,9 @@ class Builder:
             self.E[e["id"]], self.emeta[e["id"]] = e, m
         for q in self.paths:
             q["steps"], q["edges"] = list(dict.fromkeys(map(to, q["steps"]))), list(dict.fromkeys(now[x] for x in q["edges"] if x in now))
+        for f in self.findings:
+            if "edges" in f:
+                f["edges"] = list(dict.fromkeys(now[x] for x in f["edges"] if x in now))
 
     # ------------------------------------------------------------------ large scans
     def shrink(self):
@@ -2111,6 +2114,41 @@ def build_paths(B):
     return out
 
 
+def rank(B):
+    """How loud each thing is drawn at rest, by the plan's rule that colour and strength mean risk and the rest recedes. 2: on
+    an attack path or with a critical or high finding (a line: on a path, or one such a finding is about). 1: another finding
+    or what it is about, exposed now, not read (unknown is never shown as safe), an unidentified party, a missing or unknown
+    control on a line that comes from outside or lets the internet in (a trust inside the organization without a condition is
+    context unless a finding or a path names it), or an end of such a line. No rank: context."""
+    loud, said = Counter(), Counter()
+    for f in B.findings:
+        v = 2 if SEV_RANK[f["severity"]] >= SEV_RANK["high"] else 1
+        for x in (f["node"], f.get("region")):
+            loud[x] = max(loud[x], v)
+        for x in f.get("edges", ()):
+            said[x] = max(said[x], v)
+    for x in (x for q in B.paths for x in q["steps"]):
+        loud[x] = 2
+    for n in B.nodes:
+        if n["type"] == "unread" or str(n["attrs"].get("exposure") or "").startswith("exposed"):
+            loud[n["id"]] = max(loud[n["id"]], 1)
+    unknown = {r["id"] for r in B.regions if r["recon_class"] == "UNIDENTIFIED"}
+    for x in unknown:
+        loud[x] = max(loud[x], 1)
+    on_path = {x for q in B.paths for x in q["edges"]}
+    for e in B.edges:
+        ends = (e["from"], e["to"])
+        weak = (e.get("gate") or {}).get("state") in ("fail", "unknown") and (e["kind"] != "trust" or any(map(B.is_outside, ends)))
+        v = 2 if e["id"] in on_path else said[e["id"]] or int(weak or not unknown.isdisjoint(ends))
+        if v:
+            e["rank"] = v
+            for x in ends:
+                loud[x] = max(loud[x], 1)
+    for x in B.nodes + B.regions + [B.onprem] * bool(B.onprem):
+        if loud[x["id"]]:
+            x["rank"] = loud[x["id"]]
+
+
 # ====================================================================== main
 def build(inventory) -> dict:
     B = Builder(Facts(inventory))
@@ -2128,6 +2166,7 @@ def build(inventory) -> dict:
     B.build_coverage()
     for step in (B.shrink, B.finalize_regions, B.build_detail, B.count_rows, B.build_scan):
         step()
+    rank(B)
     B.F.inv.close()
     for x in B.nodes + B.regions + B.findings:
         for k in ("_alike", "_what", "_meta", "_inner"):

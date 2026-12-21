@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -46,6 +47,7 @@ def problems(m, p) -> list[str]:
     bad += [f"line {e['id']} has a missing end" for e in m["edges"] if not {e["from"], e["to"]} <= set(ids)]
     bad += [f"finding {f['id']} is on nothing" for f in m["findings"] if f["node"] not in ids]
     bad += [f"path {q['id']} is broken" for q in m["paths"] if not set(q["steps"]) <= set(ids) or not set(q["edges"]) <= set(eids)]
+    bad += [f"finding {f['id']} names a line that is gone" for f in m["findings"] if not set(f.get("edges", ())) <= set(eids)]
     return bad
 
 
@@ -133,6 +135,68 @@ class VisualizeTest(unittest.TestCase):
         self.assertEqual(problems(m, SAMPLE), [])
         self.assertTrue(m["findings"] and m["paths"] and m["coverage"])
         self.assertIn("did not ask for bucket access lists", json.dumps(m["coverage"]), "an older scan never asked: say so")
+
+    def test_what_is_loud_at_rest(self):
+        """rank() on the sample: attack paths and what a critical or high finding is about are loud (2); other findings and
+        what they are about, exposure, unidentified parties and a missing control on a line from outside are drawn (1)."""
+        m = model.build(SAMPLE)
+        things = {x["id"]: x for x in m["nodes"] + m["globe"]["regions"] + [m["onprem"]] * bool(m["onprem"])}
+        out = {r["id"] for r in m["globe"]["regions"]} | {m["globe"]["id"]} | ({m["onprem"]["id"]} if m["onprem"] else set())
+        lines = {e["id"]: e for e in m["edges"]}
+
+        def rank(x):
+            return (things.get(x) or lines.get(x) or {}).get("rank", 0)
+        for q in m["paths"]:
+            self.assertEqual({rank(x) for x in q["steps"] + q["edges"]}, {2}, q["id"])
+        for f in m["findings"]:
+            for x in [f["node"], f.get("region")] + f.get("edges", []):
+                if x:
+                    self.assertGreaterEqual(rank(x), 2 if f["severity"] in ("critical", "high") else 1, (f["id"], x))
+        # CM-XACCT-001 is about a trust inside the organization without a condition: such a line is loud only when named
+        named = [lines[x] for f in m["findings"] if f["id"].startswith("CM-XACCT-001") for x in f.get("edges", [])]
+        self.assertTrue(named and all(e["kind"] == "trust" and out.isdisjoint((e["from"], e["to"])) for e in named))
+        unknown = {r["id"] for r in m["globe"]["regions"] if r["recon_class"] == "UNIDENTIFIED"}
+        self.assertTrue(unknown and all(rank(x) for x in unknown))
+        for e in lines.values():
+            ends = (e["from"], e["to"])
+            if e.get("rank"):
+                self.assertTrue(all(rank(x) for x in ends if x != m["globe"]["id"]), e["id"])
+            if not unknown.isdisjoint(ends) or (e.get("gate") or {}).get("state") in ("fail", "unknown") and not (
+                    e["kind"] == "trust" and out.isdisjoint(ends)):
+                self.assertTrue(e.get("rank"), e["id"])
+        for n in m["nodes"]:
+            if n["type"] == "unread" or str(n["attrs"].get("exposure", "")).startswith("exposed"):
+                self.assertTrue(n.get("rank"), n["id"])
+        quiet = [x for x in list(things.values()) + list(lines.values()) if not x.get("rank")]
+        self.assertTrue(quiet and len(quiet) < len(things) + len(lines), "some things are context, some are not")
+
+    def test_rank_rule_by_rule(self):
+        B = types.SimpleNamespace(
+            findings=[{"severity": "high", "node": "q", "edges": ["b"]}, {"severity": "medium", "node": "s", "region": "p-y"}],
+            paths=[], onprem=None, is_outside=lambda x: x.startswith("p-"),
+            nodes=[{"id": x, "type": t, "attrs": a} for x, t, a in (("r", "iam-role", {}), ("q", "iam-role", {}), ("s", "s3-bucket", {}),
+                                                                     ("w", "ec2-instance", {"exposure": "exposed now"}), ("u", "unread", {}))],
+            regions=[{"id": x, "recon_class": c} for x, c in (("p-x", "NAMED"), ("p-y", "NAMED"), ("p-u", "UNIDENTIFIED"), ("p-v", "UNIDENTIFIED"))],
+            edges=[{"id": "a", "kind": "trust", "from": "p-x", "to": "r", "gate": {"state": "fail"}},       # missing control from outside
+                   {"id": "b", "kind": "trust", "from": "r", "to": "q", "gate": {"state": "fail"}},         # inside, a finding is about it
+                   {"id": "c", "kind": "trust", "from": "q", "to": "r", "gate": {"state": "fail"}},         # inside, nothing names it
+                   {"id": "d", "kind": "grant", "from": "p-x", "to": "s", "gate": {"state": "unknown"}},    # unknown control from outside
+                   {"id": "f", "kind": "grant", "from": "p-u", "to": "s", "gate": {"state": "pass"}},       # an unidentified party
+                   {"id": "g", "kind": "data_access", "from": "r", "to": "s"}])                            # context
+        model.rank(B)
+        self.assertEqual({x["id"]: x.get("rank") for x in B.edges + B.nodes + B.regions},
+                         {"a": 1, "b": 2, "c": None, "d": 1, "f": 1, "g": None, "r": 1, "q": 2, "s": 1, "w": 1, "u": 1,
+                          "p-x": 1, "p-y": 1, "p-u": 1, "p-v": 1})
+
+    def test_a_merge_carries_the_lines_a_finding_is_about(self):
+        got = []
+        with unittest.mock.patch.object(model, "rank", got.append):
+            model.build(SAMPLE)
+        B = got[0]
+        f = next(f for f in B.findings if f["id"].startswith("CM-XACCT-001"))
+        role = B.N[f["node"]]
+        B._merge({role["id"]: next(n["id"] for n in B.nodes if n["type"] == role["type"] and n["id"] != role["id"])})
+        self.assertTrue(f["edges"] and set(f["edges"]) <= set(B.E), f["edges"])
 
     def test_odd_rows_hold_together(self):
         m = model.build(self.odd)

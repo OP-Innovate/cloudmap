@@ -119,7 +119,10 @@ def r_sso_admin_spread(B):
     else:
         text = f"{len(reach)} users and groups get admin ({', '.join(sorted(sets))}), {len(spread)} of them in more than one account"
     idc = next((n["id"] for n in B.nodes if n["type"] == "identity-center"), B.root)
-    return [_f("CM-XACCT-006", "high" if spread else "medium", f"Identity Center: {text}", idc)]
+    admin = [e for e in B.edges if e["kind"] == "sso_assignment" and B.role_priv.get(e["to"], ("",))[0] == "admin"]
+    wide = [e["id"] for e in admin if len({B.N[x["to"]].get("account") for x in admin if x["from"] == e["from"]}) > 1]
+    return [_f("CM-XACCT-006", "high" if spread else "medium", f"Identity Center: {text}", idc,
+               edges=spread and wide or [e["id"] for e in admin])]
 
 
 def r_workload_in_mgmt(B):
@@ -145,7 +148,10 @@ def r_member_root_trust(B):
             role = B.N[e["to"]]
             out.append(_f("CM-XACCT-001", "high" if B.role_priv.get(role["id"], ("",))[0] == "admin" else "medium",
                           f"{F.acct_name(role['account'])} {role['name'].split(' · ')[0]} trusts the {F.acct_name(e['from'])} "
-                          f"account with no condition", role["id"], edges=[e["id"]]))
+                          f"account with no condition", role["id"],
+                          edges=[e["id"]] + [x["id"] for x in B.edges if x["kind"] == "trust" and x["to"] == e["to"] and x is not e
+                                             and B.N.get(x["from"], {}).get("account") == e["from"]
+                                             and (x.get("gate") or {}).get("text") == "no condition"]))
     return out
 
 
@@ -160,7 +166,8 @@ def r_exposed(B):
                           f"{n['short']}: {', '.join(sorted(ports))} reachable from any internet address now"
                           + (f", {' and '.join(adm)} included" if adm else ""), n["id"], "x-any",
                           detail="A public address, a route to the internet and a security group rule all exist. Network ACLs and what "
-                                 "listens on the host were not checked.", edges=[e["id"]]))
+                                 "listens on the host were not checked.",
+                          edges=[e["id"]] + [x["id"] for x in B.edges if x["kind"] == "internet" and (x["from"], x["to"]) == ("x-any", e["from"])]))
     return out
 
 
@@ -197,14 +204,14 @@ def r_dangling_dns(B):
 
 
 def tgw_flat(B, tid):
-    """(flat, bypassed_attachments, vpn_attached) for a transit gateway."""
+    """(attachments on its fullest route table, bypassed_attachments, vpn_attached) for a transit gateway."""
     F = B.F
     # flat: three or more attachments use one route table that leads to all of them
     shared = max((set(F.tgw_assoc(r)) & {x["att"] for x in F.tgw_routes(r)} & F.tgw_att.keys()
                   for r, x in F.tgw_rt.items() if F.cfg(x).get("TransitGatewayId") == tid), key=len, default=set())
     bypassed = sorted(e["from"] for e in B.edges if e["kind"] == "tgw_attachment" and e.get("unused") and e["to"] == tid)
     vpn = any(F.cfg(F.tgw_att[a]).get("ResourceType") == "vpn" for a in shared)
-    return len(shared) >= 3, bypassed, vpn
+    return shared, bypassed, vpn
 
 
 def r_flat_tgw(B):
@@ -213,13 +220,15 @@ def r_flat_tgw(B):
     for tid in sorted(F.tgw):
         if tid not in B.N:
             continue
-        flat, byp, vpn = tgw_flat(B, tid)
-        if not flat:
+        shared, byp, vpn = tgw_flat(B, tid)
+        if len(shared) < 3:
             continue
+        on = shared | {F.cfg(F.tgw_att[a]).get("ResourceId") for a in shared} | set(byp)
         who = "every VPC and on-prem reach each other" if vpn else "every VPC reaches every other"
         tail = "; the inspection VPC is bypassed" if byp else ""
         out.append(_f("CM-TGW-001", "critical" if (byp or vpn) else "high", f"One flat TGW route table: {who}{tail}", tid,
-                      edges=[e["id"] for e in B.edges if e["kind"] == "tgw_attachment" and tid in (e["from"], e["to"])], bypassed=byp))
+                      edges=[e["id"] for e in B.edges if e["kind"] in ("tgw_attachment", "vpn") and tid in (e["from"], e["to"])
+                             and on & {e["from"], e["to"]}], bypassed=byp))
     return out
 
 
@@ -239,7 +248,10 @@ def r_spoke_own_igw(B):
                 continue
             fw = any(F.vpc_att(w, t) for w in walls for t in tgws)       # a firewall on the same transit gateway
             out.append(_f("CM-TGW-003", "high", f"{B.N[vid]['short']} has its own IGW: it bypasses central egress"
-                                                + (" and inspection" if fw else ""), e["to"], edges=[e["id"]]))
+                                                + (" and inspection" if fw else ""), e["to"],
+                          edges=[x["id"] for x in B.edges if x["kind"] in ("internet", "nat_egress") and x["to"] == e["to"]
+                                 and B.N.get(x["from"], {}).get("vpc", x["from"]) == vid]
+                                + [x["id"] for x in B.edges if (x["from"], x["to"]) == (e["to"], "www")]))
     return out
 
 
@@ -286,7 +298,7 @@ def r_no_rcp(B):
         return []
     rcps = sorted({p["name"] for p in F.org["policies"] if p["kind"] == "rcp"})
     return [_f("CM-XACCT-007", "high", f"No RCP perimeter: {', '.join(rcps) + ' only' if rcps else 'there is no RCP'}, so outside principals are not "
-                                       "fenced", ext[0]["to"])]
+                                       "fenced", B.root)]
 
 
 def r_guardduty_off(B):
@@ -331,13 +343,16 @@ def r_shared_nat_perimeter(B):
         spokes = hub_spokes(B, F.cfg(nat).get("VpcId"))
         if not spokes or nat["primary_id"] not in B.N:
             continue
-        ips, to, _ = found.setdefault(nat["primary_id"], (set(), set(), spokes))
-        ips.update(str(v).split("/")[0] for v in pol.as_list((e["props"] or {}).get("value", "")))
+        ips, to, _, lines = found.setdefault(nat["primary_id"], (set(), set(), spokes, set()))
+        new = {str(v).split("/")[0] for v in pol.as_list((e["props"] or {}).get("value", ""))}
+        ips.update(new)
         to.add(F.name(F.res[e["dst_uid"]]))
+        lines.update((B.eip_region.get(ip), B.n_of(e["dst_uid"])) for ip in new)
     return [_f("CM-EPR-007", "medium",
                f"Network condition cannot tell spokes apart: SourceIp {join_list(sorted(ips))} is the shared hub NAT, so every hub-routed "
-               f"spoke ({join_list([B.N[v]['short'] for v in spokes])}) passes {f'the {min(to)} perimeter' if len(to) == 1 else f'the perimeters of {join_list(sorted(to), 3)}'}", nat)
-            for nat, (ips, to, spokes) in found.items()]
+               f"spoke ({join_list([B.N[v]['short'] for v in spokes])}) passes {f'the {min(to)} perimeter' if len(to) == 1 else f'the perimeters of {join_list(sorted(to), 3)}'}", nat,
+               edges=[x["id"] for x in B.edges if x["kind"] == "nat_egress" and (x["from"], x["to"]) in lines])
+            for nat, (ips, to, spokes, lines) in found.items()]
 
 
 def r_dormant_grant(B):

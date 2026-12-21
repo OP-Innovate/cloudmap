@@ -137,8 +137,8 @@ class VisualizeTest(unittest.TestCase):
         self.assertIn("did not ask for bucket access lists", json.dumps(m["coverage"]), "an older scan never asked: say so")
 
     def test_what_is_loud_at_rest(self):
-        """rank() on the sample: attack paths and what a critical or high finding is about are loud (2); other findings and
-        what they are about, exposure, unidentified parties and a missing control on a line from outside are drawn (1)."""
+        """rank() on the sample: what a critical or high attack path or finding is about is loud (2); what a medium or low one
+        is about, exposure, unidentified parties and a missing control on a line from outside are drawn (1)."""
         m = model.build(SAMPLE)
         things = {x["id"]: x for x in m["nodes"] + m["globe"]["regions"] + [m["onprem"]] * bool(m["onprem"])}
         out = {r["id"] for r in m["globe"]["regions"]} | {m["globe"]["id"]} | ({m["onprem"]["id"]} if m["onprem"] else set())
@@ -146,10 +146,8 @@ class VisualizeTest(unittest.TestCase):
 
         def rank(x):
             return (things.get(x) or lines.get(x) or {}).get("rank", 0)
-        for q in m["paths"]:
-            self.assertEqual({rank(x) for x in q["steps"] + q["edges"]}, {2}, q["id"])
-        for f in m["findings"]:
-            for x in [f["node"], f.get("region")] + f.get("edges", []):
+        for f in m["findings"] + m["paths"]:
+            for x in [f.get("node"), f.get("region")] + f.get("edges", []) + f.get("steps", []):
                 if x:
                     self.assertGreaterEqual(rank(x), 2 if f["severity"] in ("critical", "high") else 1, (f["id"], x))
         # CM-XACCT-001 is about a trust inside the organization without a condition: such a line is loud only when named
@@ -172,21 +170,26 @@ class VisualizeTest(unittest.TestCase):
 
     def test_rank_rule_by_rule(self):
         B = types.SimpleNamespace(
-            findings=[{"severity": "high", "node": "q", "edges": ["b"]}, {"severity": "medium", "node": "s", "region": "p-y"}],
-            paths=[], onprem=None, is_outside=lambda x: x.startswith("p-"),
+            findings=[{"severity": "high", "node": "q", "edges": ["b"]}, {"severity": "medium", "node": "s", "region": "p-y", "edges": ["g"]}],
+            paths=[{"severity": "medium", "steps": ["w"], "edges": ["h"]}, {"severity": "critical", "steps": ["v"], "edges": ["i"]}],
+            onprem=None, is_outside=lambda x: x.startswith("p-"),
             nodes=[{"id": x, "type": t, "attrs": a} for x, t, a in (("r", "iam-role", {}), ("q", "iam-role", {}), ("s", "s3-bucket", {}),
-                                                                     ("w", "ec2-instance", {"exposure": "exposed now"}), ("u", "unread", {}))],
+                                                                     ("w", "ec2-instance", {"exposure": "exposed now"}), ("u", "unread", {}),
+                                                                     ("v", "lambda-function", {}))],
             regions=[{"id": x, "recon_class": c} for x, c in (("p-x", "NAMED"), ("p-y", "NAMED"), ("p-u", "UNIDENTIFIED"), ("p-v", "UNIDENTIFIED"))],
             edges=[{"id": "a", "kind": "trust", "from": "p-x", "to": "r", "gate": {"state": "fail"}},       # missing control from outside
                    {"id": "b", "kind": "trust", "from": "r", "to": "q", "gate": {"state": "fail"}},         # inside, a finding is about it
                    {"id": "c", "kind": "trust", "from": "q", "to": "r", "gate": {"state": "fail"}},         # inside, nothing names it
                    {"id": "d", "kind": "grant", "from": "p-x", "to": "s", "gate": {"state": "unknown"}},    # unknown control from outside
                    {"id": "f", "kind": "grant", "from": "p-u", "to": "s", "gate": {"state": "pass"}},       # an unidentified party
-                   {"id": "g", "kind": "data_access", "from": "r", "to": "s"}])                            # context
+                   {"id": "g", "kind": "data_access", "from": "r", "to": "s"},                             # a medium finding is about it
+                   {"id": "h", "kind": "network", "from": "w", "to": "s"},                                 # on a medium path
+                   {"id": "i", "kind": "data_access", "from": "v", "to": "s"},                             # on a critical path
+                   {"id": "j", "kind": "data_access", "from": "q", "to": "s"}])                            # context
         model.rank(B)
         self.assertEqual({x["id"]: x.get("rank") for x in B.edges + B.nodes + B.regions},
-                         {"a": 1, "b": 2, "c": None, "d": 1, "f": 1, "g": None, "r": 1, "q": 2, "s": 1, "w": 1, "u": 1,
-                          "p-x": 1, "p-y": 1, "p-u": 1, "p-v": 1})
+                         {"a": 1, "b": 2, "c": None, "d": 1, "f": 1, "g": 1, "h": 1, "i": 2, "j": None, "r": 1, "q": 2, "s": 1, "w": 1,
+                          "u": 1, "v": 2, "p-x": 1, "p-y": 1, "p-u": 1, "p-v": 1})
 
     def test_a_merge_carries_the_lines_a_finding_is_about(self):
         got = []

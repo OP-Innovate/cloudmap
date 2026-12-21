@@ -57,9 +57,9 @@
     var kinds = new Set(M.edges.map(function (e) { return e.kind; })), known = new Set(M.globe.regions.concat(M.onprem || []).map(function (r) { return r.recon_class; })), types = new Map();
     M.nodes.forEach(function (n) { if (n.layers.indexOf('detail') < 0 && n.type !== 'unread' && !types.has(n.type)) types.set(n.type, n.icon); });
     return part('Show: Risks', [
-      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3' }, s); }, 'strong: on an attack path, or what a critical or high finding is about'),
-      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3;opacity:.6' }, s); }, 'lighter: another finding, a missing or unknown control from outside, an unidentified party'),
-      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-trust', d: 'M3 11H42', style: 'stroke-width:2.6;opacity:.1' }, s); }, 'faint: nothing found about it; context lines (pins, hierarchy, DNS, route tables) show on selection'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3' }, s); }, 'strong: what a critical or high finding or attack path is about'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3;opacity:.6' }, s); }, 'lighter: a medium or low finding or path, a missing or unknown control (on a trust: from outside), an unidentified party'),
+      row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3;opacity:.1' }, s); }, 'faint: nothing found about it; context lines (pins, hierarchy, DNS, route tables) show on selection'),
       row(function (s) { el('path', { 'class': 's3d-cn s3d-k-inet', d: 'M3 11H42', style: 'stroke-width:3' }, s); var g = el('g', { 'class': 's3d-bn', transform: 'translate(24 11)' }, s); el('rect', { 'class': 's3d-f-inet', x: -11, y: -8, width: 22, height: 16, rx: 8 }, g); el('text', { y: 4 }, g).textContent = '×7'; }, 'several lines of one kind between the outside and one VPC or account: click it to split it')]) +
       part('Lines', Object.keys(LINES).filter(function (k) { return kinds.has(k); }).map(function (k) {
       var L = LINES[k], open = L[2] && L[2].charAt(0) === 'o';
@@ -566,7 +566,7 @@
     }
     function edgeInfo(e) { var L = LINES[e.src.kind]; return { k: L[0], w: L[1], end: L[2], hollow: e.k === 'trust', nocase: e.k === 'pin' }; }
     function connEls(st, parent, alpha, eid) {
-      var g = el('g', { 'class': 's3d-hlx s3d-conn', 'data-e': eid, style: 'opacity:' + alpha }, parent), o = { st: st, g: g };
+      var g = el('g', { 'class': 's3d-hlx s3d-conn' + (alpha <= 0.1 ? ' s3d-qt' : ''), 'data-e': eid, style: 'opacity:' + alpha }, parent), o = { st: st, g: g };
       if (!st.nocase) o.casing = el('path', { 'class': 's3d-case' }, g);
       o.main = el('path', { 'class': 's3d-cn s3d-k-' + st.k }, g);
       if (st.hollow) o.inner = el('path', { 'class': 's3d-cn s3d-k-in' }, g);
@@ -618,7 +618,7 @@
     function putGate(c, p, op) { c.gateEl.setAttribute('transform', 'translate(' + f1(p[0]) + ' ' + f1(p[1]) + ') scale(' + Math.max(0.7, heads()).toFixed(2) + ')'); c.gateEl.style.opacity = op; }
     function edgeDrawn(e) {
       var both = related && related[e.a] && related[e.b];
-      return edgeExists(e) && !(e.k === 'pin' && pins > 20 && !both) && !(S.quiet && CTX[e.k] && !rk(e) && !both);
+      return edgeExists(e) && !(e.k === 'pin' && pins > 20 && !both && !(S.quiet && rk(e) > 1)) && !(S.quiet && CTX[e.k] && !rk(e) && !both);
     }
     function build() {
       // the scene is drawn anew: keyboard focus goes back to the same item, or to the stage when that item is gone
@@ -719,10 +719,11 @@
         if (e.gate) c.gate = true;
         regE(e.id, c.o.g); R.scab.push(c);
         if (!many) return;
-        // the inner end lands on the plane amid its members (update() follows them); hovering a member lights the line
+        // the inner end lands on the members' VPC box, else on the member nearest their centre (update() follows them);
+        // hovering a member lights the line
         c.many = many; c.key = key; c.out = outN; c.mem = many.map(function (m) { return isOut(N[m.a]) ? N[m.b] : N[m.a]; });
         c.inn = { id: '', plane: inner.plane, flat: true, x: 0, y: 0 };
-        var vb = inner.src && inner.src.vpc && N[inner.src.vpc]; c.box = vb && vb.rect ? vb : null;
+        var vb = inner.src && inner.src.vpc && N[inner.src.vpc]; c.box = vb && vb.rect && vb.plane === inner.plane ? vb : null;
         if (isOut(na)) { c.na = outN; c.nb = c.inn; } else { c.na = c.inn; c.nb = outN; }
         many.forEach(function (m) { if (m !== e) regE(m.id, c.o.g); });
         R.bund[e.id] = c;
@@ -736,7 +737,7 @@
           var inner = isOut(na) ? nb : na;
           if ((isOut(na) && !na._on) || (isOut(nb) && !nb._on)) return;
           var o = isOut(na) ? na : nb, addr = ADDR[e.k] && o.region && (o.layer === 'network' || o.layer === 'recon');
-          if (S.quiet && !(isOut(na) && isOut(nb)) && !ONPATH[e.id] && !lit(e) && (addr || !rk(e))) {
+          if (S.quiet && !(isOut(na) && isOut(nb)) && !ONPATH[e.id] && !lit(e) && o.recon !== 'UNIDENTIFIED' && (addr || !rk(e))) {
             var wide = addr && rk(e) < 2 && gN._on;
             var key = [isOut(na) ? 'in' : 'out', wide ? GLOBE_ID : o.id, e.k, e.tunnel, inner.plane, (inner.src && inner.src.vpc) || inner.acct].join('|');
             if (key === S.openB) { cable(e, null, null, key); return; }
@@ -747,7 +748,7 @@
         var up = IDX[na.plane] < IDX[nb.plane], top = up ? na : nb, bot = up ? nb : na, ia = IDX[top.plane], ib = IDX[bot.plane];
         var cc = { e: e, top: top, bot: bot, ia: ia, ib: ib, st: st, al: al, bLower: up, segs: [] };
         for (var g = ia + 1; g <= ib; g++) { var so = connEls(st, R.gaps[ORDER[g]], al, e.id); cc.segs.push(so); regE(e.id, so.g); }
-        var eg = el('g', { 'class': 's3d-hlx', style: 'opacity:' + al }, R.gaps[ORDER[up ? ib : ia + 1]]); cc.ends = endEls(st, eg); regE(e.id, eg);
+        var eg = el('g', { 'class': 's3d-hlx' + (al <= 0.1 ? ' s3d-qt' : ''), style: 'opacity:' + al }, R.gaps[ORDER[up ? ib : ia + 1]]); cc.ends = endEls(st, eg); regE(e.id, eg);
         if (e.gate) cc.gate = true;
         R.cross.push(cc);
       });
@@ -762,7 +763,8 @@
       R.cross.concat(R.scab).concat(ORDER.reduce(function (a, p) { return a.concat(R.planes[p].edges); }, [])).forEach(function (c) {
         if (!c.gate) return;
         var k = c.e.gate;
-        c.gateEl = el('g', { 'class': 's3d-gd s3d-hlx', style: 'opacity:' + (c.al != null ? c.al : edgeAlpha(c.e)) }, R.gateG);
+        var ga = c.al != null ? c.al : edgeAlpha(c.e);
+        c.gateEl = el('g', { 'class': 's3d-gd s3d-hlx' + (ga <= 0.1 ? ' s3d-qt' : ''), style: 'opacity:' + ga }, R.gateG);
         el('title', null, c.gateEl).textContent = c.many ? bundleText(c) : N[c.e.a].name + ' → ' + N[c.e.b].name + ': ' + (k === 'ok' ? 'control present' : k === 'bad' ? 'control missing' : 'not visible to the scanner') + (c.e.gt ? ' (' + c.e.gt + ')' : '');
         el('circle', { 'class': 's3d-gc s3d-gc-' + k, r: 6.5 }, c.gateEl);
         el('path', { 'class': 's3d-gp s3d-gp-' + k, d: glyphPath(k) }, c.gateEl);
@@ -772,7 +774,7 @@
       R.scab.forEach(function (c) {
         if (!c.many) return;
         var t = '×' + c.many.length; c.cntW = Math.ceil(tw(t, 'sub')) + 12;
-        c.cnt = el('g', { 'class': 's3d-bn s3d-hlx', 'data-e': c.e.id, style: 'opacity:' + c.al }, R.cntG);
+        c.cnt = el('g', { 'class': 's3d-bn s3d-hlx', 'data-e': c.e.id, style: 'opacity:' + Math.max(c.al, 0.35) }, R.cntG);
         el('rect', { 'class': 's3d-f-' + c.st.k, x: -c.cntW / 2, y: -8, width: c.cntW, height: 16, rx: 8 }, c.cnt);
         el('text', { y: 4 }, c.cnt).textContent = t;
         c.many.forEach(function (m) { regE(m.id, c.cnt); });
@@ -806,17 +808,17 @@
       }
       R.quietNote = '';
       if (S.quiet) {      // what the Risks view leaves out, counted on what is shown
-        var vp = visPres(), inB = {};
+        var vp = visPres(), dal = {}, pl = function (k, w) { return k + ' ' + w + (k === 1 ? '' : 's'); };
         var shown = function (n) { return vp[isOut(n) ? 'outside' : n.plane] && (!isOut(n) || n._on); };
         var vis = Object.keys(R.bund).map(function (k) { return R.bund[k]; }).filter(function (c) { return vp[c.inn.plane] && vp.outside; });
-        vis.forEach(function (c) { c.many.forEach(function (m) { inB[m.id] = c; }); });
+        R.scab.forEach(function (c) { (c.many || [c.e]).forEach(function (m) { dal[m.id] = c.al; }); });
         var seen = EDGES.filter(function (e) { return edgeExists(e) && shown(N[e.a]) && shown(N[e.b]); });
         var hid = seen.filter(function (e) { return !edgeDrawn(e); }).length;
-        var faded = related ? 0 : seen.filter(function (e) { return edgeDrawn(e) && (inB[e.id] ? inB[e.id].al : edgeAlpha(e)) <= 0.1; }).length;
+        var faded = related ? 0 : seen.filter(function (e) { return edgeDrawn(e) && (e.id in dal ? dal[e.id] : edgeAlpha(e)) <= 0.1; }).length;
         var later = NODES.filter(function (n) { var ws = S.findings && worstSev(n); return ws && nodeExists(n) && shown(n) && !badgeOK(ws, n); }).length;
         var merged = vis.reduce(function (a, c) { return a + c.many.length; }, 0);
-        later = [hid ? hid + ' context lines' : '', later ? later + ' medium/low badges' : ''].filter(Boolean).join(' and ');
-        R.quietNote = ['Risks', faded ? faded + ' quiet lines faded' : '', vis.length ? merged + ' lines to the outside merged into ' + vis.length + ' (click one to split it)' : '',
+        later = [hid ? pl(hid, 'context line') : '', later ? pl(later, 'medium/low badge') : ''].filter(Boolean).join(' and ');
+        R.quietNote = ['Risks', faded ? pl(faded, 'line') + ' faded' : '', vis.length ? pl(merged, 'outside line') + ' merged into ' + vis.length + ' (click to split)' : '',
           later ? later + ' show on selection' : ''].filter(Boolean).join(' · ');
       }
       treeBuild();
@@ -1002,7 +1004,11 @@
       // cables from the globe, its regions and the on-prem block
       R.scab.forEach(function (c) {
         if (c.many && c.box) { var ow = sphereWorld(c.out), bp = boxPort(c.box, { x: ow[0], y: ow[1] }); c.inn.x = bp[0]; c.inn.y = bp[1]; }
-        else if (c.many) { var sx = 0, sy = 0; c.mem.forEach(function (m) { sx += m.x; sy += m.y; }); c.inn.x = sx / c.mem.length; c.inn.y = sy / c.mem.length; }
+        else if (c.many) {
+          var sx = 0, sy = 0; c.mem.forEach(function (m) { sx += m.x / c.mem.length; sy += m.y / c.mem.length; });
+          var near = c.mem.reduce(function (a, m) { return Math.hypot(m.x - sx, m.y - sy) < Math.hypot(a.x - sx, a.y - sy) ? m : a; });
+          c.inn.x = near.x; c.inn.y = near.y;
+        }
         var e = c.e, na = c.na || N[e.a], nb = c.nb || N[e.b];
         var op = po * (c.bothOut ? 1 : S.pres[c.inn.plane]);
         var vis = op > 0.01;
@@ -1020,9 +1026,9 @@
         var C1 = [A[0] + (B[0] - A[0]) * 0.42, A[1] + (B[1] - A[1]) * 0.42, A[2] + (isOut(na) ? 0 : 24)];
         var C2 = [B[0] + (A[0] - B[0]) * 0.32, B[1] + (A[1] - B[1]) * 0.32, B[2] + (isOut(nb) ? 0 : 24)];
         var cd = curveD([A, C1, C2, B]); setConn(c.o, cd.d, cd.f);
-        if (c.cnt) {      // place() picks the first of these spots that covers no icon, gate or name
-          c.cntPts = [0.6, 0.5, 0.7, 0.4, 0.8].map(function (s) { var mm = bez(A, C1, C2, B, s); return P(mm[0], mm[1], mm[2]); });
-          var pm = c.cntPts[c.cntI || 0]; c.cnt.setAttribute('transform', 'translate(' + f1(pm[0]) + ' ' + f1(pm[1]) + ')'); c.cnt.style.opacity = c.al * op;
+        if (c.cnt) {      // place() picks the spot that covers the fewest names and counts, then icons and gates
+          c.cntPts = [0.6, 0.5, 0.7, 0.4, 0.8, 0.3, 0.9].map(function (s) { var mm = bez(A, C1, C2, B, s); return P(mm[0], mm[1], mm[2]); });
+          var pm = c.cntPts[c.cntI || 0]; c.cnt.setAttribute('transform', 'translate(' + f1(pm[0]) + ' ' + f1(pm[1]) + ')'); c.cnt.style.opacity = Math.max(c.al, 0.35) * op;
         }
         var dirB = norm2(cd.c, cd.e), bk = isOut(nb) ? (nb.globe ? 3 : nb.marker ? 13 : 2) : (nb.flat ? 3 : 16);
         var dirA = norm2(cd.b, cd.a), ak = isOut(na) ? (na.globe ? 0 : na.marker ? 11 : 0) : (na.flat ? 0 : 14);
@@ -1097,6 +1103,7 @@
       treeUpdate();
       var showG = gN._on && S.pres.outside > 0.3 && REGIONS.some(function (n) { return n._on; });
       if (gnav.hidden === showG) gnav.hidden = !showG;
+      R.gnavB = showG ? { x: gp[0] - 28, y: gp[1] + gr * 0.98 + 2, w: 56, h: 28 } : null;
       if (showG) { if (!RECT) cacheRects(); var sr = RECT.svg, stR = RECT.stage, sx = sr.width / VW; gnav.style.transform = 'translate(' + Math.round(sr.left - stR.left + gp[0] * sx - 26) + 'px,' + Math.round(sr.top - stR.top + (gp[1] + gr * 0.98) * sx + 4) + 'px)'; }
       if (!MINI || ((!moving || (drag && drag.mode === 'grip')) && MINI.key !== miniKey())) miniBuild();
       var corners = [[0, 0], [VW, 0], [VW, VH], [0, VH]].map(function (c2) { return unproject(c2[0], c2[1]); });
@@ -1292,13 +1299,16 @@
     function place() {
       if (!R) return;
       R.labG.textContent = ''; R.labs = [];
-      var placed = (R.titleBoxes || []).concat(R.cornerBoxes || []), obst = [], po = S.pres.outside;
+      var placed = (R.titleBoxes || []).concat(R.cornerBoxes || [], R.gnavB ? [R.gnavB] : []), obst = [], po = S.pres.outside;
       Object.keys(HEAD).forEach(function (id) { var h = HEAD[id], n = N[id]; if (!h || !n || n.globe) return; if (isOut(n) ? po < 0.5 : S.pres[n.plane] < 0.5) return; var r = (n.onprem ? 26 : n.flat ? 9 : 15) * h[2]; obst.push({ x: h[0] - r, y: h[1] - r, w: 2 * r, h: 2 * r + 2, id: id }); });
       R.cross.concat(R.scab).forEach(function (c) { if (c.gp && c.gateEl && c.gateEl.style.display !== 'none') obst.push({ x: c.gp[0] - 8, y: c.gp[1] - 8, w: 16, h: 16 }); });
       R.scab.forEach(function (c) {
         if (!c.cntPts || c.cnt.style.display === 'none') return;
-        var bx = function (p) { return { x: p[0] - c.cntW / 2, y: p[1] - 8, w: c.cntW, h: 16 }; }, k = 0;
-        for (var i = 0; i < c.cntPts.length; i++) { var b = bx(c.cntPts[i]); if (!placed.some(function (q) { return overlap(q, b, 1); }) && !obst.some(function (q) { return overlap(q, b); })) { k = i; break; } }
+        var bx = function (p) { return { x: p[0] - c.cntW / 2, y: p[1] - 8, w: c.cntW, h: 16 }; }, k = 0, least = Infinity;
+        for (var i = 0; i < c.cntPts.length && least; i++) {
+          var b = bx(c.cntPts[i]), s = 100 * placed.filter(function (q) { return overlap(q, b, 1); }).length + obst.filter(function (q) { return overlap(q, b); }).length;
+          if (s < least) { least = s; k = i; }
+        }
         c.cntI = k; placed.push(bx(c.cntPts[k]));
       });
       var items = NODES.filter(wantsLabel).map(function (n) { var t = labelText(n); return { n: n, t: t, w: Math.ceil(tw(t, 'name') + 12), h: 19, pri: n.id === S.sel ? 1000 : (related && related[n.id] ? 100 : 0) + (findByNode[n.id] ? 10 : 0) + (S.quiet ? rk(n) * 20 : 0) }; });
@@ -1317,7 +1327,7 @@
           if (obst.some(function (p) { return p.id !== it.n.id && overlap(p, b); })) continue;
           best = b; break;
         }
-        if (!best && (it.n.id === S.sel || (S.quiet && !related && worstSev(it.n) === 'crit'))) for (var j = 0; j < c.length && !best; j++) { var b2 = { x: c[j][0], y: c[j][1], w: w, h: hh }; if (b2.x >= 2 && b2.y >= 2 && b2.x + w <= VW - 2 && b2.y + hh <= VH - 2 && !placed.some(function (p) { return overlap(p, b2, 1); })) best = b2; }
+        if (!best && (it.n.id === S.sel || (S.quiet && !related && (worstSev(it.n) === 'crit' || isOut(it.n) && rk(it.n) > 1)))) for (var j = 0; j < c.length && !best; j++) { var b2 = { x: c[j][0], y: c[j][1], w: w, h: hh }; if (b2.x >= 2 && b2.y >= 2 && b2.x + w <= VW - 2 && b2.y + hh <= VH - 2 && !placed.some(function (p) { return overlap(p, b2, 1); })) best = b2; }
         if (!best) { if (inView(h)) hidden++; return; }
         placed.push(best);
         var dx = best.x - h[0], dy = best.y - h[1];
@@ -1383,7 +1393,7 @@
       var t = {}, w = { bad: 'control missing', unk: 'not visible to the scanner', ok: 'control present' }, m0 = c.mem[0], vpc = m0.src && m0.src.vpc && N[m0.src.vpc];
       c.many.forEach(function (m) { if (m.gate) t[m.gate] = (t[m.gate] || 0) + 1; });
       var outs = c.many.map(function (m) { return isOut(N[m.a]) ? N[m.a] : N[m.b]; }).filter(function (o, i, a) { return a.indexOf(o) === i; });
-      return c.many.length + ' lines (' + LINES[c.e.src.kind][3] + ') between ' + (outs.length > 1 ? outs.length + ' outside parties' : outs[0].short) + ' and ' + (vpc ? vpc.short + ' in ' : '') + (acctName(m0.acct) || 'no account') +
+      return c.many.length + ' ' + LINES[c.e.src.kind][3].split(':')[0] + ' lines · ' + (vpc ? vpc.short + ' in ' : '') + (acctName(m0.acct) || 'no account') + ' ↔ ' + (outs.length > 1 ? outs.length + ' outside parties' : outs[0].short) +
         ['bad', 'unk', 'ok'].filter(function (k) { return t[k]; }).map(function (k, i) { return (i ? ', ' : ': ') + t[k] + ' ' + w[k]; }).join('');
     }
     function tipEdgeHTML(e) {
@@ -1820,6 +1830,7 @@
       if (r.path) flyToSet(r.path.steps); else flyTo(r.node || r.edge);
     });
     bus.on('layers', function (preset) {
+      if (S.openB) { S.openB = ''; emitSelect(''); }
       if (S.expand) collapsePlane();
       if (preset) applyPreset(preset); else applyLayers(true);
     });

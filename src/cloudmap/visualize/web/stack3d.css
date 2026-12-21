@@ -83,7 +83,7 @@
 .s3d-hatch{stroke:color-mix(in srgb,var(--s3d-dk) 45%,transparent);stroke-width:1.2}
 .s3d-unk{font-weight:800;font-size:17px;text-anchor:middle;fill:var(--s3d-dk)}
 .s3d-many{font-weight:700;font-size:11px;text-anchor:end;fill:var(--ink);stroke:var(--surface);stroke-width:3px;paint-order:stroke}
-.s3d-bn{cursor:pointer}.s3d-bn rect{stroke:var(--surface);stroke-width:1.5}.s3d-bn text{font-weight:700;font-size:11px;text-anchor:middle;fill:var(--surface)}
+.s3d-bn{cursor:pointer}.s3d-bn rect{stroke:var(--surface);stroke-width:1.5}.s3d-bn text{font-weight:700;font-size:11px;text-anchor:middle;fill:var(--ink);stroke:var(--surface);stroke-width:3px;paint-order:stroke}
 .s3d-bdg{stroke:var(--surface);stroke-width:1.2}
 .s3d-b-crit{fill:var(--crit)}.s3d-b-high{fill:var(--high)}.s3d-b-med{fill:var(--med)}.s3d-b-low{fill:var(--low)}
 
@@ -136,6 +136,7 @@
 .s3d-gp{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .s3d-gp-ok{stroke:var(--ok)}.s3d-gp-bad{stroke:var(--overprint)}.s3d-gp-unk{stroke:var(--muted)}
 .s3d-hl .s3d-hlx:not(.s3d-on){opacity:.16!important}
+.s3d-hl .s3d-qt:not(.s3d-on){opacity:.06!important}
 .s3d-hl .s3d-hlx.s3d-on{opacity:1!important}
 
 /* names */

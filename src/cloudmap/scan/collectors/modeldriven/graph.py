@@ -455,8 +455,10 @@ def build_graph(service: str, session=None, override: dict | None = None, known_
     cls = classify_service(service, model, ov)
     scope, greg, regions = endpoint_info(s, model, partition)
     if ov.get("scope"):
+        from ...engine.sessions import GLOBAL_REGION
         scope = ov["scope"]
-        greg = ov.get("global_region", greg or "us-east-1") if scope == "global" else None
+        own = ov.get("global_region") if partition == "aws" else None    # an override names a commercial Region
+        greg = (own or greg or GLOBAL_REGION.get(partition, "us-east-1")) if scope == "global" else None
     g = ServiceGraph(service, scope, greg, regions, classification=cls, override=ov, paginated=frozenset(pcfg))
     allow = set(ov.get("allow", ()))
     runtime = []

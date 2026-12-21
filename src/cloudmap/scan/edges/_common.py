@@ -9,7 +9,8 @@ Evidence that lives in a supplementary record, or on the destination resource, i
 (side, uid, resource_pointer) where resource_pointer starts with /configuration or /supplementary/<role>/value.
 
 Placeholders (principals, accounts, addresses outside the inventory) use build_sample's uids:
-  AWS::Account|aws|<acct>|global|<acct>, AWS::ServicePrincipal|aws|aws|global|<svc>, cloudmap::IPAddress|aws|<region>|<ip>
+  AWS::Account|<partition>|<acct>|global|<acct>, AWS::ServicePrincipal|<partition>|aws|global|<svc>,
+  cloudmap::IPAddress|<partition>|aws|<region>|<ip>
 `placeholder()` returns the node description; outside.OutsideExtractor.placeholders(index) lists them all so the
 writer can insert referenced_only resource rows.
 """
@@ -29,8 +30,8 @@ def esc(p: str) -> str:
     return p.replace("%", "%25").replace("|", "%7C")
 
 
-def mkuid(rtype, acct, region, *parts) -> str:
-    return "|".join([rtype, PART, acct, region] + [esc(str(p)) for p in parts])
+def mkuid(rtype, acct, region, *parts, part=PART) -> str:
+    return "|".join([rtype, part, acct, region] + [esc(str(p)) for p in parts])
 
 
 def ptr_esc(tok: str) -> str:
@@ -161,11 +162,11 @@ def org_accounts(index) -> dict:
 
 
 def scanned_accounts(index) -> set:
-    return {r.account for r in index.all() if r.account not in ("aws",)}
+    return index.accounts - {"aws"}
 
 
-def placeholder(rtype, acct, region, pid, reason, name=None) -> dict:
-    return {"uid": mkuid(rtype, acct, region, pid), "type": rtype, "account": acct, "region": region, "provider_id": pid,
+def placeholder(rtype, acct, region, pid, reason, name=None, part=PART) -> dict:
+    return {"uid": mkuid(rtype, acct, region, pid, part=part), "type": rtype, "account": acct, "region": region, "provider_id": pid,
             "reason": reason, "name": name or pid}
 
 
@@ -175,14 +176,14 @@ def principal_node(index, kind: str, value: str, owner_account: str):
     orgs = org_accounts(index)
     known = set(orgs) | scanned_accounts(index)
     if kind == "Service":
-        ph = placeholder("AWS::ServicePrincipal", "aws", G, value, "service_principal", name=value)
+        ph = placeholder("AWS::ServicePrincipal", "aws", G, value, "service_principal", name=value, part=index.partition)
         return ph["uid"], ph, {"principal": value, "account": None, "outside": False, "service": True}
     if kind == "Federated":
         r = index.by_arn(value)
         if r is not None:
             return r.uid, None, {"principal": value, "account": r.account, "outside": False}
         if value.endswith(".amazonaws.com") or value == "cognito-identity.amazonaws.com":
-            ph = placeholder("AWS::ServicePrincipal", "aws", G, value, "service_principal", name=value)
+            ph = placeholder("AWS::ServicePrincipal", "aws", G, value, "service_principal", name=value, part=index.partition)
             return ph["uid"], ph, {"principal": value, "account": None, "outside": False, "service": True}
         m = ARN_ACCT_RE.match(value)
         return None, None, {"principal": value, "account": m.group(1) if m else None, "outside": False}
@@ -202,16 +203,16 @@ def principal_node(index, kind: str, value: str, owner_account: str):
         if acct in orgs:
             return orgs[acct].uid, None, info
         if acct in known:                    # scanned but no org row: fall back to an account placeholder
-            ph = placeholder("AWS::Account", acct, G, acct, "other_account_unscanned")
+            ph = placeholder("AWS::Account", acct, G, acct, "other_account_unscanned", part=index.partition)
             return ph["uid"], ph, info
-        ph = placeholder("AWS::Account", acct, G, acct, "outside_org")
+        ph = placeholder("AWS::Account", acct, G, acct, "outside_org", part=index.partition)
         return ph["uid"], ph, info
     r = index.by_arn(value)
     if r is not None:
         return r.uid, None, info
     if acct in known:
         return None, None, info              # an in-org principal that is not in the inventory: unresolved
-    ph = placeholder("AWS::Account", acct, G, acct, "outside_org")
+    ph = placeholder("AWS::Account", acct, G, acct, "outside_org", part=index.partition)
     return ph["uid"], ph, info
 
 

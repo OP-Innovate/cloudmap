@@ -44,7 +44,7 @@
 ## 2. Access (built; LLD §9)
 **Providers.**
 - `RolePrincipal`: AssumeRole with session policy `PolicyArns=[ReadOnlyAccess, SecurityAudit]`. The policy's sha256 is recorded.
-- `RoleSetPrincipal`: an `arn:aws:iam::{account}:role/NAME` template plus explicit ARNs.
+- `RoleSetPrincipal`: an `arn:{partition}:iam::{account}:role/NAME` template plus explicit ARNs.
 - `HubChainPrincipal`: hub, then spoke. The session lasts 1 hour and is renewed before it expires.
 - `SSOProvider`: CLI cache or device flow, then ListAccounts and ListAccountRoles, then GetRoleCredentials. SSO credentials are
   `client_side_only`.
@@ -52,6 +52,11 @@
 - `CallerPrincipal`, used for bootstrap only.
 
 `refuse_root` exits 2.
+
+**Partition.** It follows the configured Region (`AWS_DEFAULT_REGION` or the profile's region, then `AWS_REGION`, then
+`--sso-region` or the first `--regions` value, then the SSO profile's `sso_region` unless env keys win over an unnamed profile;
+`aws` when none is set). The identity and Region-discovery calls, uids, placeholders, the ARNs the scanner builds
+and the default Tier B set use it. Only `aws`, `aws-cn` and `aws-us-gov` are scanned; another partition exits 2.
 
 **Planner.**
 - The reach map is built lazily per account with `sts:GetCallerIdentity`, and failures are kept with their reasons.
@@ -79,8 +84,11 @@
 
 ## 4. Redaction (built; LLD §11)
 Redaction applies to request params and to every response.
-- **Pattern rules:** EC2 user data, VPN PSKs and customer gateway config, Lambda env values, RDS master username, and Organizations
-  account emails (PII: keep the domain and an environment token).
+- **Pattern rules:** EC2 user data, VPN PSKs and customer gateway config, Lambda env values, RDS master username, Organizations
+  account emails (PII: keep the domain and an environment token), KMS grant encryption-context values (keys kept), S3 owner and
+  grantee display names and grantee e-mails (PII; canonical ids and group URIs kept), and load balancer header and query-string
+  values, OIDC client secrets, JWT claim values, fixed-response bodies and URL-rewrite replacements (`elbv2.rewrite_value`), from
+  `DescribeRules` and listener default actions.
 - **botocore sensitive shapes:** sensitive maps keep their keys.
 - **Value detectors:** AWS key ids and PEM private keys.
 - **Marker:** `cmap:redacted:v1:<kind>:hmac-sha256:<kid>:<32hex>:len=<bucket>:rule=<rule_id>[:pii=..:domain=..:env=..]`.

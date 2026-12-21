@@ -329,7 +329,7 @@ def r_shared_nat_perimeter(B):
         if not spokes or nat["primary_id"] not in B.N:
             continue
         ips, to, _ = found.setdefault(nat["primary_id"], (set(), set(), spokes))
-        ips.add(str((e["props"] or {}).get("value", "")).split("/")[0])
+        ips.update(str(v).split("/")[0] for v in pol.as_list((e["props"] or {}).get("value", "")))
         to.add(F.name(F.res[e["dst_uid"]]))
     return [_f("CM-EPR-007", "medium",
                f"Network condition cannot tell spokes apart: SourceIp {join_list(sorted(ips))} is the shared hub NAT, so every hub-routed "
@@ -354,7 +354,7 @@ def r_dormant_grant(B):
         # an endpoint, VPC or address in the Deny that is not in the inventory can be the party's own
         net_keys = ("aws:sourcevpce", "aws:sourcevpc", "aws:sourceip")
         walls = [st for st in F.statements(F.res[e["dst_uid"]]) if st.get("Effect") == "Deny" and "*" in pol.principals(st)
-                 and all(pol.action_matches(st, a) for a in B.granted(e))
+                 and all(pol.denies_all(st, a) for a in B.granted(e))
                  and all(k.lower() in net_keys + ("aws:principalisawsservice", "aws:viaawsservice") for k in pol.cond_keys(st.get("Condition")))]
         fence = [str(v) for st in walls for kv in (st.get("Condition") or {}).values() for k, vs in kv.items() if k.lower() in net_keys
                  for v in pol.as_list(vs)]

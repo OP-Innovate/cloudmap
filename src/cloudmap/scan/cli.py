@@ -2,7 +2,7 @@
 
     python -m cloudmap.scan scan --out scan.cmap.sqlite [--work work.sqlite] [--resume] [--operator NAME]
     python -m cloudmap.scan scan --plan [--regions ...] [access flags] [--json]
-         [--role ARN | --role-template 'arn:aws:iam::{account}:role/cloudmap-readonly' | --hub ARN --spoke-role NAME |
+         [--role ARN | --role-template 'arn:{partition}:iam::{account}:role/cloudmap-readonly' | --hub ARN --spoke-role NAME |
           --profile NAME | --sso-start-url URL --sso-region R] [--ambient] [--sso-exclude ROLE|ACCOUNT:ROLE,...]
          [--robust]
          [--regions us-east-1,...] [--accounts ...] [--collectors curated,modeldriven] [--time-budget 8h]

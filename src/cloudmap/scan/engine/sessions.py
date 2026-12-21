@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -53,6 +54,21 @@ def new_session(profile: str | None = None, extra_data_paths=()) -> botocore.ses
         _LOADERS[key] = Loader(extra_search_paths=[*key, Loader.BUILTIN_DATA_PATH], include_default_search_paths=False)
     s.register_component("data_loader", _LOADERS[key])
     return s
+
+
+def configured_partition(profile: str | None = None, region: str | None = None) -> str:
+    """Partition of the configured Region (AWS_DEFAULT_REGION or the profile's region, then AWS_REGION, then `region`,
+    then the SSO profile's sso_region): the first call, sts:GetCallerIdentity, must already reach the credentials'
+    partition. 'aws' when none is set."""
+    try:
+        from ..access.profile import sso_settings
+        s = new_session(profile)
+        # env keys win over a profile botocore was not given by name: its SSO Region then says nothing
+        sso = None if os.environ.get("AWS_ACCESS_KEY_ID") and not profile else (sso_settings(s.full_config, s.profile or "default") or {}).get("region")
+        return s.get_partition_for_region(s.get_config_variable("region") or os.environ.get("AWS_REGION") or region
+                                          or sso or GLOBAL_REGION["aws"])
+    except Exception:  # noqa: BLE001  (unknown profile or Region: the identity call reports it)
+        return "aws"
 
 
 def utcnow() -> str:
@@ -218,7 +234,7 @@ class SessionFactory:
                 self.issued.append({"account_id": account, "seq": seq, "kind": kind, "role_arn": role_arn,
                                     "session_name": name, "access_key_id": c["AccessKeyId"], "issued_at": utcnow(),
                                     "expires_at": _iso(c["Expiration"]),
-                                    "sts_endpoint": self.endpoint_url or f"sts.{self.global_region()}.amazonaws.com",
+                                    "sts_endpoint": self.endpoint_url or sts.meta.endpoint_url.split("://", 1)[-1],
                                     "request_id": r.get("ResponseMetadata", {}).get("RequestId"),
                                     "session_policy_sha256": session_policy_sha256(self.partition) if session_policy else None,
                                     "source_identity": "set" if state["si"] else ("dropped" if self.source_identity

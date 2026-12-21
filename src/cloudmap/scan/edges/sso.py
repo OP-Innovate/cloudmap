@@ -30,11 +30,10 @@ class SsoExtractor:
             if tgt:
                 out.append(edge(a.uid, "sso_target", tgt.uid, "/AccountId", {"principal": principal}))
             if ps:
-                name = cfg(ps).get("Name")
-                prefix = f"AWSReservedSSO_{name}_"
+                want = f"AWSReservedSSO_{cfg(ps).get('Name')}"     # + "_<suffix>"; a set name can hold "_" (Admin_ReadOnly)
                 for r in roles:
                     rc = cfg(r)
-                    if r.account == acct and str(rc.get("RoleName", r.provider_id)).startswith(prefix) \
+                    if r.account == acct and str(rc.get("RoleName", r.provider_id)).rpartition("_")[0] == want \
                             and rc.get("Path", RESERVED_PATH).startswith(RESERVED_PATH):
                         out.append(edge(a.uid, "provisions", r.uid, "", basis="inferred", rule_id="sso.reserved_role_name"))
         return out

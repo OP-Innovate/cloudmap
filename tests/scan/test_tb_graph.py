@@ -57,6 +57,9 @@ class Graphs(unittest.TestCase):
         self.assertIn("GetSMSAttributes", g.singletons)
         self.assertEqual(g.skipped["ListPhoneNumbersOptedOut"], "skip")
 
+    def test_elbv2_rules_left_to_the_curated_listener(self):
+        self.assertEqual(G.build_graph("elbv2", self.s).skipped["DescribeRules"], "skip")     # it needs a ListenerArn
+
     def test_dynamodb(self):
         g = self.g["dynamodb"]
         t = g.kinds["Table"]

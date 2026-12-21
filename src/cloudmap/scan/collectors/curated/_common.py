@@ -88,6 +88,8 @@ class Curated:
             role = self.role(call)
             if isinstance(result, CallError):
                 res.supplementary[role] = failed(result)
+                if result.outcome == "not_found" and result.code in getattr(self, "absent_codes", ()):   # as the engine counts it
+                    res.supplementary[role]["status"] = "absent"
                 if res.supplementary[role]["status"] != "absent":
                     res.field_status[role] = result.outcome
                 return self.on_detail_error(ctx, call, res, result) or Emit()

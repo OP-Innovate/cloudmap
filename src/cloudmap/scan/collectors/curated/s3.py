@@ -11,7 +11,7 @@ from cloudmap.scan.collectors.base import Call, Emit
 from ._common import Curated, ok
 
 BUCKET_DETAILS = ("GetBucketPolicy", "GetPublicAccessBlock", "GetBucketEncryption", "GetBucketVersioning",
-                  "GetBucketOwnershipControls", "GetObjectLockConfiguration", "GetBucketTagging")
+                  "GetBucketOwnershipControls", "GetObjectLockConfiguration", "GetBucketTagging", "GetBucketAcl")
 
 
 class Bucket(Curated):

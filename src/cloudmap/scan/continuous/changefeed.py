@@ -81,12 +81,13 @@ def read_org_trail(trails, org_id, accounts, regions, since, now, fetch, max_byt
     bucket, kms = t["S3BucketName"], t.get("KmsKeyId")
     days = [since.date() + _dt.timedelta(days=i) for i in range((now.date() - since.date()).days + 1)]
     acct = bucket_account or (t.get("TrailARN") or "::::").split(":")[4] or "?"
+    part = (t.get("TrailARN") or "arn:aws").split(":")[1] or "aws"
     pre = (t.get("S3KeyPrefix") or "").strip("/")
     window = f"{since:%Y-%m-%d %H:%M}–{now:%Y-%m-%d %H:%M}"
 
     def unavailable(action):
-        need = [f"s3:ListBucket on arn:aws:s3:::{bucket} (prefix {pre or '*'})",
-                f"s3:GetObject on arn:aws:s3:::{bucket}/{pre + '/' if pre else ''}AWSLogs/*"] + \
+        need = [f"s3:ListBucket on arn:{part}:s3:::{bucket} (prefix {pre or '*'})",
+                f"s3:GetObject on arn:{part}:s3:::{bucket}/{pre + '/' if pre else ''}AWSLogs/*"] + \
                ([f"kms:Decrypt on {kms}"] if kms else [])
         f.complete = False
         f.notices.append(f"PERMISSION REQUIRED: org trail logs not readable ({action} denied): grant {'; '.join(need)} "

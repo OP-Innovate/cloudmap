@@ -73,7 +73,7 @@ class HostedZone(Curated):
         em = Emit()
         for z in body.get("HostedZones") or []:
             zid = _zid(z)
-            k, res = self.new(ctx, zid, z, arn=f"arn:aws:route53:::hostedzone/{zid}", name=z["Name"].rstrip("."), tags={})
+            k, res = self.new(ctx, zid, z, arn=f"arn:{getattr(ctx, 'partition', 'aws') or 'aws'}:route53:::hostedzone/{zid}", name=z["Name"].rstrip("."), tags={})
             em.resources.append((k, res))
             em.calls.append(self.detail("GetHostedZone", {"Id": zid}, k))
         return em

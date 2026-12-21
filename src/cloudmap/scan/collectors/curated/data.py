@@ -20,10 +20,11 @@ class DBInstance(ListThenDetail):
 
 class KmsKey(Curated):
     """ListKeys -> DescribeKey (KeyMetadata is the configuration). Customer-managed keys only: AWS-managed keys are
-    not ClickOps state. Then GetKeyPolicy, GetKeyRotationStatus and ListAliases(KeyId) as supplementary."""
+    not ClickOps state. Then GetKeyPolicy, GetKeyRotationStatus, ListAliases(KeyId) and ListGrants(KeyId) as supplementary
+    (grant tokens are never returned by ListGrants; encryption-context values in grant constraints are redacted)."""
     type = "AWS::KMS::Key"
     service = "kms"
-    ops = ("ListKeys", "DescribeKey", "GetKeyPolicy", "GetKeyRotationStatus", "ListAliases")
+    ops = ("ListKeys", "DescribeKey", "GetKeyPolicy", "GetKeyRotationStatus", "ListAliases", "ListGrants")
 
     def __init__(self):
         self.arns = {}      # KeyId -> KeyArn from ListKeys, for a key whose DescribeKey is denied
@@ -53,7 +54,8 @@ class KmsKey(Curated):
         return Emit(resources=[(k, res)], calls=[
             self.detail("GetKeyPolicy", {"KeyId": kid, "PolicyName": "default"}, k),
             self.detail("GetKeyRotationStatus", {"KeyId": kid}, k),
-            self.detail("ListAliases", {"KeyId": kid}, k, paginate=True)])
+            self.detail("ListAliases", {"KeyId": kid}, k, paginate=True),
+            self.detail("ListGrants", {"KeyId": kid}, k, paginate=True)])
 
     def on_detail(self, ctx, call, res, body):
         if call.op == "ListAliases":

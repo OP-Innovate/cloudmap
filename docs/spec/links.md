@@ -15,7 +15,14 @@ calls through the engine.
 1. Build a `ResourceIndex` over the records, sorted by uid.
 2. Run `OrgEdges`, then every extractor in `EXTRACTORS` and the `cloudmap.edges` entry point. `generic_ref` runs only
    for types that have no typed extractor.
-3. Dedupe by (src_uid, rel, dst_uid), merging the evidence pointers. The first edge with props wins.
+3. Dedupe by (src_uid, rel, dst_uid), merging the evidence pointers and the props (`edges/base.py` `merge_edge`): the weakest way
+   in wins. A protection or narrowing (`conditions`, `constraints`, `external_id`) keeps only what every statement has (lists and
+   condition blocks: the common entries; an exact encryption context only when equal). `not_actions` keeps the items no statement
+   allows. `constrained_by` stays only when every statement is held back, as the union of their Denies, with `satisfiable`
+   (`constrained` when they differ). What is allowed and each weakness (`action`, `actions`, `audience_only`,
+   `missing_conditions`, `permissions`, `port`, `resource`, `sid`, `takeover_candidate`, `value`) is the union in first-seen
+   order; a scalar becomes a list when statements differ. `certainty` is `definite` when any statement's is. Other props
+   (`grant_id` too: the evidence names every grant) and fields come from the first edge with props.
 4. An extractor that throws produces `capture_gap edges:<name>`, and the other extractors continue.
 5. `OutsideExtractor.placeholders()` creates referenced-only rows for outside principals, account ids and IPs. The dangling-DNS check needs
    `CMAP_AWS_IP_RANGES` (an offline ip-ranges file); without it, the check is skipped and that is noted.
@@ -28,7 +35,7 @@ or a list of (side, uid, pointer).
 |---|---|---|
 | generic_ref | any ARN, or an id with a known prefix (`vpc-`, `subnet-`, `sg-`, `eni-`, `i-`, `tgw-attach-`, …), that resolves → `references` | built |
 | network | containment, route → target, RT associations, SG rule → SG or CIDR, NACL, TGW attachments/associations/propagations, peering (both sides), endpoints and PrivateLink, VPN and DX, Network Firewall, DNS alias → target | built (extend as new Tier A types land) |
-| policy | parses identity, resource, trust, SCP/RCP, boundary, KMS key, bucket and endpoint policies → `trust`, `grant` and `data_access` edges with their conditions; feeds the effective-permission resolver | built. `edges/declared.py` calls its parser for YAML `from_policy` |
+| policy | parses identity, resource, trust, SCP/RCP, boundary, KMS key, bucket and endpoint policies, the SQS queue, SNS topic and ECR repository policies of Tier B rows, KMS grants (via `kms_grant`) and bucket ACL grants to other scanned accounts (via `bucket_acl`) → `trust`, `grant` and `data_access` edges with their conditions; feeds the effective-permission resolver | built. `edges/declared.py` calls its parser for YAML `from_policy` |
 | sso | permission set → assignment → account → reserved role → user or group (pseudonymised) | built |
 | stitch | TGW owner ↔ spokes, RAM shares, peering requester/accepter, shared VPC subnets, PHZ associations | built |
 | outside | principals, account ids, IPs and domains outside the org → outside-party nodes | built |
@@ -89,7 +96,7 @@ All CloudTrail reads run in the CloudTrail phase (`core.md` W1 item 19) and with
      `recipientAccountId`, `readOnly`, `resources[]` and `userIdentity.type`/`arn`, after redaction. **Never store raw log objects**:
      their request parameters can hold secrets.
   4. **Denied** (ListBucket, GetObject, or KMS decryption of an SSE-KMS trail): record `source_unavailable` and a PERMISSION REQUIRED
-     notice naming `s3:ListBucket` on `arn:aws:s3:::<bucket>` (prefix `<prefix>`), `s3:GetObject` on `arn:aws:s3:::<bucket>/<prefix>/AWSLogs/*`,
+     notice naming `s3:ListBucket` on `arn:<partition>:s3:::<bucket>` (prefix `<prefix>`), `s3:GetObject` on `arn:<partition>:s3:::<bucket>/<prefix>/AWSLogs/*`,
      `kms:Decrypt` on `<KmsKeyId>` when the trail is encrypted, and the bucket's account. Then go to source 2.
 - **Source 2: `LookupEvents`** per account and Region, within `--trail-max-pages`.
 - **Source 3: Config change history**, only where the customer already records it.

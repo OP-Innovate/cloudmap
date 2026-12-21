@@ -1,0 +1,2 @@
+service: elbv2
+skip: [DescribeRules]      # needs a ListenerArn (no parameters: ValidationError); the curated Listener asks it per listener

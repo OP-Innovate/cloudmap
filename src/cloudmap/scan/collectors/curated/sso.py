@@ -53,7 +53,9 @@ class _Sso(Curated):
 class PermissionSet(_Sso):
     type = "AWS::SSO::PermissionSet"
     ops = ("ListInstances", "ListPermissionSets", "DescribePermissionSet", "ListManagedPoliciesInPermissionSet",
-           "GetInlinePolicyForPermissionSet")
+           "GetInlinePolicyForPermissionSet", "ListCustomerManagedPolicyReferencesInPermissionSet",
+           "GetPermissionsBoundaryForPermissionSet")
+    absent_codes = ("ResourceNotFoundException",)     # GetPermissionsBoundaryForPermissionSet: the set has no boundary
 
     def on_ps(self, ctx, call, inst, ps, em):
         em.calls.append(self.sso_call("DescribePermissionSet", {"InstanceArn": inst, "PermissionSetArn": ps}, call, paginate=False))
@@ -68,7 +70,10 @@ class PermissionSet(_Sso):
         em.resources.append((k, res))
         p = {"InstanceArn": inst, "PermissionSetArn": ps}
         em.calls += [self.detail("ListManagedPoliciesInPermissionSet", dict(p), k, paginate=True, region=call.region),
-                     self.detail("GetInlinePolicyForPermissionSet", dict(p), k, region=call.region)]
+                     self.detail("ListCustomerManagedPolicyReferencesInPermissionSet", dict(p), k, paginate=True,
+                                 region=call.region),
+                     self.detail("GetInlinePolicyForPermissionSet", dict(p), k, region=call.region),
+                     self.detail("GetPermissionsBoundaryForPermissionSet", dict(p), k, region=call.region)]
 
 
 class Assignment(_Sso):

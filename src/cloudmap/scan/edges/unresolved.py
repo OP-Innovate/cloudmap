@@ -60,7 +60,7 @@ class UnresolvedExtractor:
                         reason = "dangling" if ix.listed(acct, r.region, "ec2", "DescribeSecurityGroups") else "not_enumerable"
                     else:
                         reason = "other_account_unscanned" if acct in org_accounts(ix) else "outside_org"
-                    out.append(_e(r.uid, "sg_ingress_from", mkuid("AWS::EC2::SecurityGroup", acct, r.region, gid),
+                    out.append(_e(r.uid, "sg_ingress_from", mkuid("AWS::EC2::SecurityGroup", acct, r.region, gid, part=ix.partition),
                                   f"/IpPermissions/{i}/UserIdGroupPairs/{j}/GroupId", reason))
         buckets = {b.provider_id for b in ix.by_type("AWS::S3::Bucket")}
         for t in ix.by_type("AWS::CloudTrail::Trail"):
@@ -68,7 +68,7 @@ class UnresolvedExtractor:
             if bk and buckets and bk not in buckets:   # no bucket rows at all: S3 was not read, say nothing
                 # a bucket in no organization account may still belong to an outsider: a candidate to verify, not "missing"
                 full = _complete(ix, "s3", "ListBuckets")
-                out.append(_e(t.uid, "delivers_to", mkuid("AWS::S3::Bucket", t.account, G, bk), "/S3BucketName",
+                out.append(_e(t.uid, "delivers_to", mkuid("AWS::S3::Bucket", t.account, G, bk, part=ix.partition), "/S3BucketName",
                               "dangling" if full else "not_enumerable",
                               {"claim": "not owned by any organization account"} if full else None))
         roles_read = _complete(ix, "iam", "GetAccountAuthorizationDetails")
@@ -83,13 +83,13 @@ class UnresolvedExtractor:
                         # the id does not name its account: claim deletion only from a complete role listing everywhere
                         # (AROA only; no user listing is collected, so an AIDA stays unknown)
                         gone = roles_read and val.startswith("AROA")
-                        out.append(_e(mkuid("AWS::IAM::Role", r.account, G, val), "can_assume", r.uid,
+                        out.append(_e(mkuid("AWS::IAM::Role", r.account, G, val, part=ix.partition), "can_assume", r.uid,
                                       [("dst", r.uid, f"/configuration/AssumeRolePolicyDocument/Statement/{i}/Principal{suffix}")],
                                       "deleted_principal_id" if gone else "not_enumerable"))
             for i, p in enumerate(cfg(r).get("AttachedManagedPolicies") or []):
                 arn = p.get("PolicyArn") or ""
-                if arn.startswith("arn:aws:iam::aws:policy/"):
-                    out.append(edge(r.uid, "has_managed_policy", mkuid("AWS::IAM::ManagedPolicy", "aws", G, arn.split(":policy/", 1)[1]),
+                if arn.startswith(f"arn:{ix.partition}:iam::aws:policy/"):
+                    out.append(edge(r.uid, "has_managed_policy", mkuid("AWS::IAM::ManagedPolicy", "aws", G, arn.split(":policy/", 1)[1], part=ix.partition),
                                     f"/AttachedManagedPolicies/{i}/PolicyArn", {"placeholder_reason": "aws_managed", "arn": arn},
                                     dst_class="aws_managed"))
         return out

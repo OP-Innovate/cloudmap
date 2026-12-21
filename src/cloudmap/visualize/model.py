@@ -39,6 +39,7 @@ PARTY = {"VENDOR": "vendor", "NAMED": "named party", "UNIDENTIFIED": "unidentifi
 # settings that tell tokens apart although they have the same lines: the risky one is not folded among the others
 RISK = ("privilege", "encryption", "public", "exposure", "zone", "KeyState", "console password", "MFA devices", "owner")
 ASSUME = ("sts:AssumeRole", "sts:AssumeRoleWithSAML", "sts:AssumeRoleWithWebIdentity")
+VIA = {"kms_grant": "KMS grant", "bucket_acl": "access list"}    # how a grant gives access, when it is no resource policy
 UNASKED = (("AWS::S3::Bucket", "s3:GetBucketAcl", "bucket access lists (ACL)"),     # type, answer key, what an older scanner did not ask
            ("AWS::KMS::Key", "kms:ListGrants", "KMS grants"),
            ("AWS::SSO::PermissionSet", "sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet",
@@ -103,6 +104,7 @@ class Builder:
         self.ext_region = {}                # uid of an outside party -> region id
         self.eip_region = {}                # public ip -> region id
         self.bucket_pol = {}                # bucket node id -> bucket-policy node id
+        self.acl_owner = {}                 # canonical user id of a scanned account (its buckets' access lists name it owner) -> its name
         self.home = {}                      # uid of a row without a token of its own -> the node or region that lists it
         self.gone = {}                      # id of a merged token or region -> the one that took it over
         self.listed = defaultdict(lambda: defaultdict(list))    # node id -> type -> names, for the detail layer
@@ -146,8 +148,8 @@ class Builder:
     def facts_of(self, r):
         """The plain settings of a row, then those in the answers of its detail calls, as collected. Redacted values stay redacted."""
         out, todo = {}, [self.F.cfg(r)]
-        for a in (r["supplementary"] or {}).values():
-            if a.get("status") == "ok" and isinstance(a.get("value"), dict):
+        for key, a in (r["supplementary"] or {}).items():
+            if a.get("status") == "ok" and isinstance(a.get("value"), dict) and key != "kms:ListGrants":     # grants are lines, no settings
                 todo += [a["value"], *(v for k, v in a["value"].items() if not k.startswith("Tag"))]
         for d in todo:
             d = d[0] if isinstance(d, list) and len(d) == 1 else d
@@ -405,8 +407,8 @@ class Builder:
             made = [F.res[e["dst_uid"]] for e in F.out.get(a["uid"], []) if e["rel"] == "provisions"]
             made = [r for r in made if re.fullmatch(f"AWSReservedSSO_{re.escape(psname)}_[0-9a-f]+", F.name(r)) or not ps]
             role = next((r for r in made if F.cfg(r)), None)
-            self.docs[pid] = F.role_docs(role) if role else F.ps_docs(ps) if ps else [("permission set not read", None)]
-            priv = F.role_privilege(role) if role else F.privilege(self.docs[pid])
+            self.docs[pid] = F.role_docs(role) if role else F.ps_docs(ps, acct) if ps else [("permission set not read", None)]
+            priv = F.role_privilege(role) if role else F.privilege(self.docs[pid], ps and F.ps_boundary(ps, acct))
             self.add_node(pid, "permission-set", f"SSO {psname} · {F.acct_name(acct)}", "identity", account=acct,
                           short=f"SSO {psname}", alike=(psname,),
                           attrs={"account": F.acct_name(acct), "permission set": psname,
@@ -690,21 +692,24 @@ class Builder:
     # ------------------------------------------------------------------ data plane
     def build_data(self):
         F = self.F
+        self.acl_owner = {((F.supp(b, "s3:GetBucketAcl") or {}).get("Owner") or {}).get("ID"): F.acct_name(b["account_id"]) for b in F.t("AWS::S3::Bucket")}
         for r in sorted(F.t("AWS::S3::Bucket"), key=lambda x: x["uid"]):
             if r["capture_status"] == "referenced_only":
                 continue
             tags = F.bucket_tags(r)
             ol = F.supp(r, "s3:GetObjectLockConfiguration")
-            block = F.bucket_block(r)
+            block, acl = F.bucket_block(r), F.bucket_grants(r)
             off = [k for k, v in block.items() if v is False]
             inn = F.inn.get(r["uid"], [])
             attrs = {"account": F.acct_name(r["account_id"]), "class": tags.get("class") or tags.get("data-class"),
                      "encryption": F.bucket_encryption(r) + " (AWS default)" * ("is_default:s3_encryption" in F.labels[r["uid"]]),
                      "public access block": "not read" if None in block.values() else "on" if not off else
                      "none" if len(off) == len(block) else f"off: {', '.join(off)}",
-                     # the scanner does not ask for the access list of a bucket, and it can open one
-                     "access list": None if block["IgnorePublicAcls"] or "BucketOwnerEnforced" in json.dumps(F.supp(
-                         r, "s3:GetBucketOwnershipControls")) else "in use, not read",
+                     # an access list can open a bucket; older scans did not ask for it
+                     "access list": join_list(f"{self.acl_owner.get(k) or (k[:12] + '…' if re.fullmatch('[0-9a-f]{64}', k) else k)}: "
+                                              f"{' + '.join(v)}" for k, v in sorted(acl.items())) if acl
+                     else None if acl == {} or block["IgnorePublicAcls"] and "s3:GetBucketAcl" not in (r["supplementary"] or {})
+                     else "in use, not read",
                      "protection": "Object Lock" if ol and (ol.get("ObjectLockConfiguration") or {}).get("ObjectLockEnabled") == "Enabled" else None,
                      "source": ", ".join(F.name(F.res[e["src_uid"]]) for e in inn if e["rel"] == "delivers_to"),
                      "outside": join_list(sorted({F.name(F.res[e["src_uid"]]) + ": " + " + ".join(
@@ -826,14 +831,16 @@ class Builder:
 
     def unrecorded(self) -> list[dict]:
         """Relations that a policy states and the scanner does not record: with the users of an app (Cognito, Google...), with a
-        principal of ours whose IAM was not read, with an outside account in the policy of a queue or a repository, and with everyone who
-        meets a condition (an account, an organization, the resource that a service acts for)."""
+        principal of ours whose IAM was not read, with an outside account in the policy of a queue or a repository (older scans did not
+        record it), and with everyone who meets a condition (an account, an organization, the resource that a service acts for)."""
         F, out = self.F, {}
         named = {s["primary_id"]: s for s in F.t("AWS::ServicePrincipal")}
         for nid, r in list(self.row.items()):
             role, kind = r["resource_type"] == "AWS::IAM::Role", "identity" if r["resource_type"] == "AWS::IAM::Role" else "data"
             known = {F.res[e["src_uid"]]["primary_id"] for e in F.inn.get(r["uid"], []) if e["rel"] in ("can_assume", "grants_access")}
             for st in () if self.N[nid]["type"] == "vpc-endpoint" else F.trust_statements(r) if role else F.statements(r):
+                if role and not any(pol.action_matches(st, a) for a in ASSUME):
+                    continue
                 for v in sorted(pol.lets_in(st) - {"*"}):
                     x, m, says = F.arn.get(v), pol.ACCOUNT.match(v), v in pol.principals(st)
                     to, what = None, "unread"
@@ -862,6 +869,16 @@ class Builder:
                                 {} if says else {"conditions": st.get("Condition")})},
                             "src": {"uid": v, "resource_type": what, "primary_id": v, "arn": None}})
                         e["props"]["actions"] += [a for a in pol.as_list(st.get("Action", "*")) if a not in e["props"]["actions"]]
+            # an access list names another account by its canonical user id; the scanner names the accounts of the scan
+            for cid, perms in sorted((F.bucket_grants(r) or {}).items()) if self.N[nid]["type"] == "s3-bucket" else ():
+                if cid in (*catalog.ACL_GROUPS.values(), *catalog.AWS_CANONICAL_IDS.values()) or cid in self.acl_owner:
+                    continue
+                self.ext_region[cid] = self.add_region(f"p-{slug(cid[:12])}", "unidentified", f"{cid[:12]}…", kind, "UNIDENTIFIED",
+                                                       "account", attrs={"type": "an AWS account, named by the canonical user id in a bucket access list",
+                                                                         "identifier": cid})["id"]
+                out[(cid, r["uid"])] = {"rel": "grants_access", "src_uid": cid, "dst_uid": r["uid"],
+                                        "props": {"via": "bucket_acl", "actions": sorted({a for p in perms for a in catalog.ACL_ACTIONS.get(p, [])})},
+                                        "src": {"uid": cid, "resource_type": "AWS::Account", "primary_id": cid, "arn": None}}
         return list(out.values())
 
     # ------------------------------------------------------------------ identity + data edges (from inventory edges)
@@ -948,10 +965,11 @@ class Builder:
                 if a and b:
                     acts = self.granted(e)
                     pr = F.actions_privilege(acts)
-                    verbs, asks = " + ".join(x.split(":")[-1].replace("Object", "") for x in acts), \
-                        [pol.cond_keys(st.get("Condition")) for st in F.naming(F.statements(d), s) or [{"Condition": props.get("conditions")}]]
+                    # a condition shows when every way in asks one; an access list asks none
+                    verbs, asks = " + ".join(x.split(":")[-1].replace("Object", "") for x in acts), [] if props.get("permissions") else \
+                        [pol.cond_keys(st.get("Condition")) for st in F.naming([*F.statements(d), *F.grant_statements(d)], s) or [{"Condition": props.get("conditions")}]]
                     shut = a in self.R and any(pol.shuts_out(st, s["primary_id"], acts) for st in F.statements(d))
-                    self.add_edge("grant", a, b, f"resource policy: {verbs}" + (f" if {', '.join(sorted({*sum(asks, [])}))}" if asks and all(asks) else ""),
+                    self.add_edge("grant", a, b, f"{VIA.get(props.get('via'), 'resource policy')}: {verbs}" + (f" if {', '.join(sorted({*sum(asks, [])}))}" if asks and all(asks) else ""),
                                   trav=not shut, w=1.0, priv=pr, write=pr != "read",
                                   gate={"state": "pass", "text": "a Deny for outsiders stops it"} if shut else
                                   {"state": "fail", "text": "write access"} if pr != "read" and a in self.R else None,
@@ -968,14 +986,15 @@ class Builder:
             elif rel == "perimeter_allows" and s and d:
                 b = self.n_of(d["uid"])
                 if s["resource_type"] == "AWS::EC2::VPCEndpoint" and s["primary_id"] in self.N and b:
-                    self.add_edge("endpoint", s["primary_id"], b, f"via {s['primary_id']} (perimeter {props.get('sid')})",
+                    # a merged relation holds a list of Sids; a single one, None for a Deny without a Sid, prints as it is
+                    self.add_edge("endpoint", s["primary_id"], b, f"via {s['primary_id']} (perimeter "
+                                  f"{', '.join(map(str, sid if isinstance(sid := props.get('sid'), list) else [sid]))})",
                                   layers=["network", "data"])
                 elif s["resource_type"] == "AWS::EC2::NatGateway" and b:
-                    ip = str(props.get("value", "")).split("/")[0]
-                    rid = self.eip_region.get(ip)
-                    if rid:
-                        self.add_edge("nat_egress", rid, b, f"SourceIp {ip} passes the perimeter",
-                                      layers=["outside", "network", "data"])
+                    for ip in (str(v).split("/")[0] for v in pol.as_list(props.get("value", ""))):    # a merged relation holds a list
+                        if rid := self.eip_region.get(ip):
+                            self.add_edge("nat_egress", rid, b, f"SourceIp {ip} passes the perimeter",
+                                          layers=["outside", "network", "data"])
         # who reaches which data: every policy that names a store (the scanner's data_access covers inline role policies only)
         readers = defaultdict(set)
         for nid, docs in self.docs.items():
@@ -994,7 +1013,7 @@ class Builder:
         known = {(e["src_uid"], e["dst_uid"]) for e in F.edges}
         for nid, r in self.row.items():
             for k, v in [*F.cfg(r).items(), *((k, a.get("value")) for k, a in (r["supplementary"] or {}).items() if a.get("status") == "ok")]:
-                for arn in () if "Polic" in k else re.findall('arn:[^"]+', v if isinstance(v, str) else json.dumps(v)):
+                for arn in () if "Polic" in k or k == "kms:ListGrants" else re.findall('arn:[^"]+', v if isinstance(v, str) else json.dumps(v)):
                     x = F.arn.get(arn) or F.arn.get(arn.split("/stream/")[0])
                     to = x and self.n_of(x["uid"])
                     if to in self.N and k in ("Role", "RoleArn"):
@@ -1024,10 +1043,14 @@ class Builder:
         return deny | {k: [v for way in ways for v in way[k]] for k in set.intersection(*map(set, ways))}
 
     def granted(self, e):
-        """What a resource policy allows to the source of a grant; the scanner's relation holds its first statement only."""
+        """What a resource policy, and the KMS grants of a key, allow to the source of a grant, read from the statements themselves (an
+        older scanner kept the first statement only), then what else the scanner merged into the relation (an access list)."""
         F = self.F
-        sts = F.naming(F.statements(F.res[e["dst_uid"]]), e.get("src") or F.res[e["src_uid"]])
-        return sorted({a for st in sts for a in pol.as_list(st.get("Action", "*"))}) or (e["props"] or {}).get("actions", [])
+        d = F.res[e["dst_uid"]]
+        sts = F.naming([*F.statements(d), *F.grant_statements(d)], e.get("src") or F.res[e["src_uid"]])
+        acts = sorted({a for st in sts for a in pol.as_list(st.get("Action", "*"))})
+        # [] is a NotAction grant from a scanner older than not_actions: everything, never a read
+        return acts + [a for a in (e["props"] or {}).get("actions") or [] if not any(pol.wild(x, a) for x in acts)] or ["*"]
 
     # ------------------------------------------------------------------ on-prem
     def build_onprem(self):
@@ -1345,19 +1368,24 @@ class Builder:
                     self.add_edge("latent", rid, n["id"], f"{pt} allow rule; {why}", gate=gate and dict(zip(("state", "text"), gate)), open=ports)
                     self.fp[rid].append((1, f"latent rule {pt} on {n['short']}"))
                     n["attrs"].setdefault("exposure", f"{why}. An allow rule exists" + (", but nothing comes in now" if sure else ""))
-        # what a policy or a sharing setting opens to everyone: no network stands in between
+        # what a policy, a sharing setting or a bucket access list opens to everyone: no network stands in between. Block Public
+        # Access stops a bucket policy with RestrictPublicBuckets and an access list with IgnorePublicAcls.
         for nid, r in self.row.items():
-            n, acts = self.N[nid], F.public_actions(r) if self.N[nid]["type"] != "vpc-endpoint" else []
-            if not acts:
-                continue
-            rid, role = self._range_region("0.0.0.0/0"), n["type"] == "iam-role"
-            shut = n["type"] == "s3-bucket" and F.bucket_block(r)["RestrictPublicBuckets"]
-            pr = self.role_priv[nid][0] if role else F.actions_privilege([a for a in acts if ":" in a or a == "*"])
-            gate = {"state": "fail", "text": "open to everyone"} if shut is False else \
-                {"state": "pass" if shut else "unknown", "text": "Block Public Access" + ("" if shut else " was not read")}
-            self.add_edge("latent" if shut else "trust" if role else "grant", rid, nid, f"a policy for everyone: {join_list(acts)}",
-                          layers=["outside", n["plane"]], gate=gate, trav=not shut, w=1.0, priv=pr, write=pr != "read", public=shut is False)
-            self.fp[rid].append((PRIV_W[pr], f"{pr} on {n['short']} for everyone"))
+            n = self.N[nid]
+            block = F.bucket_block(r) if n["type"] == "s3-bucket" else {}
+            acl = sorted({p for k, v in (F.bucket_grants(r) or {}).items() if k in catalog.ACL_GROUPS.values() for p in v}) if block else []
+            for what, acts, shut in (("a policy", F.public_actions(r) if n["type"] != "vpc-endpoint" else [], block.get("RestrictPublicBuckets", False)),
+                                     ("an access list", acl, block.get("IgnorePublicAcls"))):
+                if not acts:
+                    continue
+                rid, role = self._range_region("0.0.0.0/0"), n["type"] == "iam-role"
+                pr = self.role_priv[nid][0] if role else F.actions_privilege(
+                    [x for a in acts for x in catalog.ACL_ACTIONS.get(a, [a]) if ":" in x or x == "*"])
+                gate = {"state": "fail", "text": "open to everyone"} if shut is False else \
+                    {"state": "pass" if shut else "unknown", "text": "Block Public Access" + ("" if shut else " was not read")}
+                self.add_edge("latent" if shut else "trust" if role else "grant", rid, nid, f"{what} for everyone: {join_list(acts)}",
+                              layers=["outside", n["plane"]], gate=gate, trav=not shut, w=1.0, priv=pr, write=pr != "read", public=shut is False)
+                self.fp[rid].append((PRIV_W[pr], f"{pr} on {n['short']} for everyone"))
 
     # ------------------------------------------------------------------ DNS
     def build_dns(self):
@@ -1590,7 +1618,8 @@ class Builder:
 
     def _pin(self, a, b, rel, label, layers):
         self.add_edge("pin", a, b, label, layers=[(self.N.get(x) or {"plane": "outside"})["plane"] for x in (a, b)] + layers,
-                      eid=f"{rel}--{a}--{b}", trav=rel == "targets" and (self.N.get(a) or {}).get("type") == "load-balancer", w=1.0)
+                      eid=f"{rel}--{a}--{b}", w=1.0, trav=rel == "targets" and (self.N.get(a) or {}).get("type") == "load-balancer"
+                      and (self.N.get(b) or {}).get("type") not in FRAME | {"vpc", "subnet"})   # an address's interface listed by its VPC: no hop
 
     # ------------------------------------------------------------------ look-alikes
     def fold(self):
@@ -1907,6 +1936,11 @@ class Builder:
         if unasked:
             add("whole scan", "unknown", "not asked", f"the scanner did not ask for {', '.join(unasked[:-1])}{' and ' if unasked[1:] else ''}"
                 f"{unasked[-1]}: who gets in through them is not known")
+        old = [F.name(r) for r in F.t("AWS::ElasticLoadBalancingV2::Listener")      # read by an older scanner
+               if F.cfg(r).get("Protocol") in ("HTTP", "HTTPS") and "elbv2:DescribeRules" not in (r["supplementary"] or {})]
+        if old:
+            add("whole scan", "unknown", "not asked", f"the rules of {count_of(len(old), 'listener')} were not asked: where a path or "
+                "host rule forwards is not known", old)
         never = [x["scope"].split(":")[-1] for x in json.loads(F.meta.get("coverage") or "{}").get("denominators", {}).get("services", [])
                  if x["scope"].startswith("*|*|")]
         if never:

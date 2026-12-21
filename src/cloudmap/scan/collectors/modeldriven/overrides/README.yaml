@@ -4,7 +4,7 @@
 #
 # service: sqs                  # informational
 # scope: global                 # force regional|global (else from botocore endpoints.json)
-# global_region: us-east-1      # signing Region for scope: global
+# global_region: us-east-1      # signing Region for scope: global (aws partition only; aws-cn and aws-us-gov use botocore's endpoint data)
 # allow: [DescribeSecret]       # flagged (review-list) or catalog ops cleared for runtime after review
 # skip: [ListPhoneNumbersOptedOut]   # ops never called
 # params:                       # constant input params per op (roots or details)

@@ -23,7 +23,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
-from cloudmap.visualize import model, page  # noqa: E402
+from cloudmap.scan.edges import policy as scan_policy  # noqa: E402
+from cloudmap.visualize import catalog, model, page  # noqa: E402
 from cloudmap.visualize.__main__ import main  # noqa: E402
 
 SAMPLE = REPO / "poc" / "inventory" / "sample.cmap.sqlite"
@@ -48,11 +49,12 @@ def problems(m, p) -> list[str]:
     return bad
 
 
-def add_rows(p):
-    """Rows of the shapes listed above, written into a copy of the sample."""
-    def row(rtype, pid, cfg, name=None, arn=None, supp=None):
-        return {"uid": f"{rtype}|aws|{ACCT}|{REGION}|{pid}", "tenant_id": org, "partition": "aws", "account_id": ACCT, "org_id": org,
-                "region": REGION, "resource_type": rtype, "id_parts": "[]", "primary_id": pid, "arn": arn, "name": name,
+def add_rows(p, recorded=None):
+    """Rows of the shapes listed above, written into a copy of the sample. `recorded`: also a queue of the Tier B shape whose
+    policy names an outside account and a role of ours, with (True) or without (False) the relations a scanner records for it."""
+    def row(rtype, pid, cfg, name=None, arn=None, supp=None, acct=ACCT, region=REGION):
+        return {"uid": f"{rtype}|aws|{acct}|{region}|{pid}", "tenant_id": org, "partition": "aws", "account_id": acct, "org_id": org,
+                "region": region, "resource_type": rtype, "id_parts": "[]", "primary_id": pid, "arn": arn, "name": name,
                 "capture_status": "recorded", "discovered_by": "[]", "configuration": None if cfg is None else json.dumps(cfg),
                 "supplementary": json.dumps(supp or {}), "captured_at": "2026-12-20T00:00:00Z", "config_sha256": "0" * 64,
                 "stable_sha256": "0" * 64}
@@ -65,10 +67,33 @@ def add_rows(p):
     rows += [row("AWS::SQS::Queue", q_arn, {"QueueArn": q_arn, "Policy": json.dumps(everyone)}, "open-queue", q_arn),
              row("AWS::Foo::Bar", "odd-1", {"x": [None, {"y": 1}], "Arn": None}, HOSTILE),
              row("AWS::SNS::Topic", "no-settings", None, "no-settings"),
-             row("sweep::lambda::function", "seen-1", None, "seen-1")]
+             row("sweep::lambda::function", "seen-1", None, "seen-1"),
+             # ACLs on (ObjectWriter), Block Public Access off in account 222200000007: everyone may list, a stranger may write,
+             # CloudFront writes its logs
+             row("AWS::S3::Bucket", "acl-open", {"Name": "acl-open"}, "acl-open", "arn:aws:s3:::acl-open", acct="222200000007", region="global",
+                 supp={"s3:GetBucketAcl": {"status": "ok", "value": {"Owner": {"ID": "a" * 64}, "Grants": [
+                           {"Grantee": {"Type": "CanonicalUser", "ID": "a" * 64}, "Permission": "FULL_CONTROL"},
+                           {"Grantee": {"Type": "Group", "URI": "http://acs.amazonaws.com/groups/global/AllUsers"}, "Permission": "READ"},
+                           {"Grantee": {"Type": "CanonicalUser", "ID": "c" * 64}, "Permission": "WRITE"},
+                           {"Grantee": {"Type": "CanonicalUser", "ID": "c4c1ede66af53448b93c283ce9448c4ba468c9432aa01d700d3878632f77d2d0"},
+                            "Permission": "FULL_CONTROL"}]}},
+                       "s3:GetBucketOwnershipControls": {"status": "ok", "value": {"OwnershipControls": {"Rules": [{"ObjectOwnership": "ObjectWriter"}]}}},
+                       "s3:GetPublicAccessBlock": {"status": "absent"}})]
+    if recorded is not None:
+        p_arn, out, app = f"arn:aws:sqs:{REGION}:{ACCT}:partner-queue", "777766665555", f"AWS::IAM::Role|aws|{ACCT}|global|app-role"
+        names = [{"Effect": "Allow", "Principal": {"AWS": who}, "Action": "sqs:SendMessage"} for who in (f"arn:aws:iam::{out}:root",
+                                                                                                         f"arn:aws:iam::{ACCT}:role/app-role")]
+        rows.append(row("AWS::SQS::Queue", p_arn, {"GetQueueAttributes": {"Attributes": {"QueueArn": p_arn, "Policy": json.dumps(
+            {"Version": "2012-10-17", "Statement": names})}}}, "partner-queue", p_arn))
+        if recorded:
+            ph = row("AWS::Account", out, None, out) | {"uid": f"AWS::Account|aws|{out}|global|{out}", "account_id": out, "region": "global",
+                                                          "capture_status": "referenced_only", "placeholder_reason": "outside_org"}
+            con.execute(f"INSERT INTO resource ({', '.join(ph)}) VALUES ({', '.join('?' * len(ph))})", list(ph.values()))
+            con.executemany("INSERT INTO edge VALUES (?, 'grants_access', ?, 'api', 'definite', 'in_inventory', 0, 'dst', ?)",
+                            [(src, rows[-1]["uid"], json.dumps({"actions": ["sqs:SendMessage"], "via": "queue_policy"})) for src in (ph["uid"], app)])
     for r in rows:
         con.execute(f"INSERT INTO resource ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", list(r.values()))
-    con.executemany("INSERT INTO attr VALUES (?, 'layer', 'detail')", [(r["uid"],) for r in rows if r["resource_type"] != "AWS::Foo::Bar"])
+    con.executemany("INSERT INTO attr VALUES (?, 'layer', 'detail')", [(r["uid"],) for r in rows if r["resource_type"] not in ("AWS::Foo::Bar", "AWS::S3::Bucket")])
     cols = [d[0] for d in con.execute("SELECT * FROM resource LIMIT 0").description]
     twin = dict(zip(cols, role)) | {"uid": role[0].replace("AWS::IAM::Role", "AWS::IAM::ServiceLinkedRole"),
                                     "resource_type": "AWS::IAM::ServiceLinkedRole"}
@@ -77,6 +102,18 @@ def add_rows(p):
     con.commit()
     con.close()
     return q_arn
+
+
+def edited(tmp, name, *sql):
+    """A copy of the sample changed by (statement, args) pairs: data of a newer or an older scanner."""
+    p = tmp / name
+    shutil.copyfile(SAMPLE, p)
+    con = sqlite3.connect(p)
+    for q, args in sql:
+        con.execute(q, args)
+    con.commit()
+    con.close()
+    return p
 
 
 class VisualizeTest(unittest.TestCase):
@@ -95,6 +132,7 @@ class VisualizeTest(unittest.TestCase):
         m = model.build(SAMPLE)
         self.assertEqual(problems(m, SAMPLE), [])
         self.assertTrue(m["findings"] and m["paths"] and m["coverage"])
+        self.assertIn("did not ask for bucket access lists", json.dumps(m["coverage"]), "an older scan never asked: say so")
 
     def test_odd_rows_hold_together(self):
         m = model.build(self.odd)
@@ -103,6 +141,103 @@ class VisualizeTest(unittest.TestCase):
         self.assertNotIn("detail", q["layers"], "a detail row that lets everyone in is no noise")
         self.assertTrue(any(e["to"] == q["id"] and (e.get("gate") or {}).get("text") == "open to everyone" for e in m["edges"]))
         self.assertTrue(any(n["type"] == "unread" for n in m["nodes"]), "what was seen but not read has its own token")
+        b = next(n for n in m["nodes"] if n["name"] == "acl-open")
+        self.assertTrue(any(e["to"] == b["id"] and e["label"] == "an access list for everyone: READ" and e["gate"]["text"] == "open to everyone"
+                            for e in m["edges"]))
+        self.assertEqual({f["check"] for f in m["findings"] if f["node"] == b["id"] or "acl-open" in f["title"]}, {"CM-EXP", "CM-EXT"})
+        self.assertIn("CloudFront log delivery: FULL_CONTROL", b["attrs"]["access list"])
+        self.assertEqual([r["attrs"]["identifier"] for r in m["globe"]["regions"] if "canonical user id" in r["attrs"].get("type", "")],
+                         ["c" * 64], "AWS's own log delivery is no stranger")
+        self.assertEqual(catalog.ACL_ACTIONS, scan_policy.ACL_ACTIONS, "the map reads an access list as the scanner does")
+        self.assertNotIn("bucket access lists", json.dumps(m["coverage"]))
+
+    def test_grant_with_no_actions_reads_as_everything(self):
+        """A scanner older than not_actions kept actions [] for a NotAction grant: with the policy withheld it is everything."""
+        b = "AWS::S3::Bucket|aws|222200000004|us-east-1|artifacts"
+        p = edited(self.tmp, "notaction.cmap.sqlite",
+                   ("UPDATE edge SET props = json_set(props, '$.actions', json('[]')) WHERE rel = 'grants_access' AND dst_uid = ?", (b,)),
+                   ("UPDATE resource SET supplementary = json_set(supplementary, '$.\"s3:GetBucketPolicy\".value.Policy', ?) WHERE uid = ?",
+                    ("cmap:redacted:v1:secret:hmac-sha256:k:" + "0" * 32 + ":len=1k:rule=x", b)))
+        grant = next(e for e in model.build(p)["edges"] if e["kind"] == "grant" and e["to"] == b)
+        self.assertEqual((grant["label"], grant.get("gate")), ("resource policy: *", {"state": "fail", "text": "write access"}))
+
+    def test_a_deny_that_spares_an_action_leaves_the_grant_live(self):
+        """The sample's partner grant is dormant behind the perimeter's Deny of s3:*. Behind a Deny that spares an action the
+        grant covers (NotAction), the partner still gets in from anywhere: nothing is dormant, and a Deny for outsiders stops nothing."""
+        b = "AWS::S3::Bucket|aws|222200000004|us-east-1|artifacts"
+        with sqlite3.connect(f"file:{SAMPLE}?mode=ro&immutable=1", uri=True) as c:
+            policy = json.loads(c.execute("SELECT supplementary FROM resource WHERE uid = ?", (b,)).fetchone()[0])["s3:GetBucketPolicy"]["value"]["Policy"]
+        self.assertEqual([f["id"] for f in model.build(SAMPLE)["findings"] if f["id"].startswith("CM-EPR-013")], ["CM-EPR-013"])
+        outsiders = {"StringNotEquals": {"aws:PrincipalOrgID": "o-a1b2c3d4e5"}}
+        for i, (grant, spared, cond) in enumerate([("s3:*", "s3:GetObject", None), ("s3:*Object", "s3:Get*", None), ("s3:*", "s3:GetObject", outsiders)]):
+            doc = json.loads(policy)
+            partner, deny = doc["Statement"][1:]             # PartnerDeploy and the NetworkPerimeter Deny
+            partner["Action"] = grant
+            del deny["Action"]
+            deny["NotAction"] = spared
+            deny["Condition"] = cond or deny["Condition"]
+            p = edited(self.tmp, f"spared{i}.cmap.sqlite",
+                       ("UPDATE resource SET supplementary = json_set(supplementary, '$.\"s3:GetBucketPolicy\".value.Policy', ?) WHERE uid = ?",
+                        (json.dumps(doc), b)),
+                       ("UPDATE edge SET props = json_set(props, '$.actions', json(?)) WHERE rel = 'grants_access' AND dst_uid = ?", (json.dumps([grant]), b)))
+            m = model.build(p)
+            self.assertEqual([f["id"] for f in m["findings"] if f["id"].startswith("CM-EPR-013")], [], grant)
+            self.assertEqual({(e.get("gate") or {}).get("text") for e in m["edges"] if e["kind"] == "grant" and e["from"] == "p-999988887777"},
+                             {"write access"}, grant)
+
+    def test_a_trust_that_allows_no_assume_draws_no_line(self):
+        """A trust statement for sts:TagSession only lets nobody assume the role."""
+        role, trusts = f"AWS::IAM::Role|aws|{ACCT}|global|ci-deploy", {"777766665555": "sts:TagSession", "666655554444": "sts:AssumeRole"}
+        p = edited(self.tmp, "tag-only.cmap.sqlite", *[
+            ("UPDATE resource SET configuration = json_insert(configuration, '$.AssumeRolePolicyDocument.Statement[#]', json(?)) WHERE uid = ?",
+             (json.dumps({"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{a}:root"}, "Action": act}), role)) for a, act in trusts.items()])
+        self.assertEqual({r["id"] for r in model.build(p)["globe"]["regions"]} & {f"p-{a}" for a in trusts}, {"p-666655554444"})
+
+    def test_a_relation_the_scanner_recorded_is_drawn_once(self):
+        for recorded in (False, True):
+            p = self.tmp / f"partner-{recorded}.cmap.sqlite"
+            shutil.copyfile(SAMPLE, p)
+            add_rows(p, recorded)
+            m = model.build(p)
+            self.assertEqual(problems(m, p), [])
+            q = next(n["id"] for n in m["nodes"] if n.get("name") == "partner-queue")
+            grants = sorted(e["from"] for e in m["edges"] if e["kind"] == "grant" and e["to"] == q)
+            # an older inventory: the map reads the policy for the outsider; a newer one: the scanner's relations, the outsider once
+            self.assertEqual(grants, sorted(["p-777766665555"] + [f"AWS::IAM::Role|aws|{ACCT}|global|app-role"] * recorded))
+
+    def test_listener_rules_and_address_targets(self):
+        """A rule the listener holds is not 'seen but not read'; an address held by an interface without an instance is a line
+        to the VPC that lists the interface, never a hop on a path."""
+        p = self.tmp / "rules.cmap.sqlite"
+        shutil.copyfile(SAMPLE, p)
+        con = sqlite3.connect(p)
+        ln, lb = con.execute("SELECT l.uid, b.uid FROM resource l JOIN resource b ON b.resource_type = "
+                             "'AWS::ElasticLoadBalancingV2::LoadBalancer' WHERE l.resource_type = 'AWS::ElasticLoadBalancingV2::Listener'").fetchone()
+        rule = ln.split("|")[-1].replace(":listener/", ":listener-rule/") + "/9f8e7d6c5b4a3210"
+        cols = [d[0] for d in con.execute("SELECT * FROM resource LIMIT 0").description]
+        base = dict(zip(cols, con.execute("SELECT * FROM resource WHERE uid = ?", (lb,)).fetchone()))
+        for rtype, pid in (("sweep::elasticloadbalancing::listener-rule/app", rule), ("AWS::EC2::NetworkInterface", "eni-0b1c")):
+            r = base | {"uid": f"{rtype}|aws|{ACCT}|{REGION}|{pid}", "resource_type": rtype, "primary_id": pid, "arn": None, "name": pid,
+                        "supplementary": "{}", "configuration": None if rtype.startswith("sweep") else json.dumps({"VpcId": base["vpc_id"]
+                        if "vpc_id" in base else json.loads(base["configuration"])["VpcId"]})}
+            con.execute(f"INSERT INTO resource ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", list(r.values()))
+        con.execute("INSERT INTO attr VALUES (?, 'layer', 'detail')", (f"sweep::elasticloadbalancing::listener-rule/app|aws|{ACCT}|{REGION}|{rule}",))
+        tg = con.execute("SELECT uid FROM resource WHERE resource_type = 'AWS::ElasticLoadBalancingV2::TargetGroup'").fetchone()[0]
+        con.execute("INSERT INTO edge VALUES (?, 'targets', ?, 'inferred', 'definite', 'in_inventory', 0, 'src', '{}')",
+                    (tg, f"AWS::EC2::NetworkInterface|aws|{ACCT}|{REGION}|eni-0b1c"))
+        con.commit()
+        m = model.build(p)
+        self.assertEqual(problems(m, p), [])
+        self.assertTrue(any(n["type"] == "unread" for n in m["nodes"]), "an old inventory: the rule was not read")
+        self.assertTrue(any(c["reason"] == "not asked" and "rules of 1 listener" in c["detail"] for c in m["coverage"]))
+        self.assertEqual(sorted(q["id"] for q in m["paths"]), sorted(q["id"] for q in model.build(SAMPLE)["paths"]))
+        con.execute("UPDATE resource SET supplementary = ? WHERE uid = ?",
+                    (json.dumps({"elbv2:DescribeRules": {"status": "ok", "value": {"Rules": [{"RuleArn": rule}]}}}), ln))
+        con.commit()
+        con.close()
+        m = model.build(p)
+        self.assertFalse(any(n["type"] == "unread" for n in m["nodes"]), "the listener holds the rule")
+        self.assertFalse(any("rules of" in c["detail"] for c in m["coverage"]))
 
     def test_page_is_the_same_twice_and_keeps_the_data_in_its_block(self):
         m = model.build(self.odd)
@@ -115,6 +250,120 @@ class VisualizeTest(unittest.TestCase):
         script = re.search(r"<script>(.*)</script>", html, re.S)[1]
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         self.assertIn(f"script-src 'sha256-{digest}'", html)
+
+    def test_kms_grants_asked_or_not(self):
+        """An older scan never asked for KMS grants and keeps saying so; a scan that did draws them."""
+        def not_asked(m):
+            return next(c["detail"] for c in m["coverage"] if c["reason"] == "not asked" and "bucket access lists" in c["detail"])
+        self.assertIn("KMS grants", not_asked(model.build(SAMPLE)))
+        p = self.tmp / "grants.cmap.sqlite"
+        shutil.copyfile(SAMPLE, p)
+        con = sqlite3.connect(p)
+        key, outsider = con.execute("SELECT uid FROM resource WHERE resource_type = 'AWS::KMS::Key' ORDER BY uid").fetchone()[0], "999988887777"
+        con.execute("UPDATE resource SET supplementary = json_set(supplementary, '$.\"kms:ListGrants\"', json(?)) WHERE resource_type = 'AWS::KMS::Key'",
+                    (json.dumps({"status": "ok", "value": {"Grants": [{"GrantId": "g1", "GranteePrincipal": f"arn:aws:iam::{outsider}:role/etl",
+                                                                       "Operations": ["Decrypt"]}]}}),))
+        con.execute("INSERT INTO edge VALUES (?, 'grants_access', ?, 'api', 'definite', 'in_inventory', 1, 'dst', ?)",
+                    (f"AWS::Account|aws|{outsider}|global|{outsider}", key, json.dumps({"via": "kms_grant", "actions": ["kms:Decrypt"]})))
+        con.commit()
+        con.close()
+        m = model.build(p)
+        self.assertEqual(problems(m, p), [])
+        self.assertNotIn("KMS grants", not_asked(m))
+        self.assertTrue(any(e["to"] == key and e.get("label") == "KMS grant: Decrypt" for e in m["edges"]))
+
+    def test_one_relation_for_several_ways_in(self):
+        """The scanner merges what a key policy and a KMS grant, or a bucket policy and an access list, give one party into one
+        relation: its line shows every action, and a condition only when each way in asks one."""
+        out, logs = "999988887777", "222200000001"
+        key, trail = (f"AWS::KMS::Key|aws|{k}" for k in ("222200000004|us-east-1|1495944f-8f93-4865-8dbd-5d2dde11faae",
+                                                          "222200000001|us-east-1|85259d77-56e1-452e-8a5e-4b8ea208d1f3"))
+        lake, artifacts = (f"AWS::S3::Bucket|aws|222200000004|us-east-1|{b}" for b in ("datalake", "artifacts"))
+        supp = "UPDATE resource SET supplementary = json_set(supplementary, ?, json(?)) WHERE uid = ?"
+
+        def answer(value, status="ok"):
+            return json.dumps({"status": status, "value": value})
+
+        def policy(who, action, cond):
+            return answer({"Policy": json.dumps({"Statement": [{"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{who}:root"},
+                                                                 "Action": action, "Condition": {"StringEquals": cond}}]})})
+
+        def grant(ops, **kw):
+            return answer({"Grants": [{"GrantId": "g", "GranteePrincipal": f"arn:aws:iam::{out}:role/etl", "Operations": ops, **kw}]})
+
+        def relation(src, dst, **props):
+            return "INSERT INTO edge VALUES (?, 'grants_access', ?, 'api', 'definite', 'in_inventory', 1, 'dst', ?)", (src, dst, json.dumps(props))
+        writer = answer({"OwnershipControls": {"Rules": [{"ObjectOwnership": "ObjectWriter"}]}})
+        tenant = {"EncryptionContextEquals": {"tenant": "acme"}}
+        p = edited(self.tmp, "merged.cmap.sqlite",
+                   # the key policy lets the outsider decrypt through S3 only; a grant lets its role decrypt with no condition
+                   (supp, ('$."kms:GetKeyPolicy"', policy(out, "kms:Decrypt", {"kms:ViaService": "s3.us-east-1.amazonaws.com"}), key)),
+                   (supp, ('$."kms:ListGrants"', grant(["Decrypt", "GenerateDataKey"]), key)),
+                   relation(f"AWS::Account|aws|{out}|global|{out}", key, via="key_policy", actions=["kms:Decrypt", "kms:GenerateDataKey"], grant_id="g"),
+                   # a grant that holds for one encryption context only
+                   (supp, ('$."kms:ListGrants"', grant(["Decrypt"], Constraints=tenant), trail)),
+                   relation(f"AWS::Account|aws|{out}|global|{out}", trail, via="kms_grant", actions=["kms:Decrypt"], grant_id="g", constraints=tenant),
+                   # the bucket policy lets log-archive read with a tag; the access list lets it list and write (it owns its own buckets)
+                   (supp, ('$."s3:GetBucketPolicy"', policy(logs, "s3:GetObject", {"aws:PrincipalTag/team": "audit"}), lake)),
+                   (supp, ('$."s3:GetBucketOwnershipControls"', writer, lake)),
+                   (supp, ('$."s3:GetBucketAcl"', answer({"Owner": {"ID": "d" * 64}, "Grants": [{"Grantee": {"ID": "e" * 64}, "Permission": x}
+                                                                                                for x in ("READ", "WRITE")]}), lake)),
+                   (supp, ('$."s3:GetBucketAcl"', answer({"Owner": {"ID": "e" * 64}, "Grants": []}), f"AWS::S3::Bucket|aws|{logs}|us-east-1|org-trail-logs")),
+                   relation(f"AWS::Organizations::Account|aws|111100000000|global|{logs}", lake, via="bucket_policy",
+                            actions=["s3:GetObject", "s3:ListBucket", "s3:PutObject"], permissions=["READ", "WRITE"]),
+                   # an access list that could not be read, under IgnorePublicAcls: it can still let another account in
+                   (supp, ('$."s3:GetBucketOwnershipControls"', writer, artifacts)),
+                   (supp, ('$."s3:GetBucketAcl"', json.dumps({"status": "denied", "error_code": "AccessDenied"}), artifacts)))
+        m = model.build(p)
+        self.assertEqual(problems(m, p), [])
+        self.assertEqual({e["to"]: e["label"] for e in m["edges"] if e["kind"] == "grant" and e["to"] in (key, trail, lake) and e["from"] in (f"p-{out}", logs)},
+                         {key: "resource policy: Decrypt + GenerateDataKey", trail: "KMS grant: Decrypt if kms:EncryptionContext:tenant",
+                          lake: "resource policy: Get + ListBucket + Put"})
+        self.assertNotIn("GrantId", next(n for n in m["nodes"] if n["id"] == key)["attrs"], "a grant is a line, no setting of the key")
+        acl = {n["name"]: n["attrs"].get("access list") for n in m["nodes"] if n["type"] == "s3-bucket"}
+        self.assertEqual((acl["datalake"], acl["artifacts"]), ("log-archive: READ + WRITE", "in use, not read"))
+
+    def test_permission_set_customer_managed_policy(self):
+        """An inventory from before the scanner asked keeps saying so; a newer one finds the policy in the account."""
+        said = "the customer managed policies of permission sets"
+        self.assertIn(said, json.dumps(model.build(SAMPLE)["coverage"]))
+        p = self.tmp / "cmp.cmap.sqlite"
+        shutil.copyfile(SAMPLE, p)
+        con = sqlite3.connect(p)
+        uid, supp = con.execute("SELECT uid, supplementary FROM resource WHERE resource_type = 'AWS::SSO::PermissionSet'").fetchone()
+        refs = {"CustomerManagedPolicyReferences": [{"Name": "corp-admin", "Path": "/corp/"}]}
+        supp = json.loads(supp) | {"sso-admin:ListManagedPoliciesInPermissionSet": {"status": "ok", "value": {"AttachedManagedPolicies": []}},
+                                   "sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet": {"status": "ok", "value": refs}}
+        con.execute("UPDATE resource SET supplementary = ? WHERE uid = ?", (json.dumps(supp), uid))
+        con.execute("DELETE FROM edge WHERE rel = 'provisions' AND dst_uid LIKE ?", (f"AWS::IAM::Role|aws|{ACCT}|%",))  # role not read
+        arn = f"arn:aws:iam::{ACCT}:policy/corp/corp-admin"
+        doc = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}
+        row = dict(zip([d[0] for d in con.execute("SELECT * FROM resource LIMIT 0").description],
+                       con.execute("SELECT * FROM resource WHERE uid = ?", (uid,)).fetchone()))
+        row |= {"uid": f"AWS::IAM::ManagedPolicy|aws|{ACCT}|global|{arn}", "account_id": ACCT, "region": "global", "arn": arn,
+                "resource_type": "AWS::IAM::ManagedPolicy", "primary_id": arn, "name": "corp-admin", "supplementary": "{}",
+                "configuration": json.dumps({"Arn": arn, "PolicyName": "corp-admin", "Path": "/corp/",
+                                             "PolicyVersionList": [{"IsDefaultVersion": True, "Document": doc}]})}
+        con.execute(f"INSERT INTO resource ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+        con.commit()
+        con.close()
+        m = model.build(p)
+        self.assertEqual(problems(m, p), [])
+        self.assertNotIn(said, json.dumps(m["coverage"]))
+        ps = next(n for n in m["nodes"] if n["type"] == "permission-set" and n["account"] == ACCT)
+        self.assertEqual((ps["attrs"]["policies"], ps["attrs"]["privilege"].split()[0]), ("corp-admin", "admin"))
+        # a permissions boundary caps what the set gives; one that could not be read is said to be unknown
+        for boundary, privilege in (({"status": "ok", "value": {"PermissionsBoundary": {"ManagedPolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}}},
+                                     "read (read-only actions, by its permissions boundary)"),
+                                    ({"status": "denied", "error_code": "AccessDeniedException"},
+                                     "admin (Allow * on *; its permissions boundary was not read)")):
+            con = sqlite3.connect(p)
+            con.execute("UPDATE resource SET supplementary = json_set(supplementary, '$.\"sso-admin:GetPermissionsBoundaryForPermissionSet\"', "
+                        "json(?)) WHERE uid = ?", (json.dumps(boundary), uid))
+            con.commit()
+            con.close()
+            ps = next(n for n in model.build(p)["nodes"] if n["type"] == "permission-set" and n["account"] == ACCT)
+            self.assertEqual(ps["attrs"]["privilege"], privilege)
 
     def test_cli_writes_the_same_bytes_whatever_the_hash_seed(self):
         out = []

@@ -131,6 +131,90 @@ class CuratedEdges(unittest.TestCase):
         got = {(e.dst_uid, e.evidence_pointer) for e in es}
         self.assertEqual(got, {(key.uid, "/Attributes/KmsMasterKeyId"), (sub.uid, "/Placement/0/SubnetId")})
 
+    def test_listener_rules_and_address_targets(self):
+        """Rules forward too (each target group once, weighted forwards included). An address target is the instance whose
+        interface holds the address in the target group's VPC, else that interface; an address nobody holds gives nothing."""
+        A, RG, V = "222200000005", "us-east-1", "vpc-0a1b2c3d4e5f60718"
+
+        def rec(t, pid, cfg, arn=None, supp=None):
+            return type("Rec", (), dict(uid=f"{t}|aws|{A}|{RG}|{pid}", type=t, account=A, region=RG, provider_id=pid, arn=arn,
+                                        name=pid, tags={}, configuration=cfg, supplementary=supp or {}, res=None))()
+        tg = {n: f"arn:aws:elasticloadbalancing:{RG}:{A}:targetgroup/{n}/0a1b" for n in ("a", "b", "c")}
+        health = {"a": ["10.0.0.5"], "b": ["10.0.0.6"], "c": ["10.9.9.9"]}
+        rules = {"Rules": [
+            {"Priority": "1", "Actions": [{"Type": "forward", "ForwardConfig": {"TargetGroups": [
+                {"TargetGroupArn": tg["a"], "Weight": 80}, {"TargetGroupArn": tg["b"], "Weight": 20}]}}]},
+            {"Priority": "2", "Actions": [{"Type": "authenticate-oidc", "Order": 1}, {"Type": "forward", "Order": 2, "TargetGroupArn": tg["c"]}]},
+            {"Priority": "3", "Actions": [{"Type": "forward", "TargetGroupArn": tg["a"]}]},
+            {"Priority": "default", "IsDefault": True, "Actions": [{"Type": "fixed-response"}]}]}
+        recs = [rec("AWS::ElasticLoadBalancingV2::Listener", "ln", {"DefaultActions": [{"Type": "fixed-response"}]}, "ln",
+                    {"elbv2:DescribeRules": {"status": "ok", "value": rules}}),
+                rec("AWS::EC2::Instance", "i-0a1b2c3d4e5f60718", {"InstanceId": "i-0a1b2c3d4e5f60718"}),
+                rec("AWS::EC2::NetworkInterface", "eni-1", {"VpcId": V, "Attachment": {"InstanceId": "i-0a1b2c3d4e5f60718"},
+                                                            "PrivateIpAddresses": [{"PrivateIpAddress": "10.0.0.4"}, {"PrivateIpAddress": "10.0.0.5"}]}),
+                rec("AWS::EC2::NetworkInterface", "eni-2", {"VpcId": V, "PrivateIpAddresses": [{"PrivateIpAddress": "10.0.0.6"}]})]
+        recs += [rec("AWS::ElasticLoadBalancingV2::TargetGroup", n, {"VpcId": V, "TargetType": "ip"}, a, {"elbv2:DescribeTargetHealth": {
+            "status": "ok", "value": {"TargetHealthDescriptions": [{"Target": {"Id": ip, "Port": 8080}} for ip in health[n]]}}})
+                 for n, a in tg.items()]
+        got = {(e.src_uid.split("|")[-1], e.rel, e.dst_uid.split("|")[-1]): e for e in NetworkExtractor()._lb(ResourceIndex(recs))}
+        self.assertEqual(set(got), {("ln", "forwards_to", "a"), ("ln", "forwards_to", "b"), ("ln", "forwards_to", "c"),
+                                    ("a", "targets", "i-0a1b2c3d4e5f60718"), ("b", "targets", "eni-2")})
+        self.assertEqual(got[("ln", "forwards_to", "c")].evidence_pointer[0][2],
+                         "/supplementary/elbv2:DescribeRules/value/Rules/1/Actions/1/TargetGroupArn")
+        e = got[("a", "targets", "i-0a1b2c3d4e5f60718")]
+        self.assertEqual((e.basis, e.rule_id, e.evidence_pointer[1][0], e.evidence_pointer[1][2]),
+                         ("inferred", "elbv2.ip_target_address", "third", "/configuration/PrivateIpAddresses/1/PrivateIpAddress"))
+
+
+class KmsGrants(unittest.TestCase):
+    def test_grantee_principals_get_grants_access(self):
+        a, out = "222200000004", "999988887777"
+        def rec(rtype, pid, arn=None, supp=None):
+            return RecordView({"uid": f"{rtype}|aws|{a}|us-east-1|{pid}", "resource_type": rtype, "account_id": a, "region": "us-east-1",
+                               "primary_id": pid, "arn": arn, "configuration": {}, "supplementary": supp or {}})
+        role = rec("AWS::IAM::Role", "app", f"arn:aws:iam::{a}:role/app")
+        c = {"EncryptionContextSubset": {"tenant": "cmap:redacted:v1:secret:hmac-sha256:k1:" + "0" * 32 + ":len=8-15:rule=kms.grant_encryption_context"}}
+        grants = [{"GrantId": "g0", "GranteePrincipal": f"arn:aws:iam::{out}:role/etl", "Operations": ["Decrypt", "GenerateDataKey"], "Constraints": c},
+                  {"GrantId": "g1", "GranteePrincipal": role.arn, "Operations": ["Decrypt"]},
+                  {"GrantId": "g2", "GranteePrincipal": "rds.us-east-1.amazonaws.com", "Operations": ["Encrypt"]},      # a service: no relation
+                  {"GrantId": "g3", "GranteeServicePrincipal": "dynamodb.amazonaws.com", "Operations": ["Decrypt"]},
+                  {"GrantId": "g4", "GranteePrincipal": f"arn:aws:iam::{a}:root", "Operations": ["Decrypt"]}]           # own account root
+        key = rec("AWS::KMS::Key", "k1", f"arn:aws:kms:us-east-1:{a}:key/k1", {"kms:ListGrants": {"status": "ok", "value": {"Grants": grants}}})
+        got = {e.src_uid: e for e in PolicyExtractor().extract(ResourceIndex([role, key])) if e.rel == "grants_access"}
+        self.assertEqual(sorted(got), sorted([f"AWS::Account|aws|{out}|global|{out}", role.uid]))
+        e = got[f"AWS::Account|aws|{out}|global|{out}"]
+        self.assertEqual((e.dst_uid, e.certainty, e.props), (key.uid, "conditional", {"via": "kms_grant", "grant_id": "g0",
+                         "actions": ["kms:Decrypt", "kms:GenerateDataKey"], "constraints": c}))
+        self.assertEqual(e.evidence_pointer, [("dst", key.uid, "/supplementary/kms:ListGrants/value/Grants/0")])
+        self.assertEqual((got[role.uid].certainty, got[role.uid].props["actions"]), ("definite", ["kms:Decrypt"]))
+
+    def test_a_key_policy_deny_holds_a_grant_back(self):
+        a, out = "222200000004", "999988887777"
+        deny = {"Sid": "OnlyOrg", "Effect": "Deny", "Principal": "*", "Action": "kms:*", "Condition": {"StringNotEquals": {"aws:PrincipalOrgID": "o-1"}}}
+        grant = {"GrantId": "g0", "GranteePrincipal": f"arn:aws:iam::{out}:role/etl", "Operations": ["Decrypt"]}
+        key = RecordView({"uid": f"AWS::KMS::Key|aws|{a}|us-east-1|k1", "resource_type": "AWS::KMS::Key", "account_id": a, "region": "us-east-1",
+                          "primary_id": "k1", "supplementary": {"kms:GetKeyPolicy": {"status": "ok", "value": {"Policy": {"Statement": [deny]}}},
+                                                                "kms:ListGrants": {"status": "ok", "value": {"Grants": [grant]}}}})
+        (e,) = [e for e in PolicyExtractor().extract(ResourceIndex([key])) if e.rel == "grants_access"]
+        self.assertEqual((e.props["constrained_by"], e.props["satisfiable"], e.certainty), (["OnlyOrg"], "constrained", "conditional"))
+
+
+class SsoReservedRole(unittest.TestCase):
+    def test_a_longer_set_name_is_another_role(self):
+        """AWSReservedSSO_<set>_<suffix>: the set Admin provisions AWSReservedSSO_Admin_<suffix>, not the role of Admin_ReadOnly."""
+        def row(rtype, acct, pid, c, region="global"):
+            return RecordView({"uid": f"{rtype}|aws|{acct}|{region}|{pid}", "resource_type": rtype, "account_id": acct,
+                               "region": region, "primary_id": pid, "configuration": c})
+        rows = []
+        for name, n in (("Admin", "1"), ("Admin_ReadOnly", "2")):
+            ps, role = f"arn:aws:sso:::permissionSet/ssoins-1/ps-{n}", f"AWSReservedSSO_{name}_{n * 16}"
+            rows += [row("AWS::SSO::PermissionSet", "111100000000", ps, {"Name": name, "PermissionSetArn": ps}, "us-east-1"),
+                     row("AWS::SSO::Assignment", "111100000000", n, {"AccountId": "222200000005", "PermissionSetArn": ps}, "us-east-1"),
+                     row("AWS::IAM::Role", "222200000005", role, {"RoleName": role, "Path": "/aws-reserved/sso.amazonaws.com/"})]
+        got = sorted((e.src_uid[-1], e.dst_uid.rsplit("|", 1)[1]) for e in SsoExtractor().extract(ResourceIndex(rows))
+                     if e.rel == "provisions")
+        self.assertEqual(got, [("1", "AWSReservedSSO_Admin_" + "1" * 16), ("2", "AWSReservedSSO_Admin_ReadOnly_" + "2" * 16)])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

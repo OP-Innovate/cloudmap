@@ -100,6 +100,14 @@ def vendor_by_range(cidr: str | None):
 NO_SERVER = {"AWS::Lambda::Function", "AWS::EC2::LaunchTemplate", "AWS::AutoScaling::LaunchConfiguration", "AWS::CodeBuild::Project"}
 PROTO = {"-1": "all", "1": "icmp", "4": "ipip", "6": "tcp", "17": "udp", "47": "gre", "50": "esp", "51": "ah", "58": "icmpv6"}
 WEB = {"80/tcp", "443/tcp", "icmp", "icmpv6"}      # ports that are meant for everyone, and ping
+# S3 bucket access lists: the groups that make a bucket public, and the IAM action each ACL permission stands for
+ACL_GROUPS = {"http://acs.amazonaws.com/groups/global/AllUsers": "everyone",
+              "http://acs.amazonaws.com/groups/global/AuthenticatedUsers": "any AWS account"}
+# AWS's own accounts that an access list names by canonical user id: CloudFront standard logging (CloudFront developer guide)
+# shortcut: the id outside the China Regions only; add another from the service's own guide when a scan shows one
+AWS_CANONICAL_IDS = {"c4c1ede66af53448b93c283ce9448c4ba468c9432aa01d700d3878632f77d2d0": "CloudFront log delivery"}
+ACL_ACTIONS = {"READ": ["s3:ListBucket"], "WRITE": ["s3:PutObject"], "READ_ACP": ["s3:GetBucketAcl"], "WRITE_ACP": ["s3:PutBucketAcl"]}
+ACL_ACTIONS["FULL_CONTROL"] = sorted(a for v in ACL_ACTIONS.values() for a in v)
 # ------------------------------------------------------------------ AWS managed policies (public docs)
 PRIV_W = {"admin": 3, "write": 2, "read": 1, "unknown": 1, "none": 0}
 READ = re.compile(r"([a-z0-9*-]+:)?(get|list|describe|batchget|search|lookup|view|head|query|scan|select|receive|decrypt)|restore$", re.I)

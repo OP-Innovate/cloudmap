@@ -1,9 +1,9 @@
 """The outside world: principals, accounts and addresses that are not in the inventory become outside-party nodes
 (build_sample placeholders, capture_status referenced_only):
 
-  AWS::Account|aws|<acct>|global|<acct>          reason outside_org (or other_account_unscanned)
-  AWS::ServicePrincipal|aws|aws|global|<svc>     reason service_principal
-  cloudmap::IPAddress|aws|<region>|<ip>          reason dangling (an AWS-owned address no scanned resource holds)
+  AWS::Account|<partition>|<acct>|global|<acct>          reason outside_org (or other_account_unscanned)
+  AWS::ServicePrincipal|<partition>|aws|global|<svc>     reason service_principal
+  cloudmap::IPAddress|<partition>|aws|<region>|<ip>      reason dangling (an AWS-owned address no scanned resource holds)
 
 `placeholders(index)` returns every such node referenced by the curated extractors (policy edges + DNS), named
 from an optional registry ({account id: name}, e.g. from cloudmap.toml). `extract(index)` emits dns_points_to for
@@ -89,7 +89,7 @@ class OutsideExtractor:
                     continue
                 region = hit[1] if hit[1] not in ("GLOBAL", None) else G
                 ph = placeholder("cloudmap::IPAddress", "aws", region, v, "dangling",
-                                 name=f"{v} (no EIP/ENI in {n_accts}/{n_accts} accounts)")
+                                 name=f"{v} (no EIP/ENI in {n_accts}/{n_accts} accounts)", part=ix.partition)
                 out.append((edge(r.uid, "dns_points_to", ph["uid"], f"/ResourceRecords/{i}/Value",
                                  {"ip": v, "range": f"{hit[2]} ({hit[1]})", "searched": f"{n_accts}/{n_accts} accounts, {len(regions)} regions"},
                                  basis="inferred", rule_id="dns.a_record_unowned_cloud_ip", dst_class="dangling"), ph))
@@ -121,9 +121,9 @@ class OutsideExtractor:
                 else:
                     reason = "other_account_unscanned"
                 reason = hint or reason
-                ph = placeholder(rtype, acct, region, pid, reason, name=self.registry.get(pid))
+                ph = placeholder(rtype, acct, region, pid, reason, name=self.registry.get(pid), part=_p)
                 ph["dst_class"] = REASON_CLASS.get(reason, reason)
-                assert ph["uid"] == uid or mkuid(rtype, acct, region, pid) == uid
+                assert ph["uid"] == uid or mkuid(rtype, acct, region, pid, part=_p) == uid
                 out[uid] = ph
         return [out[k] for k in sorted(out)]
 

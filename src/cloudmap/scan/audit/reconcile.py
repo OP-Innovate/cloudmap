@@ -13,6 +13,7 @@ from collections import defaultdict
 
 from ..collectors.base import make_gap
 from ..discovery.evidence import type_key
+from ..edges._common import supp
 
 SOURCE = {"tagging": "tagging_api", "resourceexplorer": "resource_explorer", "config": "config", "cloudcontrol": "cloud_control",
           "cost": "cost_explorer"}
@@ -66,6 +67,8 @@ def match(scan) -> dict:
             exact.setdefault((r.account, k), r)
         for k in {_tail(r.arn), _tail(r.provider_id)} - {None}:
             tails[(r.account, k)].append(r)
+        for rl in (supp(r, "elbv2:DescribeRules") or {}).get("Rules") or []:     # a listener's rules are read with it, not as rows
+            exact.setdefault((r.account, rl.get("RuleArn")), r)
     by_name = {(getattr(c, "name", None) or c.service): c for c in scan.collectors}
     ran: dict[tuple, set] = defaultdict(set)
     for (acct, region, coll, _t), a in scan.attempts.items():

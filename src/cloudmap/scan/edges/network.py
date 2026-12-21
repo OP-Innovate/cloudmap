@@ -226,29 +226,42 @@ class NetworkExtractor:
 
     # ---------------------------------------------------------- load balancing, firewall
     def _lb(self, ix):
+        rules = "elbv2:DescribeRules"
         for r in ix.by_type("AWS::ElasticLoadBalancingV2::Listener"):
             c = cfg(r)
             lb = ix.by_arn(c.get("LoadBalancerArn")) if c.get("LoadBalancerArn") else None
             if lb:
                 yield edge(r.uid, "listener_of", lb.uid, "/LoadBalancerArn")
             seen = set()
-            for i, a in enumerate(c.get("DefaultActions") or []):
-                cands = [(f"/DefaultActions/{i}/TargetGroupArn", a.get("TargetGroupArn"))]
-                cands += [(f"/DefaultActions/{i}/ForwardConfig/TargetGroups/{j}/TargetGroupArn", tg.get("TargetGroupArn"))
+            acts = [(f"/configuration/DefaultActions/{i}", a) for i, a in enumerate(c.get("DefaultActions") or [])]
+            acts += [(supp_ptr(rules, f"/Rules/{i}/Actions/{j}"), a) for i, x in enumerate((supp(r, rules) or {}).get("Rules") or [])
+                     for j, a in enumerate(x.get("Actions") or [])]
+            for base, a in acts:
+                cands = [(f"{base}/TargetGroupArn", a.get("TargetGroupArn"))]
+                cands += [(f"{base}/ForwardConfig/TargetGroups/{j}/TargetGroupArn", tg.get("TargetGroupArn"))
                           for j, tg in enumerate((a.get("ForwardConfig") or {}).get("TargetGroups") or [])]
                 for p, ta in cands:
                     tg = ix.by_arn(ta) if ta else None
                     if tg and tg.uid not in seen:
                         seen.add(tg.uid)
-                        yield edge(r.uid, "forwards_to", tg.uid, p)
+                        yield edge(r.uid, "forwards_to", tg.uid, [("src", r.uid, p)])
+        # an "ip" target names an address only: the network interface holding it in the target group's VPC
+        # shortcut: IPv4 private addresses only (no IPv6, no delegated prefixes); add them when such a target group shows up
+        hold = {(cfg(n).get("VpcId"), a.get("PrivateIpAddress")): (n, f"/configuration/PrivateIpAddresses/{k}/PrivateIpAddress")
+                for n in ix.by_type("AWS::EC2::NetworkInterface") for k, a in enumerate(cfg(n).get("PrivateIpAddresses") or [])}
         for r in ix.by_type("AWS::ElasticLoadBalancingV2::TargetGroup"):
             role = "elbv2:DescribeTargetHealth"
             for i, d in enumerate((supp(r, role) or {}).get("TargetHealthDescriptions") or []):
                 tid = (d.get("Target") or {}).get("Id")
+                ev, kw = [("src", r.uid, supp_ptr(role, f"/TargetHealthDescriptions/{i}/Target/Id"))], {}
                 t = ix.by_arn(tid) if tid and tid.startswith("arn:") else find(ix, "AWS::EC2::Instance", tid, r.account, r.region)
+                if t is None and (cfg(r).get("VpcId"), tid) in hold:
+                    n, p = hold[(cfg(r).get("VpcId"), tid)]
+                    t = find(ix, "AWS::EC2::Instance", (cfg(n).get("Attachment") or {}).get("InstanceId"), n.account, n.region) or n
+                    ev.append(("dst" if t is n else "third", n.uid, p))
+                    kw = {"basis": "inferred", "rule_id": "elbv2.ip_target_address"}
                 if t:
-                    yield edge(r.uid, "targets", t.uid, [("src", r.uid, supp_ptr(role, f"/TargetHealthDescriptions/{i}/Target/Id"))],
-                               {"port": (d.get("Target") or {}).get("Port")})
+                    yield edge(r.uid, "targets", t.uid, ev, {"port": (d.get("Target") or {}).get("Port")}, **kw)
         for r in ix.by_type("AWS::NetworkFirewall::Firewall"):
             pa = cfg(r).get("FirewallPolicyArn")
             p = ix.by_arn(pa) if pa else None

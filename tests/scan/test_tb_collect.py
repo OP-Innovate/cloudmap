@@ -1,4 +1,4 @@
-"""Tier B collection against a small moto estate (in-process mock_aws, fake credentials): SQS + SNS + DynamoDB
+"""Tier B collection against a small moto estate (in-process mock_aws, fake credentials): SQS + SNS + DynamoDB + ECR
 come back as resources with their full attributes, through collectors built from botocore models only.
 Also: precedence (exclude_types / exclude_services), selection (explicit / evidence / long-tail slice),
 region availability, override-declared sensitive pointers, and the allowlist."""
@@ -20,6 +20,8 @@ ACCT, R = "123456789012", "us-east-1"
 POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "fromTopic", "Effect": "Allow", "Principal": {"Service": "sns.amazonaws.com"},
                                                   "Action": "sqs:SendMessage", "Resource": f"arn:aws:sqs:{R}:{ACCT}:orders",
                                                   "Condition": {"ArnEquals": {"aws:SourceArn": f"arn:aws:sns:{R}:{ACCT}:alerts"}}}]}
+ECR_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "pull", "Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::210987654321:root"},
+                                                      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]}]}
 
 
 def build_estate():
@@ -39,6 +41,9 @@ def build_estate():
                      AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST",
                      Tags=[{"Key": "env", "Value": "prod"}])
     ddb.update_time_to_live(TableName="users", TimeToLiveSpecification={"Enabled": True, "AttributeName": "ttl"})
+    ecr = boto3.client("ecr", region_name=R)
+    ecr.create_repository(repositoryName="img")
+    ecr.set_repository_policy(repositoryName="img", policyText=json.dumps(ECR_POLICY))
     return dict(topic=topic, dlq_arn=dlq_arn)
 
 
@@ -49,7 +54,7 @@ class Collect(unittest.TestCase):
         cls.mock.start()
         cls.estate = build_estate()
         cls.session = G.make_session()
-        cls.cols = {c.service: c for c in C.build_collectors(["sqs", "sns", "dynamodb"], session=cls.session)}
+        cls.cols = {c.service: c for c in C.build_collectors(["sqs", "sns", "dynamodb", "ecr"], session=cls.session)}
         cls.clients = {}
         cls.ctx = C.SimpleCtx(ACCT, R)
         cls.logs = {}
@@ -127,6 +132,10 @@ class Collect(unittest.TestCase):
             self.assertIn(st, ("error", "unavailable", "invalid", "not_found", "denied", "skipped", "not_applicable"), op)
         ops = {c.op for c, _ in self.logs["dynamodb"]}
         self.assertFalse(ops & {"Scan", "Query", "GetItem", "BatchGetItem"})
+
+    def test_ecr_repository_policy(self):
+        repo = self.by_type["AWS::ECR::Repository"][0]
+        self.assertEqual(json.loads(repo.configuration["GetRepositoryPolicy"]["policyText"]), ECR_POLICY)  # where edges/policy.py reads it
 
     def test_failed_detail_is_partial_not_lost(self):
         c = self.cols["sqs"]

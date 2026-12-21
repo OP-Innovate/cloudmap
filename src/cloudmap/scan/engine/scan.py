@@ -46,7 +46,7 @@ from ..collectors.base import (Call, CallError, Emit, Res, SweepRows, load_colle
 from ..discovery import regions as regions_mod
 from ..discovery.org import OrgDiscovery, OrgEdges
 from ..discovery.regions import SCP_PROBE, ScpGate
-from ..edges.base import EdgeOut, ResourceIndex, ledger_coverage, load_extractors
+from ..edges.base import EdgeOut, ResourceIndex, ledger_coverage, load_extractors, merge_edge
 from ..store.output import encrypted_path, load_recipients
 from . import offline
 from .budget import COST_MAX_REQUESTS, TRAIL_MAX_BYTES, TRAIL_MAX_PAGES, BudgetSet, TimeBudget
@@ -55,7 +55,7 @@ from .guard import Guard
 from .queue import WorkQueue, WriterDied, canon_dumps
 from .ratelimit import CircuitBreaker, RateLimiter
 from .redact import Redactor
-from .sessions import SessionFactory, new_session, source_identity
+from .sessions import GLOBAL_REGION, SessionFactory, configured_partition, new_session, source_identity
 from .trail import trail_scopes
 
 TIER_RANK = {"curated": 0, "discovery": 1, "modeldriven": 2}
@@ -753,6 +753,9 @@ class Scan:
             (encrypted_path(p) if self.recipients else Path(p)) if p else None for p in (o.out, o.export))
         if self.export_path and self.out_path and self.export_path.resolve() == self.out_path.resolve():
             raise UnusableInput("--export and --out are the same file")
+        self.partition = configured_partition(o.profile, o.sso_region or (o.regions or [None])[0])  # the identity call already needs it
+        if self.partition not in GLOBAL_REGION:
+            raise UnusableInput(f"partition {self.partition} is not supported (only {', '.join(GLOBAL_REGION)})")
         work, warnings = startup_checks(o)
         self.work_path = work
         self.ephemeral_work = bool(o.plan and not o.work)
@@ -870,9 +873,15 @@ class Scan:
     def _load_collectors(self):
         groups = [g for g in self.opts.collectors if g in ("curated", "modeldriven")]
         cs = load_collectors(groups) if groups else []
-        self.collector_load_errors = list(getattr(load_collectors, "errors", []))
+        self.collector_load_errors = list(getattr(load_collectors, "errors", [])) if groups else []     # else an earlier scan's
         for name, err in self.collector_load_errors:
             self._not_loaded(f"module:{name}", f"collector module failed to load: {name}: {err[:200]}", err)
+        if "modeldriven" in groups and self.partition != "aws":    # Tier B Regions and global endpoints are per partition
+            try:
+                from ..collectors.modeldriven import collector as md
+                cs = [c for c in cs if not isinstance(c, md.ModelDrivenCollector)] + md.COLLECTORS(self.partition)
+            except Exception:  # noqa: BLE001  (load_collectors already recorded the same failure)
+                pass
         if "curated" in groups:
             try:
                 from ..collectors.curated import spec_loader
@@ -1418,7 +1427,7 @@ class Scan:
             self.status = "partial"
 
     def _prepare_account(self, acct):
-        fallback = self.opts.regions or ["us-east-1"]
+        fallback = self.opts.regions or [self.factory.global_region()]
         if acct not in self.in_scope:
             self.planner.mark_skipped(acct, "not_in_scope")
             self.region_info[acct] = {"source": "assumed", "regions": {r: "UNKNOWN" for r in fallback}, "ukey": None,
@@ -1437,7 +1446,7 @@ class Scan:
                                       "skip": "not_scanned_account"}
             return
         base = ScopeCtx(self, acct, "global", regions_mod.DISCOVERY)
-        info = regions_mod.discover(self.engine, base, fallback)
+        info = regions_mod.discover(self.engine, base, fallback, self.factory.global_region())
         self.region_info[acct] = info
         known = info["regions"]
         wanted = self.opts.regions or sorted(r for r, s in known.items() if s in ("ENABLED_BY_DEFAULT", "ENABLED"))
@@ -1699,6 +1708,7 @@ class Scan:
         self._link_pass("xaccount", xaccount.apply)      # one canonical row per resource, AZ ids (before the index)
         index = ResourceIndex(sorted(self.records.values(), key=lambda r: r.uid))
         index.coverage = ledger_coverage(self.engine.ledger)
+        index.partition = self.partition
         extractors = list(load_extractors()) + list(self.opts.extra_extractors)
         for name, err in getattr(load_extractors, "errors", []):
             self.banners.append(f"edge module failed to load: {name}: {err[:200]}")
@@ -1716,8 +1726,7 @@ class Scan:
                         self.edges[k] = {"edge": e, "evidence": [e.evidence_pointer], "extractor": name}
                     else:
                         cur["evidence"].append(e.evidence_pointer)
-                        if e.props and not cur["edge"].props:
-                            cur["edge"] = e
+                        cur["edge"] = merge_edge(cur["edge"], e)
             except Exception as ex_err:  # noqa: BLE001
                 self.add_gap(make_gap("capture_gap", f"edges:{name}", severity="minor",
                                       detail={"extractor": name, "error": repr(ex_err)[:500],

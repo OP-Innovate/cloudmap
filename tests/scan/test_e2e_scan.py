@@ -7,7 +7,9 @@ Acceptance (SCANNER_CONTRACT.md):
   3. tfgen.py runs on it and `terraform validate` passes offline (hermetic tfenv.sh, provider mirror only);
   4. viewmodel/build_view.py -> cmap-view/1 -> generator/cloudmap_map.py renders it;
   5. a write through the scanner's clients raises ReadOnlyViolation before signing;
-  6. Tier B collects services without a curated collector.
+  6. Tier B collects services without a curated collector;
+  7. the answers relations are built from are kept (bucket ACLs, KMS grants, listener rules, permission-set policy
+     references and boundaries), and a queue policy becomes a relation.
 
     SP/motoenv/bin/python -m unittest test_e2e_scan -v       (from POC/scanner/tests; several minutes)
 """
@@ -244,6 +246,16 @@ class E2E(unittest.TestCase):
         refs = con.execute("SELECT count(*) FROM edge e JOIN resource r ON r.uid IN (e.src_uid, e.dst_uid) "
                            "WHERE r.discovered_by LIKE '%tier:modeldriven%'").fetchone()[0]
         self.assertGreater(refs, 0, "generic reference extractor linked no Tier B resource")
+
+    # ------------------------------------------------------------ 7
+    def test_7_relation_answers_are_kept(self):
+        con = sqlite3.connect(self.a_out)
+        keys = {k for (s,) in con.execute("SELECT supplementary FROM resource") for k in json.loads(s or "{}")}
+        self.assertLessEqual({"s3:GetBucketAcl", "kms:ListGrants", "elbv2:DescribeRules",
+                              "sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet",
+                              "sso-admin:GetPermissionsBoundaryForPermissionSet"}, keys)
+        self.assertEqual(con.execute("SELECT count(*) FROM edge WHERE rel = 'grants_access' "
+                                     "AND json_extract(props, '$.via') = 'queue_policy'").fetchone()[0], 1)
 
 
 if __name__ == "__main__":

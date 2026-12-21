@@ -6027,6 +6027,7 @@
 "GetApplicationAssignmentConfiguration":"R",
 "GetApplicationSessionConfiguration":"R",
 "GetInlinePolicyForPermissionSet":"R",
+"GetPermissionsBoundaryForPermissionSet":"R",
 "ListAccountAssignmentCreationStatus":"L",
 "ListAccountAssignmentDeletionStatus":"L",
 "ListAccountAssignments":"L",
@@ -6037,6 +6038,7 @@
 "ListApplicationGrants":"L",
 "ListApplicationProviders":"L",
 "ListApplications":"L",
+"ListCustomerManagedPolicyReferencesInPermissionSet":"L",
 "ListInstances":"L",
 "ListManagedPoliciesInPermissionSet":"L",
 "ListPermissionSetProvisioningStatus":"L",
@@ -6780,7 +6782,7 @@
 "host":"servicereference.us-east-1.amazonaws.com",
 "index_services":477,
 "modified_max":1797483724,
-"pairs":5783,
+"pairs":5785,
 "sar_versions":[
 "v1.5"
 ],

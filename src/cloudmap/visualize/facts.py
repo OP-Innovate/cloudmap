@@ -74,7 +74,8 @@ class Facts:
         # Only the curated rows are parsed. The detail layer can be 100 times larger: see detail_rows().
         self.res = {r["uid"]: r for r in inv.resources(include_detail=False)}
         # That layer is for noise. A queue or a repository whose policy lets in everyone or a stranger is not noise: it is drawn.
-        # shortcut: what such a policy gives to accounts of ours is not drawn; keep those rows as well when a reader asks for it
+        # shortcut: a row whose policy names only principals of ours stays in that layer, where its grants are pins (older scans
+        # recorded none); keep those rows as well when a reader asks for it
         curated = {r["arn"] for r in self.res.values()}
         for uid, in inv._q("SELECT r.uid FROM attr a JOIN resource r ON r.uid = a.uid WHERE a.key = 'layer' AND a.value = 'detail' "
                            "AND instr(coalesce(r.configuration, '') || coalesce(r.supplementary, ''), 'Principal') ORDER BY r.uid"):
@@ -113,6 +114,8 @@ class Facts:
         # Likewise the rules and associations that Resource Explorer names one by one: the scan holds them inside these rows.
         inside = {x: r["uid"] for t in ("SecurityGroup", "RouteTable", "NetworkAcl") for r in self.t(f"AWS::EC2::{t}")
                   for x in re.findall(r"\b(?:sgr|rtbassoc|aclassoc)-[0-9a-f]+", json.dumps([r["configuration"], r["supplementary"]]))}
+        inside |= {x.rsplit("/", 1)[-1]: r["uid"] for r in self.t("AWS::ElasticLoadBalancingV2::Listener")      # and listener rules
+                   for x in re.findall(r':listener-rule/[^"]+', json.dumps(r["supplementary"]))}
         self.alias |= {uid: inside[x] for uid, pid in inv._q("SELECT uid, primary_id FROM resource WHERE resource_type GLOB 'sweep::*'")
                        if (x := re.split("[/:]", pid)[-1]) in inside}
         self.edges, self.loose = [], []         # loose: one end is in the detail layer
@@ -127,8 +130,8 @@ class Facts:
                 self.inn[e["dst_uid"]].append(e)
             elif e["src_uid"] in self.res or e["dst_uid"] in self.res:
                 self.loose.append(e)
-        # The scanner follows a load balancer's default action to targets named by their id. A rule can forward too, and a target
-        # can be an address (the usual case with EKS).
+        # An inventory from before the scanner read listener rules and resolved address targets has neither relation: the target
+        # groups give them (the load balancers that use one, and the host of each address). Newer ones repeat what is known.
         host = {(c.get("VpcId"), ip): self.pid.get(("AWS::EC2::Instance", c.get("InstanceId") or (c.get("Attachment") or {}).get("InstanceId")))
                 for c in map(self.cfg, self.t("AWS::EC2::NetworkInterface") + self.t("AWS::EC2::Instance"))
                 for ip in re.findall(r'"PrivateIpAddress": "([^"]+)"', json.dumps(c))}
@@ -266,8 +269,18 @@ class Facts:
             docs += [(f"{n} (group {name})", d) for n, d in self.role_docs(g)] if g else []
         return docs
 
-    def ps_docs(self, ps) -> list[tuple[str, dict]]:
-        docs = [("customer managed policies, which the scanner does not ask for", None)]
+    def ps_policy_arn(self, ps, acct, ref) -> str:
+        """A customer managed policy that a permission set names by name and path: Identity Center attaches the policy of
+        that name and path in each account the set is assigned in."""
+        return f"arn:{ps['partition']}:iam::{acct}:policy{ref.get('Path') or '/'}{ref.get('Name')}"
+
+    def ps_docs(self, ps, acct) -> list[tuple[str, dict]]:
+        key = "sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet"
+        refs = self.supp(ps, key)
+        docs = [] if refs is not None else [("customer managed policies, which this scan did not ask for"
+                                             if key not in (ps["supplementary"] or {}) else "customer managed policies not read", None)]
+        docs += [(ref.get("Name"), self.policy_doc(self.ps_policy_arn(ps, acct, ref)))
+                 for ref in (refs or {}).get("CustomerManagedPolicyReferences") or []]
         mp = self.supp(ps, "sso-admin:ListManagedPoliciesInPermissionSet")
         if mp is None:
             docs.append(("managed policies not read", None))
@@ -278,6 +291,15 @@ class Facts:
         if inl:
             docs.append(("inline", inl))
         return docs
+
+    def ps_boundary(self, ps, acct) -> str | None:
+        """The ARN of the permissions boundary a permission set gives its role in one account, None for none, or "(boundary not
+        read)"."""
+        if ((ps["supplementary"] or {}).get("sso-admin:GetPermissionsBoundaryForPermissionSet") or {}).get("status") not in (None, "ok", "absent"):
+            return "(boundary not read)"        # privilege() then says "its permissions boundary was not read"
+        b = (self.supp(ps, "sso-admin:GetPermissionsBoundaryForPermissionSet") or {}).get("PermissionsBoundary") or {}
+        ref = b.get("CustomerManagedPolicyReference")
+        return b.get("ManagedPolicyArn") or (self.ps_policy_arn(ps, acct, ref) if ref else None)
 
     def privilege(self, docs, boundary=None) -> tuple[str, str]:
         """('admin'|'write'|'read'|'none'|'unknown', why) for a list of (name, doc), within a permissions boundary (an ARN)."""
@@ -361,6 +383,13 @@ class Facts:
             elif isinstance(v, (dict, list)):
                 todo += v.values() if isinstance(v, dict) else v
 
+    def grant_statements(self, k) -> list[dict]:
+        """The KMS grants of a key as Allow statements; an encryption context constraint is their condition."""
+        return [{"Effect": "Allow", "Principal": {"AWS": g.get("GranteePrincipal")}, "Action": [f"kms:{o}" for o in g.get("Operations") or []],
+                 "Condition": {"StringEquals": {f"kms:EncryptionContext:{x}": v for c in (g.get("Constraints") or {}).values()
+                                                if isinstance(c, dict) for x, v in c.items()}}}
+                for g in (self.supp(k, "kms:ListGrants") or {}).get("Grants") or []]
+
     def naming(self, sts, src) -> list[dict]:
         """The Allow statements that name the row `src`. An outside account stands for every principal in it, one of ours
         only for the account itself."""
@@ -397,6 +426,24 @@ class Facts:
         if not v or not v.get("Policy"):
             return None
         return pol.parse_doc(v["Policy"])
+
+    def bucket_grants(self, b) -> dict | None:
+        """{grantee: [ACL permissions]} past the bucket's owner: "everyone", "any AWS account", an AWS service such as "CloudFront
+        log delivery" or another account's canonical user id (S3 log delivery is left out); {} when ACLs are off (BucketOwnerEnforced),
+        None when the access list was not read."""
+        if "BucketOwnerEnforced" in json.dumps(self.supp(b, "s3:GetBucketOwnershipControls")):
+            return {}
+        v = self.supp(b, "s3:GetBucketAcl")
+        if v is None:
+            return None
+        out = defaultdict(list)
+        for g in v.get("Grants") or []:
+            who = g.get("Grantee") or {}
+            # S3 stores a grant by e-mail under the canonical id
+            k = catalog.ACL_GROUPS.get(who.get("URI")) or catalog.AWS_CANONICAL_IDS.get(who.get("ID")) or who.get("ID")
+            if k and k != (v.get("Owner") or {}).get("ID"):
+                out[k].append(g.get("Permission"))
+        return dict(out)
 
     def bucket_tags(self, b) -> dict:
         v = self.supp(b, "s3:GetBucketTagging") or {}

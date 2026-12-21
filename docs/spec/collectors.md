@@ -77,7 +77,10 @@ hooks: specs/sqs/queue.py           # optional: normalise(res) / extra_calls(res
   then per-user `ListAccessKeys`, `GetAccessKeyLastUsed`, `ListMFADevices` and `GetLoginProfile`, as metadata only.
   Service-linked roles have the path `/aws-service-role/`.
 - **S3:** `ListBuckets`, then `GetBucketLocation`, then route each per-bucket detail call to the bucket's own Region
-  (`Call(region=…)`). The PoC relies on redirects, which is the LLD §24 gap.
+  (`Call(region=…)`). The PoC relies on redirects, which is the LLD §24 gap. `GetBucketAcl` is asked for every bucket. An ACL
+  names an account by canonical user id, mapped through that account's own bucket ACL `Owner.ID`; a grant to another scanned
+  account becomes `grants_access` (via `bucket_acl`), held back by the bucket policy's Deny statements as policy grants are.
+  `BucketOwnerEnforced` means ACLs are off.
 - **Console defaults:** collect them in every enabled Region: default VPC, subnets, SG, NACL and main route table (flags
   `IsDefault`/main) and every account and Region switch in the Account settings rows.
 - **Count-only mode** (`summarize: true`, configurable): for snapshots, AMIs and Route 53 records. Store the counts per
@@ -87,6 +90,14 @@ hooks: specs/sqs/queue.py           # optional: normalise(res) / extra_calls(res
 - **Secrets Manager:** `DescribeSecret` and `GetResourcePolicy` only, never the value.
 - **SSO identity store:** users and groups are pseudonymised (keyed fingerprint) and never stored in clear.
 - **Snapshots:** read attributes (`createVolumePermission`, restore) for the public/shared posture.
+- **Load balancer listeners:** `DescribeRules` (paged) for each HTTP/HTTPS listener, stored as supplementary `elbv2:DescribeRules`;
+  network and gateway listeners have their default action only. Rules give `forwards_to` too. An `ip` target (private IPv4) is the
+  instance whose interface holds the address in the target group's VPC, else that interface (inferred, `elbv2.ip_target_address`).
+  Tier B skips `DescribeRules`.
+- **KMS:** customer managed keys only (AWS managed and pending-deletion keys are skipped). Per key `DescribeKey`, `GetKeyPolicy`,
+  `GetKeyRotationStatus`, `ListAliases` and paginated `ListGrants`. `ListGrants` returns no grant tokens; encryption-context
+  values are fingerprinted and their keys kept. An AWS grantee becomes `grants_access` to the key (via `kms_grant`) as in key
+  policies, held back by the key policy's Deny statements; a service grantee gives no relation.
 
 ## 5. Tier A types (from the design coverage table; PoC code = type string in `curated/` or `discovery/`)
 | Group | Type | Scope | Enumerate | Detail calls | Status | PoC code |

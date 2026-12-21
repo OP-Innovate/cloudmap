@@ -236,6 +236,21 @@ class TestSweepsAndReconciliation(unittest.TestCase):
         self.assertNotIn("match", {r[0] for r in rows(p, "SELECT verdict FROM reconciliation")})
 
 
+class TestListenerRuleSightings(unittest.TestCase):
+    def test_a_rule_read_with_its_listener_is_not_missing(self):
+        from cloudmap.scan.audit import reconcile
+        acct, listener = "111111111111", f"arn:aws:elasticloadbalancing:{REGION}:111111111111:listener/app/lb/1a/2b"
+        rule = listener.replace(":listener/", ":listener-rule/") + "/3c"
+        for status, read in (("ok", True), ("denied", False)):
+            rules = {"elbv2:DescribeRules": {"status": status, "value": {"Rules": [{"RuleArn": rule}]}}}
+            ln = types.SimpleNamespace(tier="curated", account=acct, region=REGION, type="AWS::ElasticLoadBalancingV2::Listener", arn=listener,
+                                       provider_id=listener, supplementary=rules)
+            st = types.SimpleNamespace(records={"ln": ln}, collectors=[], attempts={}, sweep_results={"resourceexplorer": {
+                (acct, REGION, "elasticloadbalancing:listener-rule/app"): {"ids": {rule}, "completeness": "indexed-only"}}})
+            (s,) = reconcile.match(st)["sightings"]
+            self.assertIs(s["rec"], ln if read else None, status)
+
+
 class TestDenominators(unittest.TestCase):
     def _scan(self):
         e = types.SimpleNamespace(src_uid="AWS::EC2::SecurityGroup|aws|111111111111|us-east-1|sg-1", dst_class="dangling")

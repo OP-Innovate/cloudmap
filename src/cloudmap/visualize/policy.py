@@ -38,6 +38,20 @@ def action_matches(st: dict, action: str) -> bool:
     return False
 
 
+def overlap(a: str, b: str) -> bool:
+    """Some action fits both patterns. Two wildcards are compared by their literal ends, so a pair that shares no action can
+    pass (s3:*Get* and s3:*Put*): that errs towards access."""
+    x, y = re.split(r"[*?]", a.lower()), re.split(r"[*?]", b.lower())
+    if len(x) == 1 or len(y) == 1:
+        return wild(b, a) if len(x) == 1 else wild(a, b)
+    return (x[0].startswith(y[0]) or y[0].startswith(x[0])) and (x[-1].endswith(y[-1]) or y[-1].endswith(x[-1]))
+
+
+def denies_all(st: dict, action: str) -> bool:
+    """The statement covers every action the pattern `action` names (s3:* is not covered by a NotAction that spares s3:GetObject)."""
+    return action_matches(st, action) and not any(overlap(action, n) for n in as_list(st.get("NotAction")))
+
+
 def principals(st: dict) -> list[str]:
     """Everyone that the Principal of a statement names."""
     p = st.get("Principal")
@@ -73,7 +87,7 @@ def lets_in(st: dict) -> set[str]:
 def shuts_out(st: dict, account: str, actions) -> bool:
     """A Deny of these actions for everyone outside an organization or a list of accounts that `account` is not in."""
     asks = [(op, k.lower(), as_list(v)) for op, kv in (st.get("Condition") or {}).items() for k, v in kv.items()]
-    return (st.get("Effect") == "Deny" and "*" in principals(st) and all(action_matches(st, a) for a in actions)
+    return (st.get("Effect") == "Deny" and "*" in principals(st) and all(denies_all(st, a) for a in actions)
             and any("Not" in op and k in ("aws:principalorgid", "aws:principalaccount") and account not in v for op, k, v in asks)
             and all(k in ("aws:principalorgid", "aws:principalaccount", "aws:principalisawsservice", "aws:viaawsservice") for _, k, _ in asks))
 

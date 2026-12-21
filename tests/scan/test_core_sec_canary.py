@@ -20,9 +20,11 @@ OUT = env.scratch("canary")
 TEMPLATE = "arn:aws:iam::{account}:role/cloudmap-readonly"
 # ECS: botocore marks the whole container `environment` list sensitive, so botocore.sensitive replaces it first
 EXPECTED_RULES = {"sns.subscription_endpoint", "lambda.environment_value", "botocore.sensitive",
-                  "cfn.parameter_value", "value.aws_access_key_id", "value.url_credentials"}
+                  "cfn.parameter_value", "value.aws_access_key_id", "value.url_credentials", "kms.grant_encryption_context",
+                  "elbv2.rule_header_value"}
 CANARY_READS = {("sns", "ListSubscriptions"), ("lambda", "ListFunctions"), ("ecs", "DescribeTaskDefinition"),
-                ("cloudformation", "DescribeStacks"), ("sqs", "ListQueueTags"), ("cloudtrail", "LookupEvents")}
+                ("cloudformation", "DescribeStacks"), ("sqs", "ListQueueTags"), ("cloudtrail", "LookupEvents"), ("kms", "ListGrants"),
+                ("elbv2", "DescribeRules")}
 # a CloudTrail event (moto has no LookupEvents: served by a patch of moto's handler) carrying free-form request data
 CANARY_TRAIL = {"cloudtrail.request_parameters": "ct-rp-canary-5v8d", "cloudtrail.user_agent": "ct-ua-canary-3h7j",
                 "cloudtrail.session_name": "ct-sess-canary-8n2f", "cloudtrail.source_ip": "198.51.100.231"}

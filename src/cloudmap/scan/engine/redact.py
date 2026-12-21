@@ -88,6 +88,25 @@ PATTERN_RULES: list[tuple[str, str, str, str, str]] = [
     ("glue", "GetJobs", "**/AuthToken", "secret", "glue.source_control_token"),
     ("glue", "BatchGetJobs", "**/AuthToken", "secret", "glue.source_control_token"),
     ("iotwireless", "GetWirelessDevice", "**/PrivateKeys", "secret", "iotwireless.private_key"),
+    # a grant's encryption context can name tenants, users or secrets: keep the keys, fingerprint the values
+    *[("kms", op, f"/Grants/*/Constraints/{c}/*", "secret", "kms.grant_encryption_context")
+      for op in ("ListGrants", "ListRetirableGrants") for c in ("EncryptionContextSubset", "EncryptionContextEquals")],
+    # S3 owner and grantee names and e-mail grantees are personal data; canonical ids and group URIs stay (the edges need them)
+    ("s3", "ListBuckets", "/Owner/DisplayName", "pii", "s3.display_name"),
+    ("s3", "GetBucketAcl", "/Owner/DisplayName", "pii", "s3.display_name"),
+    ("s3", "GetBucketAcl", "/Grants/*/Grantee/DisplayName", "pii", "s3.display_name"),
+    ("s3", "GetBucketAcl", "/Grants/*/Grantee/EmailAddress", "pii", "s3.grantee_email"),
+    # load balancer rules and default actions: a header or query value, or a URL rewrite's replacement (only the target sees it), can
+    # be a shared secret (an origin-verify header, a backend key); a redirect is kept: it goes to every client, and its query is
+    # nearly always AWS's "#{query}"
+    *[("elbv2", op, f"**/{ptr}", kind, rule) for op in ("DescribeListeners", "DescribeRules") for ptr, kind, rule in (
+        ("HttpHeaderConfig/Values/*", "secret", "elbv2.rule_header_value"),
+        ("HttpHeaderConfig/RegexValues/*", "secret", "elbv2.rule_header_value"),
+        ("QueryStringConfig/Values/*/Value", "secret", "elbv2.rule_query_value"),
+        ("AuthenticateOidcConfig/ClientSecret", "secret", "elbv2.oidc_client_secret"),
+        ("JwtValidationConfig/AdditionalClaims/*/Values/*", "pii", "elbv2.jwt_claim_value"),
+        ("FixedResponseConfig/MessageBody", "pii", "elbv2.fixed_response_body"),
+        ("UrlRewriteConfig/Rewrites/*/Replace", "secret", "elbv2.rewrite_value"))],
 ]
 
 # Rules that depend on a sibling field: (service, operation, element glob, key field, key values, value field,
@@ -104,6 +123,8 @@ CONDITIONAL_RULES: list[tuple[str, str, str, str, tuple, str, str, str]] = [
      "sns.subscription_endpoint"),
     ("elasticbeanstalk", "DescribeConfigurationSettings", "/ConfigurationSettings/*/OptionSettings/*", "Namespace",
      ("aws:elasticbeanstalk:application:environment",), "Value", "secret", "eb.environment_value"),
+    ("elbv2", "DescribeRules", "/Rules/*/Conditions/*", "Field", ("http-header",), "RegexValues", "secret",
+     "elbv2.rule_header_value"),
 ]
 
 # botocore marks these shapes sensitive although they are names the inventory needs (not secrets)

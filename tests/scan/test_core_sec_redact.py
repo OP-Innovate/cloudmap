@@ -147,6 +147,66 @@ class TestCredentialsInConfig(unittest.TestCase):
         self.assertNotIn(SECRET, R.redact_text(f"error fetching {url}: 403"))
 
 
+class TestKMS(unittest.TestCase):
+    def test_grant_encryption_context_values_fingerprinted_keys_kept(self):
+        src = "arn:aws:rds:us-east-1:111122223333:db:orders"
+        grant = {"GrantId": "g1", "GranteePrincipal": "arn:aws:iam::111122223333:role/app", "Operations": ["Decrypt"],
+                 "Constraints": {"EncryptionContextSubset": {"tenant": SECRET}, "EncryptionContextEquals": {"aws:rds:db-id": SECRET},
+                                 "SourceArn": src}}
+        got = red({"Grants": [grant]}, "kms", "ListGrants")["Grants"][0]
+        self.assertNotIn(SECRET, json.dumps(got))
+        c = got["Constraints"]
+        self.assertEqual(marker_attrs(c["EncryptionContextSubset"]["tenant"])["rule_id"], "kms.grant_encryption_context")
+        self.assertEqual(list(c["EncryptionContextEquals"]), ["aws:rds:db-id"], "keys stay")
+        self.assertEqual((c["SourceArn"], got["GranteePrincipal"]), (src, grant["GranteePrincipal"]), "the edges need these")
+        self.assertNotIn(SECRET, json.dumps(red({"Grants": [grant]}, "kms", "ListRetirableGrants")), "the same grant entries")
+        # a grant token comes back from CreateGrant only (a write the guard refuses), never from ListGrants
+        self.assertNotIn("GrantToken", out_shape("kms", "ListGrants").members["Grants"].member.members)
+
+
+class TestS3Acl(unittest.TestCase):
+    def test_names_and_emails_redacted_ids_and_groups_kept(self):
+        cid, other = "a" * 64, "b" * 64
+        body = {"Owner": {"DisplayName": "jane.doe", "ID": cid},
+                "Grants": [{"Grantee": {"Type": "CanonicalUser", "ID": other, "DisplayName": "partner-root"}, "Permission": "READ"},
+                           {"Grantee": {"Type": "AmazonCustomerByEmail", "EmailAddress": EMAIL}, "Permission": "WRITE"},
+                           {"Grantee": {"Type": "Group", "URI": "http://acs.amazonaws.com/groups/global/AllUsers"}, "Permission": "READ"}]}
+        got = red(body, "s3", "GetBucketAcl")
+        for x in ("jane.doe", "partner-root", EMAIL, "corp.example.com"):
+            self.assertNotIn(x, json.dumps(got))
+        self.assertEqual((got["Owner"]["ID"], got["Grants"][0]["Grantee"]["ID"]), (cid, other))
+        self.assertEqual(got["Grants"][2]["Grantee"]["URI"], "http://acs.amazonaws.com/groups/global/AllUsers")
+        self.assertEqual(marker_attrs(got["Grants"][1]["Grantee"]["EmailAddress"])["kind"], "pii")
+        lb = red({"Buckets": [], "Owner": {"DisplayName": "jane.doe", "ID": cid}}, "s3", "ListBuckets")
+        self.assertEqual((lb["Owner"]["ID"], lb["Owner"]["DisplayName"].startswith(MARKER_PREFIX)), (cid, True))
+
+
+class TestLoadBalancerRules(unittest.TestCase):
+    def test_rule_conditions_and_actions(self):
+        acts = [{"Type": "authenticate-oidc", "Order": 1, "AuthenticateOidcConfig": {
+                    "Issuer": "https://idp.example.com", "ClientId": "app", "ClientSecret": SECRET}},
+                {"Type": "jwt-validation", "JwtValidationConfig": {"Issuer": "https://idp.example.com", "AdditionalClaims": [
+                    {"Format": "single-string", "Name": "email", "Values": [EMAIL]}]}},
+                {"Type": "fixed-response", "FixedResponseConfig": {"StatusCode": "503", "MessageBody": f"call {PHONE}"}},
+                {"Type": "redirect", "RedirectConfig": {"Protocol": "HTTPS", "Host": "#{host}", "Query": "#{query}"}}]
+        conds = [{"Field": "http-header", "HttpHeaderConfig": {"HttpHeaderName": "X-Origin-Verify", "Values": [SECRET],
+                                                               "RegexValues": [f"^{SECRET}$"]}},
+                 {"Field": "http-header", "RegexValues": [f"^{SECRET}$"]},
+                 {"Field": "query-string", "QueryStringConfig": {"Values": [{"Key": "token", "Value": SECRET}]}},
+                 {"Field": "host-header", "Values": ["app.example.com"], "HostHeaderConfig": {"Values": ["app.example.com"]}},
+                 {"Field": "source-ip", "SourceIpConfig": {"Values": ["203.0.113.0/24"]}}]
+        rewrite = [{"Type": "url-rewrite", "UrlRewriteConfig": {"Rewrites": [{"Regex": "^/api/(.*)$", "Replace": f"/v1/$1?key={SECRET}"}]}}]
+        got = json.dumps(red({"Rules": [{"RuleArn": "r", "Priority": "1", "Conditions": conds, "Actions": acts, "Transforms": rewrite}]},
+                             "elbv2", "DescribeRules"))
+        for v in (SECRET, EMAIL, PHONE):
+            self.assertNotIn(v, got)
+        for keep in ("X-Origin-Verify", "token", "app.example.com", "203.0.113.0/24", "https://idp.example.com", "#{query}", "^/api/(.*)$"):
+            self.assertIn(keep, got)
+        got = json.dumps(red({"Listeners": [{"ListenerArn": "l", "DefaultActions": acts}]}, "elbv2", "DescribeListeners"))
+        for v in (SECRET, EMAIL, PHONE):
+            self.assertNotIn(v, got)
+
+
 class TestThreadSafety(unittest.TestCase):
     def test_no_per_call_state_on_the_redactor(self):
         """Workers share one Redactor (W1 item 1): a call's service must not leak into another's walk."""

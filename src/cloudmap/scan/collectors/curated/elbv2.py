@@ -35,16 +35,14 @@ class LoadBalancer(ListThenDetail):
 
 
 class Listener(Curated):
-    """DescribeListeners needs a LoadBalancerArn: list the LBs first (no detail calls), then one call per LB."""
+    """DescribeListeners needs a LoadBalancerArn: list the LBs first, then one call per LB. The rules of an HTTP(S)
+    listener (DescribeRules, paged) are its detail; network and gateway listeners have their default action only."""
     type = "AWS::ElasticLoadBalancingV2::Listener"
     service = "elbv2"
-    ops = ("DescribeLoadBalancers", "DescribeListeners")
+    ops = ("DescribeLoadBalancers", "DescribeListeners", "DescribeRules")
 
     def list_calls(self, ctx):
         return [Call("elbv2", "DescribeLoadBalancers", {})]
-
-    def is_detail(self, call):
-        return False
 
     def on_list(self, ctx, call, body):
         em = Emit()
@@ -57,6 +55,8 @@ class Listener(Curated):
             lbname = ln.get("LoadBalancerArn", "").split("/")[-2] if ln.get("LoadBalancerArn") else ""
             k, res = self.new(ctx, a, ln, arn=a, name=f"{lbname}:{ln.get('Port')}", tags={})
             em.resources.append((k, res))
+            if ln.get("Protocol") in ("HTTP", "HTTPS"):
+                em.calls.append(self.detail("DescribeRules", {"ListenerArn": a}, k, paginate=True))
         return em
 
 

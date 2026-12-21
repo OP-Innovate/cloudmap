@@ -465,7 +465,7 @@ def allowlist(collectors) -> set:
     return out
 
 
-def COLLECTORS():  # noqa: N802  -- discovered by collectors.base.load_collectors
+def COLLECTORS(partition="aws"):  # noqa: N802  -- discovered by collectors.base.load_collectors
     """Default Tier B set for the plugin loader.  Environment knobs:
     CMAP_TIERB=0 disables; CMAP_TIERB_SERVICES=a,b (explicit); CMAP_TIERB_EVIDENCE=a,b;
     CMAP_TIERB_SLICE=i/n; CMAP_TIERB_EXCLUDE_SERVICES=a,b; CMAP_TIERB_FORCE_TYPES=T1,T2;
@@ -492,7 +492,7 @@ def COLLECTORS():  # noqa: N802  -- discovered by collectors.base.load_collector
     return build_collectors(lst("CMAP_TIERB_SERVICES"), evidence=lst("CMAP_TIERB_EVIDENCE"), slice_index=si,
                             slice_count=sc, exclude_types=cur, known_types=frozenset(known),
                             exclude_services=lst("CMAP_TIERB_EXCLUDE_SERVICES") or (),
-                            force_types=lst("CMAP_TIERB_FORCE_TYPES") or ())
+                            force_types=lst("CMAP_TIERB_FORCE_TYPES") or (), partition=partition)
 
 
 # ----------------------------------------------------------------------------------------- dev/test driver

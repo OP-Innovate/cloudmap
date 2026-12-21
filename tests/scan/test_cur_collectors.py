@@ -199,7 +199,10 @@ EXTRA_TYPES = ["AWS::RAM::ResourceShare", "AWS::EC2::EgressOnlyInternetGateway"]
 
 
 # supplementary keys the W2 work added on purpose (the frozen PoC sample predates them)
-NEW_SUPP = {"cloudmap::EC2::RegionalSettings": {"ec2:DescribeVpcBlockPublicAccessOptions"}}
+NEW_SUPP = {"cloudmap::EC2::RegionalSettings": {"ec2:DescribeVpcBlockPublicAccessOptions"}, "AWS::KMS::Key": {"kms:ListGrants"},
+            "AWS::S3::Bucket": {"s3:GetBucketAcl"}, "AWS::ElasticLoadBalancingV2::Listener": {"elbv2:DescribeRules"},
+            "AWS::SSO::PermissionSet": {"sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet",
+                                        "sso-admin:GetPermissionsBoundaryForPermissionSet"}}
 
 
 class CuratedCollectors(unittest.TestCase):
@@ -314,6 +317,42 @@ class CuratedContract(unittest.TestCase):
         self.assertEqual(res.supplementary, {"iam:GetAccountPasswordPolicy": {"status": "absent", "error_code": "NoSuchEntity"}})
         self.assertEqual(res.region, "global")
 
+    def test_kms_grants_per_customer_key(self):
+        from cloudmap.scan.collectors.base import Call
+        from cloudmap.scan.collectors.curated.data import KmsKey
+        c = KmsKey()
+        md = {"KeyId": "k1", "Arn": f"arn:aws:kms:{R}:{ACCT}:key/k1", "KeyManager": "CUSTOMER", "KeyState": "Enabled"}
+        em = c.on_result(self.ctx, Call("kms", "DescribeKey", {"KeyId": "k1"}, paginate=False), {"KeyMetadata": md})
+        (k, res), = em.resources
+        self.ctx.register(k, res)
+        lg = next(x for x in em.calls if x.op == "ListGrants")
+        self.assertEqual((lg.params, lg.key, lg.optional, lg.paginate), ({"KeyId": "k1"}, k, True, True))
+        grants = {"Grants": [{"GrantId": "g1", "GranteePrincipal": "arn:aws:iam::999988887777:root", "Operations": ["Decrypt"]}]}
+        c.on_result(self.ctx, lg, grants)
+        self.assertEqual(res.supplementary["kms:ListGrants"], {"status": "ok", "value": grants})
+        aws = c.on_result(self.ctx, Call("kms", "DescribeKey", {"KeyId": "k2"}, paginate=False),
+                          {"KeyMetadata": {**md, "KeyId": "k2", "KeyManager": "AWS"}})
+        self.assertEqual((aws.resources, aws.calls), ([], []), "AWS managed keys: neither the key nor its grants")
+
+    def test_permission_set_customer_policies_and_no_boundary(self):
+        from cloudmap.scan.collectors.base import CallError
+        from cloudmap.scan.collectors.curated.sso import PermissionSet
+        c, ps = PermissionSet(), "arn:aws:sso:::permissionSet/ssoins-1/ps-1"
+        call = c.on_result(self.ctx, c.enumerate(self.ctx)[0], {"Instances": [{"InstanceArn": "arn:aws:sso:::instance/ssoins-1"}]}).calls[0]
+        call = c.on_result(self.ctx, call, {"PermissionSets": [ps]}).calls[0]
+        em = c.on_result(self.ctx, call, {"PermissionSet": {"Name": "Admin", "PermissionSetArn": ps}})
+        (k, res), = em.resources
+        self.ctx.register(k, res)
+        calls = {x.op: x for x in em.calls}
+        refs = {"CustomerManagedPolicyReferences": [{"Name": "corp-admin", "Path": "/corp/"}]}
+        c.on_result(self.ctx, calls["ListCustomerManagedPolicyReferencesInPermissionSet"], refs)
+        c.on_result(self.ctx, calls["GetPermissionsBoundaryForPermissionSet"], CallError("not_found", "ResourceNotFoundException", "x"))
+        self.assertEqual(res.supplementary["sso-admin:ListCustomerManagedPolicyReferencesInPermissionSet"], {"status": "ok", "value": refs})
+        self.assertEqual(res.supplementary["sso-admin:GetPermissionsBoundaryForPermissionSet"],
+                         {"status": "absent", "error_code": "ResourceNotFoundException"})
+        self.assertEqual(res.field_status, {})
+        self.assertTrue(calls["ListCustomerManagedPolicyReferencesInPermissionSet"].paginate)
+
     def test_bucket_detail_absent_and_denied(self):
         from cloudmap.scan.collectors.base import CallError
         from cloudmap.scan.collectors.curated.s3 import Bucket
@@ -333,6 +372,26 @@ class CuratedContract(unittest.TestCase):
         self.assertEqual(res.supplementary["s3:GetBucketPolicy"], {"status": "absent", "error_code": "NoSuchBucketPolicy"})
         self.assertEqual(res.supplementary["s3:GetBucketEncryption"], {"status": "denied", "error_code": "AccessDenied"})
         self.assertEqual(res.field_status, {"s3:GetBucketEncryption": "denied"})
+
+    def test_listener_rules_are_a_detail_of_http_listeners(self):
+        from cloudmap.scan.collectors.base import Call, CallError
+        from cloudmap.scan.collectors.curated.elbv2 import Listener
+        c = Listener()
+        lb = f"arn:aws:elasticloadbalancing:{R}:{ACCT}:loadbalancer/app/web/0a1b"
+        ls = [{"ListenerArn": f"{lb.replace('loadbalancer', 'listener')}/{p}", "LoadBalancerArn": lb, "Port": p, "Protocol": proto}
+              for p, proto in ((443, "HTTPS"), (8443, "TCP"))]
+        em = c.on_result(self.ctx, Call("elbv2", "DescribeListeners", {"LoadBalancerArn": lb}), {"Listeners": ls})
+        for k, r in em.resources:
+            self.ctx.register(k, r)
+        (rules,) = em.calls                # a TCP listener has its default action only
+        self.assertEqual((rules.op, rules.params, rules.paginate, rules.optional),
+                         ("DescribeRules", {"ListenerArn": ls[0]["ListenerArn"]}, True, True))
+        got = [{"RuleArn": "r", "Priority": "default", "IsDefault": True, "Conditions": [], "Actions": []}]
+        c.on_result(self.ctx, rules, {"Rules": got, "NextMarker": "m"})
+        res = self.ctx.resource(rules.key)
+        self.assertEqual(res.supplementary["elbv2:DescribeRules"], {"status": "ok", "value": {"Rules": got}})
+        c.on_result(self.ctx, rules, CallError("denied", "AccessDenied", "x"))
+        self.assertEqual(res.field_status, {"elbv2:DescribeRules": "denied"})
 
 
 if __name__ == "__main__":

@@ -9,9 +9,10 @@ import test_cur__driver  # noqa: F401  (fake creds + sys.path)
 
 from cloudmap.scan.edges import xaccount  # noqa: E402
 from cloudmap.scan.edges._common import mkuid  # noqa: E402
-from cloudmap.scan.edges.base import ResourceIndex  # noqa: E402
+from cloudmap.scan.edges.base import ResourceIndex, merge_edge  # noqa: E402
 from cloudmap.scan.edges.generic_ref import GenericRefExtractor  # noqa: E402
 from cloudmap.scan.edges.outside import OutsideExtractor  # noqa: E402
+from cloudmap.scan.edges.policy import PolicyExtractor  # noqa: E402
 from cloudmap.scan.edges.unresolved import UnresolvedExtractor  # noqa: E402
 from cloudmap import scan as _scan  # noqa: E402,F401
 from cloudmap.scan import labels as L  # noqa: E402
@@ -175,6 +176,258 @@ class PlaceholderClasses(unittest.TestCase):
         es = list(PolicyExtractor().extract(ix))
         phs = {p["uid"]: p for p in OutsideExtractor(aws_ranges=[]).placeholders(ix, es)}
         self.assertEqual({p["reason"] for p in phs.values()}, {"service_principal"})
+
+
+class RepeatedRelations(unittest.TestCase):
+    """Two statements naming one party are one edge row: the weakest statement wins (engine/scan.py build_edges)."""
+
+    @staticmethod
+    def edges(*recs):
+        out = {}
+        for e in PolicyExtractor().extract(ix_of(acct_rec(A), *recs)):
+            k = (e.src_uid.split("|")[-1], e.rel, e.dst_uid.split("|")[-1])
+            out[k] = merge_edge(out[k], e) if k in out else e
+        return out
+
+    def test_trust_external_id_survives_only_when_every_statement_asks_it(self):
+        who, ext = {"AWS": f"arn:aws:iam::{OUT}:root"}, {"StringEquals": {"sts:ExternalId": "x"}}
+        trust = {"Statement": [{"Effect": "Allow", "Principal": who, "Action": "sts:AssumeRole", "Condition": ext},
+                               {"Effect": "Allow", "Principal": who, "Action": "sts:AssumeRole"}]}
+        role = Rec("AWS::IAM::Role", A, "r", {"AssumeRolePolicyDocument": trust}, arn=f"arn:aws:iam::{A}:role/r")
+        e = self.edges(role)[(OUT, "can_assume", "r")]
+        self.assertEqual((e.props["external_id"], e.props["conditions"], e.certainty), (False, {}, "definite"))
+        self.assertEqual(trust["Statement"][0]["Condition"], ext, "the scanned policy is not changed")
+        trust["Statement"][1]["Condition"] = {**ext, "Bool": {"aws:MultiFactorAuthPresent": "true"}}
+        e = self.edges(role)[(OUT, "can_assume", "r")]
+        self.assertEqual((e.props["external_id"], e.props["conditions"], e.certainty), (True, ext, "conditional"))
+
+    def test_oidc_weakness_of_any_statement_stays(self):
+        h, arn = "token.actions.githubusercontent.com", f"arn:aws:iam::{A}:oidc-provider/token.actions.githubusercontent.com"
+        idp = Rec("AWS::IAM::OIDCProvider", A, arn, {}, region="global", arn=arn)
+        st = lambda c: {"Effect": "Allow", "Principal": {"Federated": arn}, "Action": "sts:AssumeRoleWithWebIdentity",
+                        "Condition": {"StringEquals": c}}
+        trust = {"Statement": [st({f"{h}:aud": "sts.amazonaws.com", f"{h}:sub": "repo:o/r:*"}), st({f"{h}:aud": "sts.amazonaws.com"})]}
+        role = Rec("AWS::IAM::Role", A, "ci", {"AssumeRolePolicyDocument": trust}, arn=f"arn:aws:iam::{A}:role/ci")
+        p = next(e for k, e in self.edges(idp, role).items() if k[1:] == ("can_assume", "ci")).props
+        self.assertEqual((p.get("audience_only"), p.get("missing_conditions")), (True, [f"{h}:sub"]))
+
+    def test_bucket_grant_is_the_union_of_its_statements(self):
+        who = {"AWS": f"arn:aws:iam::{OUT}:root"}
+        pol = {"Statement": [{"Sid": "List", "Effect": "Allow", "Principal": who, "Action": "s3:ListBucket"},
+                             {"Sid": "Write", "Effect": "Allow", "Principal": who, "Action": ["s3:PutObject", "s3:DeleteObject"]}]}
+        b = Rec("AWS::S3::Bucket", A, "b", {"Name": "b"}, arn="arn:aws:s3:::b", supp={"s3:GetBucketPolicy": {"status": "ok", "value": {"Policy": pol}}})
+        p = self.edges(b)[(OUT, "grants_access", "b")].props
+        self.assertEqual((p["actions"], p["sid"]), (["s3:ListBucket", "s3:PutObject", "s3:DeleteObject"], ["List", "Write"]))
+
+    def test_key_policy_and_kms_grants_are_one_row(self):
+        c = {"EncryptionContextSubset": {"tenant": "t1"}, "SourceArn": f"arn:aws:rds:us-east-1:{A}:db:orders"}
+        grants = [{"GrantId": f"g{i}", "GranteePrincipal": f"arn:aws:iam::{OUT}:role/etl", "Operations": ["Decrypt", "GenerateDataKey"],
+                   "Constraints": c} for i in range(3)]
+        pol = {"Statement": [{"Sid": "Partner", "Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:root"}, "Action": "kms:Decrypt"}]}
+
+        def key(**supp):
+            return Rec("AWS::KMS::Key", A, "k", {}, supp={"kms:ListGrants": {"status": "ok", "value": {"Grants": grants}}, **supp})
+        e = self.edges(key())[(OUT, "grants_access", "k")]
+        self.assertEqual((e.props["grant_id"], e.props["constraints"], e.certainty), ("g0", c, "conditional"), "the first id; equal constraints stay")
+        e = self.edges(key(**{"kms:GetKeyPolicy": {"status": "ok", "value": {"Policy": pol}}}))[(OUT, "grants_access", "k")]
+        self.assertEqual((e.props["actions"], e.props["grant_id"], e.certainty), (["kms:Decrypt", "kms:GenerateDataKey"], "g0", "definite"))
+        self.assertNotIn("constraints", e.props, "the key policy names the party with no constraint")
+        grants[:] = [dict(grants[0], GrantId=g, Constraints={"EncryptionContextEquals": eq}) for g, eq in
+                     (("g0", {"tenant": "t1", "env": "prod"}), ("g1", {"tenant": "t1"}))]
+        self.assertFalse(self.edges(key())[(OUT, "grants_access", "k")].props.get("constraints"), "an exact context has no weaker part")
+
+    def test_a_not_action_list_keeps_what_no_other_statement_allows(self):
+        who = {"AWS": f"arn:aws:iam::{OUT}:root"}
+        sts = [{"Sid": "Get", "Effect": "Allow", "Principal": who, "Action": "s3:GetObject"},
+               {"Sid": "AllButDelete", "Effect": "Allow", "Principal": who, "NotAction": "s3:Delete*"}]
+
+        def props():
+            pol = {"s3:GetBucketPolicy": {"status": "ok", "value": {"Policy": {"Statement": sts}}}}
+            return self.edges(Rec("AWS::S3::Bucket", A, "b", {}, arn="arn:aws:s3:::b", supp=pol))[(OUT, "grants_access", "b")].props
+        self.assertEqual((props()["actions"], props()["not_actions"]), (["s3:GetObject", "*"], ["s3:Delete*"]))
+        sts.append({"Sid": "Del", "Effect": "Allow", "Principal": who, "Action": "s3:DeleteObject"})
+        self.assertNotIn("not_actions", props(), "another statement allows a deletion")
+        sts[-1]["Action"] = "s3:Get*"
+        self.assertEqual(props()["not_actions"], ["s3:Delete*"], "s3:Get* names no deletion")
+        sts[-1]["Action"] = "s3:*Object"
+        self.assertNotIn("not_actions", props(), "s3:*Object takes in s3:DeleteObject")
+
+    def test_every_statement_held_back_keeps_every_deny(self):
+        who = {"AWS": f"arn:aws:iam::{OUT}:root"}
+
+        def deny(sid, action, vpce):
+            return {"Sid": sid, "Effect": "Deny", "Principal": "*", "Action": action, "Condition": {"StringNotEquals": {"aws:SourceVpce": vpce}}}
+        pol = {"Statement": [{"Sid": "R", "Effect": "Allow", "Principal": who, "Action": "s3:GetObject"}, deny("DR", "s3:GetObject", "vpce-a"),
+                             {"Sid": "W", "Effect": "Allow", "Principal": who, "Action": "s3:PutObject"}, deny("DW", "s3:PutObject", "vpce-b")]}
+        b = Rec("AWS::S3::Bucket", A, "b", {}, arn="arn:aws:s3:::b", supp={"s3:GetBucketPolicy": {"status": "ok", "value": {"Policy": pol}}})
+        e = self.edges(b)[(OUT, "grants_access", "b")]
+        self.assertEqual((e.props["constrained_by"], e.props["satisfiable"], e.certainty), (["DR", "DW"], "constrained", "conditional"))
+
+
+class NotActionStatements(unittest.TestCase):
+    """A NotAction statement allows everything but its list: actions ['*'] plus not_actions, never an empty list."""
+    BKT = "arn:aws:s3:::data-bkt"
+
+    @staticmethod
+    def edges(*recs):
+        from cloudmap.scan.edges.policy import PolicyExtractor
+        return {(e.rel, e.src_uid.split("|")[-1], e.dst_uid.split("|")[-1]): e for e in PolicyExtractor().extract(ix_of(acct_rec(A), *recs))}
+
+    def role(self, name, inline=(), trust=None):
+        trust = trust or [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]
+        return Rec("AWS::IAM::Role", A, name, {"AssumeRolePolicyDocument": {"Statement": trust},
+                                               "RolePolicyList": [{"PolicyName": "p", "PolicyDocument": {"Statement": list(inline)}}]},
+                   region="global", arn=f"arn:aws:iam::{A}:role/{name}")
+
+    def bucket(self, *sts):
+        return Rec("AWS::S3::Bucket", A, "data-bkt", {}, arn=self.BKT, supp={"s3:GetBucketPolicy": {
+            "status": "ok", "value": {"Policy": json.dumps({"Statement": list(sts)})}}})
+
+    def test_resource_policy(self):
+        partner = {"AWS": f"arn:aws:iam::{OUT}:root"}
+        allow = {"Sid": "G", "Effect": "Allow", "Principal": partner, "NotAction": "s3:Delete*", "Resource": self.BKT + "/*"}
+
+        def deny(**k):
+            return {"Sid": "P", "Effect": "Deny", "Principal": "*", "Resource": self.BKT + "/*", **k,
+                    "Condition": {"StringNotEquals": {"aws:SourceVpce": "vpce-0123456789abcdef0"}}}
+        e = self.edges(self.bucket(allow))[("grants_access", OUT, "data-bkt")]
+        self.assertEqual((e.props["actions"], e.props["not_actions"], e.certainty), (["*"], ["s3:Delete*"], "definite"))
+        for nothing in ("*", "s3:*", ["s3:*", "kms:*"]):        # leaves out every action a bucket has: it allows nothing
+            self.assertNotIn(("grants_access", OUT, "data-bkt"), self.edges(self.bucket(dict(allow, NotAction=nothing))))
+        e = self.edges(self.bucket(allow, deny(Action="s3:*")))[("grants_access", OUT, "data-bkt")]
+        self.assertEqual((e.props["constrained_by"], e.certainty), (["P"], "conditional"))
+        e = self.edges(self.bucket(allow, deny(Action="s3:DeleteObject")))[("grants_access", OUT, "data-bkt")]
+        self.assertNotIn("constrained_by", e.props, "the Deny only covers what the Allow leaves out")
+        get = dict(allow, Action="s3:GetObject")
+        del get["NotAction"]
+        e = self.edges(self.bucket(get, deny(NotAction="s3:GetObject")))[("grants_access", OUT, "data-bkt")]
+        self.assertNotIn("constrained_by", e.props, "the Deny spares what the Allow gives")
+        e = self.edges(self.bucket(allow, deny(NotAction="s3:GetObject")))[("grants_access", OUT, "data-bkt")]
+        self.assertEqual((e.props["constrained_by"], e.certainty), (["P"], "conditional"), "the Deny spares less than the Allow gives")
+
+    def test_trust(self):
+        trust = [{"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:root"}, "NotAction": "sts:TagSession"}]
+        e = self.edges(self.role("t", trust=trust))[("can_assume", OUT, "t")]
+        self.assertEqual((e.props["action"], e.props["not_actions"]), ("*", ["sts:TagSession"]))
+        for left_out in ("sts:*", "sts:AssumeRole"):        # an account assumes a role with AssumeRole only
+            trust[0]["NotAction"] = left_out
+            self.assertNotIn(("can_assume", OUT, "t"), self.edges(self.role("t", trust=trust)))
+        saml = f"arn:aws:iam::{A}:saml-provider/idp"
+        idp = Rec("AWS::IAM::SAMLProvider", A, saml, {}, region="global", arn=saml)
+        for left_out, drawn in (("sts:AssumeRoleWithSAML", False), ("sts:AssumeRoleWithWebIdentity", True)):
+            fed = [{"Effect": "Allow", "Principal": {"Federated": saml}, "NotAction": left_out}]
+            self.assertEqual(("can_assume", saml, "t") in self.edges(idp, self.role("t", trust=fed)), drawn, left_out)
+
+    def test_identity(self):
+        b = Rec("AWS::S3::Bucket", A, "data-bkt", {}, arn=self.BKT)
+        es = self.edges(b, self.role("svc"), self.role("admin"),
+                        self.role("power", [{"Effect": "Allow", "NotAction": ["iam:*", "organizations:*"], "Resource": "*"}]),
+                        self.role("nos3", [{"Effect": "Allow", "NotAction": "s3:*", "Resource": ["*", self.BKT]}]),
+                        self.role("data", [{"Effect": "Allow", "NotAction": "iam:*", "Resource": self.BKT + "/*"}]),
+                        self.role("pass", [{"Effect": "Allow", "Action": "iam:PassRole", "NotResource": f"arn:aws:iam::{A}:role/admin"}]))
+        passes = sorted(k[1:] for k in es if k[0] == "can_pass_role")
+        self.assertIn(("nos3", "svc"), passes)
+        self.assertNotIn("power", [s for s, _ in passes], "NotAction iam:* leaves iam:PassRole out")
+        self.assertEqual([d for s, d in passes if s == "pass"], ["data", "nos3", "power", "svc"], "NotResource spares admin")
+        self.assertEqual(es[("data_access", "data", "data-bkt")].props, {"actions": ["*"], "not_actions": ["iam:*"]})
+        self.assertNotIn(("data_access", "nos3", "data-bkt"), es, "NotAction s3:* gives nothing on a bucket")
+
+    def test_identity_statements_merge_as_a_bucket_policy_does(self):
+        b = Rec("AWS::S3::Bucket", A, "data-bkt", {}, arn=self.BKT)
+        nd = {"Effect": "Allow", "NotAction": "s3:Delete*", "Resource": self.BKT + "/*"}
+        es = self.edges(b, *(self.role(a, [nd, {"Effect": "Allow", "Action": f"s3:{a}", "Resource": self.BKT + "/*"}])
+                             for a in ("GetObject", "DeleteObject")))
+        self.assertEqual(es[("data_access", "GetObject", "data-bkt")].props, {"actions": ["*", "s3:GetObject"], "not_actions": ["s3:Delete*"]})
+        self.assertEqual(es[("data_access", "DeleteObject", "data-bkt")].props, {"actions": ["*", "s3:DeleteObject"]})
+
+    def test_wildcards_inside_actions_and_arns(self):
+        mine = [{"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{A}:root"}, "Action": "sts:AssumeRole"}]     # no service: not passable
+        es = self.edges(self.role("svc-a"), self.role("admin"),
+                        self.role("p1", [{"Effect": "Allow", "Action": "iam:Pass*", "Resource": "arn:aws:iam::*:role/svc-*"}], trust=mine),
+                        self.role("p2", [{"Effect": "Allow", "Action": "iam:*Role", "NotResource": "arn:aws:iam::*:role/admin"}], trust=mine),
+                        self.role("t", trust=[{"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:root"}, "Action": "sts:Assume*"}]))
+        self.assertEqual(sorted(k[1:] for k in es if k[0] == "can_pass_role"), [("p1", "svc-a"), ("p2", "svc-a")])
+        self.assertIn(("can_assume", OUT, "t"), es)
+
+
+class TierBResourcePolicies(unittest.TestCase):
+    """SQS, SNS and ECR policies on Tier B rows give the grants_access a bucket policy gives; everyone ("*") gives none."""
+
+    def test_queue_topic_repository(self):
+        from cloudmap.scan.edges.policy import PolicyExtractor
+
+        def doc(*sts):
+            return json.dumps({"Version": "2012-10-17", "Statement": list(sts)})
+        role = Rec("AWS::IAM::Role", A, "app", {}, region="global", arn=f"arn:aws:iam::{A}:role/app")
+        q = Rec("AWS::SQS::Queue", A, "q", {"GetQueueAttributes": {"Attributes": {"Policy": doc(
+            {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:root"}, "Action": "sqs:SendMessage"},
+            {"Effect": "Allow", "Principal": {"AWS": role.arn}, "Action": "sqs:ReceiveMessage"},
+            {"Effect": "Allow", "Principal": "*", "Action": "sqs:GetQueueUrl"})}}})
+        t = Rec("AWS::SNS::Topic", A, "t", {"GetTopicAttributes": {"Attributes": {"Policy": doc(     # AWS's default topic policy names no one
+            {"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "SNS:Publish", "Condition": {"StringEquals": {"AWS:SourceOwner": A}}},
+            {"Effect": "Allow", "Principal": {"AWS": OUT}, "Action": "sns:Subscribe"})}}})
+        r = Rec("AWS::ECR::Repository", A, "r", {"GetRepositoryPolicy": {"policyText": doc(
+            {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:role/ci"}, "Action": "ecr:BatchGetImage"})}})
+        ix = ix_of(acct_rec(A), role, q, t, r)
+        es = [e for e in PolicyExtractor().extract(ix) if e.rel == "grants_access"]
+        out = mkuid("AWS::Account", OUT, "global", OUT)
+        self.assertEqual({(e.src_uid, e.dst_uid, e.props["via"]) for e in es},
+                         {(out, q.uid, "queue_policy"), (role.uid, q.uid, "queue_policy"), (out, t.uid, "topic_policy"),
+                          (out, r.uid, "repository_policy")})
+        self.assertEqual(next(e for e in es if e.dst_uid == r.uid).evidence_pointer,
+                         [("dst", r.uid, "/configuration/GetRepositoryPolicy/policyText")])
+        self.assertEqual({p["reason"] for p in OutsideExtractor(aws_ranges=[]).placeholders(ix, es)}, {"outside_org"})
+
+    def test_an_odd_statement_costs_its_own_document_only(self):
+        ok = {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{OUT}:root"}, "Action": "sqs:SendMessage"}
+        odd = dict(ok, Principal={"AWS": 999999999999})        # a number: AWS refuses it, moto keeps it
+
+        def q(name, *sts):
+            return Rec("AWS::SQS::Queue", A, name, {"GetQueueAttributes": {"Attributes": {"Policy": json.dumps({"Statement": list(sts)})}}})
+        es = PolicyExtractor().extract(ix_of(acct_rec(A), q("odd", ok, odd), q("good", ok)))
+        self.assertEqual([e.dst_uid.split("|")[-1] for e in es if e.rel == "grants_access"], ["good"])
+
+
+class BucketAcl(unittest.TestCase):
+    """Bucket ACL grants: a canonical id names an account only through that account's own bucket ACL owner."""
+    CA, CB, CX = "a" * 64, "b" * 64, "c" * 64
+
+    def bucket(self, acct, name, owner, grants, own="ObjectWriter", status="ok"):
+        supp = {"s3:GetBucketAcl": {"status": status, **({"value": {"Owner": {"ID": owner}, "Grants": grants}} if status == "ok" else {})},
+                "s3:GetBucketOwnershipControls": {"status": "ok", "value": {"OwnershipControls": {"Rules": [{"ObjectOwnership": own}]}}}}
+        return Rec("AWS::S3::Bucket", acct, name, {"Name": name}, region="global", arn=f"arn:aws:s3:::{name}", supp=supp)
+
+    def edges(self, *recs):
+        from cloudmap.scan.edges.policy import PolicyExtractor
+        return [e for e in PolicyExtractor().extract(ix_of(*recs)) if e.rel == "grants_access"]
+
+    def test_grant_to_another_scanned_account_only(self):
+        g = lambda gid, perm, **k: {"Grantee": {"Type": "CanonicalUser", "ID": gid, **k}, "Permission": perm}   # noqa: E731
+        grants = [g(self.CA, "FULL_CONTROL"), g(self.CB, "READ"), g(self.CB, "WRITE"), g(self.CX, "READ"),
+                  {"Grantee": {"Type": "Group", "URI": "http://acs.amazonaws.com/groups/global/AllUsers"}, "Permission": "READ"},
+                  {"Grantee": {"Type": "Group", "URI": "http://acs.amazonaws.com/groups/s3/LogDelivery"}, "Permission": "WRITE"}]
+        a, b = self.bucket(A, "shared", self.CA, grants), self.bucket(B, "theirs", self.CB, [g(self.CB, "FULL_CONTROL")])
+        (e,) = self.edges(acct_rec(A), acct_rec(B), a, b)
+        self.assertEqual((e.src_uid, e.dst_uid), (acct_rec(B).uid, a.uid))
+        self.assertEqual(e.props, {"via": "bucket_acl", "permissions": ["READ", "WRITE"], "actions": ["s3:ListBucket", "s3:PutObject"]})
+        self.assertEqual([p for _, _, p in e.evidence_pointer], ["/supplementary/s3:GetBucketAcl/value/Grants/1",
+                                                                "/supplementary/s3:GetBucketAcl/value/Grants/2"])
+
+    def test_a_bucket_policy_deny_holds_an_acl_grant_back(self):
+        a = self.bucket(A, "shared", self.CA, [{"Grantee": {"Type": "CanonicalUser", "ID": self.CB}, "Permission": "WRITE"}])
+        a.supplementary["s3:GetBucketPolicy"] = {"status": "ok", "value": {"Policy": json.dumps({"Statement": [
+            {"Sid": "Perimeter", "Effect": "Deny", "Principal": "*", "Action": "s3:*", "Condition": {"StringNotEquals": {"aws:SourceVpce": "vpce-1"}}}]})}}
+        (e,) = self.edges(acct_rec(A), acct_rec(B), a, self.bucket(B, "theirs", self.CB, []))
+        self.assertEqual((e.props["constrained_by"], e.props["satisfiable"], e.certainty),
+                         (["Perimeter"], "dormant: perimeter requires SourceVpce vpce-1", "conditional"))
+
+    def test_acls_off_or_unread_give_nothing(self):
+        grant = [{"Grantee": {"Type": "CanonicalUser", "ID": self.CB}, "Permission": "READ"}]
+        theirs = self.bucket(B, "theirs", self.CB, [])
+        self.assertEqual(self.edges(acct_rec(A), acct_rec(B), theirs, self.bucket(A, "x", self.CA, grant, own="BucketOwnerEnforced")), [])
+        self.assertEqual(self.edges(acct_rec(A), acct_rec(B), theirs, self.bucket(A, "x", self.CA, grant, status="denied")), [])
+        own = [{"Grantee": {"Type": "CanonicalUser", "ID": self.CA}, "Permission": "FULL_CONTROL"}]     # moto: one owner id in every account
+        self.assertEqual(self.edges(acct_rec(A), acct_rec(B), self.bucket(A, "x", self.CA, own), self.bucket(B, "y", self.CA, own)), [])
 
 
 class GenericRefTyped(unittest.TestCase):

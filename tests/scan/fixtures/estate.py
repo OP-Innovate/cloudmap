@@ -1157,6 +1157,8 @@ CANARY_REDACTED = {
     "cfn.parameter_value:default": _canary("cfn-default"),
     "value.aws_access_key_id": "AKIA" + hx("canary:akid").upper()[:16],
     "value.url_credentials": CANARY_URL_PASSWORD,
+    "kms.grant_encryption_context": _canary("kms-grant"),
+    "elbv2.rule_header_value": _canary("alb-header"),
 }
 CANARY_NEVER_READ = {
     "secretsmanager.secret_value": _canary("secret-value"),
@@ -1201,6 +1203,12 @@ def plant_canaries(info: EstateInfo) -> dict:
     b.c(acct, "sqs").tag_queue(QueueUrl=info.ids["sqs:url"], Tags={
         "ci-key": red["value.aws_access_key_id"],
         "webhook": f"https://cmapuser:{red['value.url_credentials']}@hooks.example.com/notify"})
+    kms = b.c(acct, "kms")
+    kms.create_grant(KeyId=kms.create_key(Description="cmap canary")["KeyMetadata"]["KeyId"], GranteePrincipal=info.roles["app"],
+                     Operations=["Decrypt"], Constraints={"EncryptionContextSubset": {"tenant": red["kms.grant_encryption_context"]}})
+    b.c(acct, "elbv2").create_rule(ListenerArn=info.ids["listener"], Priority=10, Actions=[
+        {"Type": "forward", "TargetGroupArn": info.ids["tg"]}], Conditions=[{"Field": "http-header", "HttpHeaderConfig": {
+            "HttpHeaderName": "X-Origin-Verify", "Values": [red["elbv2.rule_header_value"]]}}])
     b.c(acct, "secretsmanager").create_secret(Name="cmap-canary-secret",
                                               SecretString=never["secretsmanager.secret_value"])
     b.c(acct, "ssm").put_parameter(Name="/cmap/canary", Type="SecureString", Value=never["ssm.secure_string"])
